@@ -90,6 +90,14 @@
 - Spoken answers: max 10 seconds, short structure (e.g. "two reasons: …")
 - Related work sources go into References
 
+## Prototype first, then report (Dec 2026)
+
+- Prototype first: demo in Progress Evaluation III, presentations from 21 Dec 2026; target done 15 Dec
+- Final report only after the prototype: work from 16 Dec, due 29 Dec 2026 22:59
+- Before 16 Dec, agents do not start final report work; point the user to their prototype issue
+- Project scheduling (milestones, Gantt, sprint backlog/review/retro) = Scrum Master (Mehmet); never assign it to others
+- Features "beyond the task" (PE-III Creativity, 25%) are decided by the team in a meeting; agents do not pick or add them
+
 ## Sprint backlog and estimates
 
 - Supervisor: "it's just an estimate, keep it simple". Wanted: a general estimate, not a perfect day-by-day trace
