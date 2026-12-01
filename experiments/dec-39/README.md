@@ -33,6 +33,8 @@ quadratic fitted on the 9 `calib` points, and measures the error on the 8 `eval`
 
 - MediaPipe features: iris position inside each eye (along the eye corners and vs. lid centre, both eyes averaged) + head yaw/pitch from the face transformation matrix.
 - L2CS features: pitch/yaw from L2CS-Net Gaze360 ResNet50.
+- Blinks: MediaPipe eye opening (lid gap / eye width) below 60 % of the recording's median marks a frame as blink; an extra `eval, no blink` row leaves those frames out of the error (the fit is unchanged).
+- Page size is taken from the dots (`x_css / fx`), because pilot.html v1 read `inner_w/h` after leaving fullscreen. pilot.html now also writes `view_w/h`.
 - Errors in physical px and degrees (needs `--diag-in` and the distance typed into the page), per frame and per shown point (median of its frames).
 
 Uses the DEC-45 environment and weights (set them up first as in `experiments/dec-45/README.md`):

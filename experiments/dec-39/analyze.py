@@ -59,10 +59,35 @@ def stats(e):
     return f"{e.mean():.1f} | {np.median(e):.1f} | {np.percentile(e, 95):.1f}"
 
 
+BLINK_RATIO = 0.6    # eye opening below 60 % of the recording's median = blink / half-closed
+
+
+def viewport(meta):
+    """Page size (CSS px) while the dots were shown. pilot.html v1 read inner_w/h only after leaving
+    fullscreen, so take it from the dots themselves (x_css = fx * innerWidth at show time)."""
+    ev = [e for e in meta.get("events", []) if e["fx"] and e["fy"]]
+    if ev:
+        return (round(float(np.median([e["x_css"] / e["fx"] for e in ev]))),
+                round(float(np.median([e["y_css"] / e["fy"] for e in ev]))))
+    s = meta["screen"]
+    return s.get("view_w", s["inner_w"]), s.get("view_h", s["inner_h"])
+
+
+def blink_flags(rows):
+    """True for frames where MediaPipe saw the eyes (nearly) closed. None if no opening column."""
+    op = [float(r["mp_eye_open"]) for r in rows if r.get("mp_eye_open") not in ("", None)]
+    if not op:
+        return None
+    thr = BLINK_RATIO * float(np.median(op))
+    return {r["t_ms"]: r.get("mp_eye_open") not in ("", None) and float(r["mp_eye_open"]) < thr for r in rows}
+
+
 def evaluate(rows, meta, diag_in=None):
     """rows: per-frame dicts with point info + features. Returns markdown lines and per-frame preds."""
     dpr = meta["screen"]["device_pixel_ratio"]
-    sw, sh = meta["screen"]["inner_w"] * dpr, meta["screen"]["inner_h"] * dpr
+    vw, vh = viewport(meta)
+    sw, sh = vw * dpr, vh * dpr
+    blink = blink_flags(rows)
     center = np.array([sw / 2, sh / 2])
     dist = meta.get("distance_cm")
     ppcm = None
@@ -74,6 +99,11 @@ def evaluate(rows, meta, diag_in=None):
 
     out = [f"Screen {sw:.0f}×{sh:.0f} px (physical), distance {dist or 'not recorded'} cm, "
            f"{f'{ppcm:.1f} px/cm' if ppcm else 'no --diag-in: no degrees'}", ""]
+    if blink is not None:
+        nb = sum(blink.values())
+        out += [f"Blink / half-closed frames (MediaPipe eye opening < {BLINK_RATIO:.0%} of median): "
+                f"{nb} of {len(rows)} ({nb / max(len(rows), 1):.1%}). "
+                "'no blink' rows drop them from the error only; the fit is the same.", ""]
     hdr = ("| model | set | frames used / total | px mean | px median | px p95 | ° mean | ° median | ° p95 "
            "| per-point median px | per-point median ° |")
     out += [hdr, "|" + "---|" * 11]
@@ -91,10 +121,13 @@ def evaluate(rows, meta, diag_in=None):
         f = fit(F(cal), T(cal))
         for r, p in zip(ok, f(F(ok))):
             preds[(m, r["t_ms"])] = p
-        for name, sel in [("calib (fit)", lambda r: r["set"] == "calib"),
-                          ("eval", lambda r: r["set"] == "eval"),
-                          ("eval round 1", lambda r: r["set"] == "eval" and int(r["round"]) == 1),
-                          ("eval round 2", lambda r: r["set"] == "eval" and int(r["round"]) == 2)]:
+        sets = [("calib (fit)", lambda r: r["set"] == "calib"),
+                ("eval", lambda r: r["set"] == "eval"),
+                ("eval round 1", lambda r: r["set"] == "eval" and int(r["round"]) == 1),
+                ("eval round 2", lambda r: r["set"] == "eval" and int(r["round"]) == 2)]
+        if blink is not None:
+            sets.append(("eval, no blink", lambda r: r["set"] == "eval" and not blink[r["t_ms"]]))
+        for name, sel in sets:
             rs = [r for r in ok if sel(r)]
             n_all = sum(1 for r in rows if sel(r))
             if not rs:
@@ -122,7 +155,7 @@ def load_meta(video):
     j = video.with_suffix(".json")
     if not j.exists():
         sys.exit(f"missing {j.name} next to the video")
-    return json.loads(j.read_text(encoding="utf-8"))
+    return json.loads(j.read_text(encoding="utf-8-sig"))
 
 
 def point_at(events, t):
@@ -159,16 +192,18 @@ def mp_features(lm, frame, cv2, mp):
         nrm = np.array([-ax[1], ax[0]])
         rel = P[iris] - a
         mid = (P[top] + P[bottom]) / 2 - a
-        return rel @ ax / L, (rel - mid) @ nrm / L   # u: along the eye 0..1, v: up/down vs lid centre
+        opening = np.linalg.norm(P[top] - P[bottom]) / L
+        return rel @ ax / L, (rel - mid) @ nrm / L, opening   # u: along the eye 0..1, v: up/down vs lid centre
 
     # left eye: 33 outer, 133 inner, 159 top, 145 bottom, 468 iris; right: 263, 362, 386, 374, 473
-    uL, vL = eye(33, 133, 159, 145, 468)
-    uR, vR = eye(263, 362, 386, 374, 473)
+    uL, vL, oL = eye(33, 133, 159, 145, 468)
+    uR, vR, oR = eye(263, 362, 386, 374, 473)
     M = np.array(r.facial_transformation_matrixes[0])[:3, :3]
     yaw = math.degrees(math.atan2(M[0, 2], M[2, 2]))
     pitch = math.degrees(math.asin(-np.clip(M[1, 2], -1, 1)))
     # mirror the right eye's u so both grow in the same screen direction
-    return dict(mp_eye_u=(uL + (1 - uR)) / 2, mp_eye_v=(vL + vR) / 2, mp_head_yaw=yaw, mp_head_pitch=pitch)
+    return dict(mp_eye_u=(uL + (1 - uR)) / 2, mp_eye_v=(vL + vR) / 2, mp_head_yaw=yaw, mp_head_pitch=pitch,
+                mp_eye_open=(oL + oR) / 2)
 
 
 def extract(video, meta):
@@ -198,7 +233,7 @@ def extract(video, meta):
         row = dict(t_ms=round(t - t_first, 1), round=e["round"], set=e["set"], idx=e["idx"],
                    x_px=round(e["x_css"] * dpr, 1), y_px=round(e["y_css"] * dpr, 1),
                    frame_w=frame.shape[1], frame_h=frame.shape[0])
-        row.update(m or {k: "" for k in FEATS["mediapipe"]})
+        row.update(m or {k: "" for k in FEATS["mediapipe"] + ["mp_eye_open"]})
         row.update(dict(l2cs_pitch=g[0], l2cs_yaw=g[1]) if g else dict(l2cs_pitch="", l2cs_yaw=""))
         rows.append(row)
     cap.release()
@@ -212,7 +247,7 @@ def extract(video, meta):
 
 
 def write_csv(path, rows):
-    keys = ["t_ms", "round", "set", "idx", "x_px", "y_px", "frame_w", "frame_h"] + FEATS["mediapipe"] + ["l2cs_pitch", "l2cs_yaw"]
+    keys = ["t_ms", "round", "set", "idx", "x_px", "y_px", "frame_w", "frame_h"] + FEATS["mediapipe"] + ["mp_eye_open", "l2cs_pitch", "l2cs_yaw"]
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
@@ -251,6 +286,7 @@ def selftest():
                     v = 0.1 * (fy - 0.5) + rng.normal(0, 0.003)
                     rows.append(dict(t_ms=t, round=rnd, set=s, idx=i, x_px=x, y_px=y,
                                      mp_eye_u=u, mp_eye_v=v, mp_head_yaw=rng.normal(0, 1), mp_head_pitch=rng.normal(0, 1),
+                                     mp_eye_open=0.05 if len(rows) % 50 < 3 else 0.3 + rng.normal(0, 0.02),  # 6 % blinks
                                      l2cs_yaw=yaw, l2cs_pitch=pitch))
                     t += 33.3
     lines, preds = evaluate(rows, meta, diag_in=15.6)
@@ -269,6 +305,11 @@ def selftest():
     lines2, _ = evaluate(moved, meta, diag_in=15.6)
     assert calib_rows == [l for l in lines2 if "calib (fit)" in l], "eval points leaked into the fit"
     print("ok: eval points are held out")
+    b = blink_flags(rows)
+    assert abs(sum(b.values()) / len(rows) - 0.06) < 0.01, sum(b.values())
+    assert any("eval, no blink" in l for l in lines) and any("Blink / half-closed" in l for l in lines)
+    assert viewport(dict(screen=meta["screen"], events=[dict(fx=0.1, fy=0.1, x_css=153.6, y_css=86.4)])) == (1536, 864)
+    print("ok: blinks flagged, viewport from dots")
     # no face in any frame for one model must not crash
     for r in rows:
         r["mp_eye_u"] = ""

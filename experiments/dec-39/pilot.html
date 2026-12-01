@@ -123,6 +123,7 @@ async function run() {
   await document.documentElement.requestFullscreen().catch(() => {});
   await sleep(600);  // wait for fullscreen layout
   $("setup").style.display = "none"; $("stage").style.display = "block";
+  const view = { w: innerWidth, h: innerHeight };  // page size while dots are shown
 
   const mime = pickMime();
   chunks = []; frames = []; aborted = null;
@@ -170,8 +171,8 @@ async function run() {
       preview_frames_seen: frames.length, preview_fps: fps && +fps.toFixed(2),
       fps_note: "preview_fps counts frames shown in the page, not the file; take real fps from the webm (ffprobe)" },
     screen: { width: screen.width, height: screen.height, avail_w: screen.availWidth, avail_h: screen.availHeight,
-      inner_w: innerWidth, inner_h: innerHeight, device_pixel_ratio: devicePixelRatio,
-      fullscreen_ok: innerWidth === screen.width && innerHeight === screen.height },
+      inner_w: innerWidth, inner_h: innerHeight, view_w: view.w, view_h: view.h, device_pixel_ratio: devicePixelRatio,
+      fullscreen_ok: view.w === screen.width && view.h === screen.height },
     browser: { user_agent: navigator.userAgent,
       brands: navigator.userAgentData ? navigator.userAgentData.brands : null,
       platform: navigator.userAgentData ? navigator.userAgentData.platform : navigator.platform,
