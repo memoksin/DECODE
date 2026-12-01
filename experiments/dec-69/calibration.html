@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Calibration (DEC-69)</title>
+<!--
+  DEC-69: first calibration screen the Developer sees. UI only.
+  Flow = SDD Activity 1 (docs/sdd/activity-1-calibration.drawio):
+    9 points -> fit -> validation point -> error <= threshold ? accept : retry (max N) -> warn interviewer.
+  No gaze model is connected: the error is SIMULATED (see SIM below). The page says so on the result screen.
+  URL options:  ?sim=fail   every try fails (shows retry + warning path)
+                ?sim=retry  first try fails, second passes
+                ?shot=start|point|validate|ok|retry|warn   freeze one screen for screenshots
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Inter", system-ui, "Segoe UI", sans-serif; color: #111827; background: #1c1d21;
+    display: flex; flex-direction: column; overflow: hidden; }
+
+  /* MiroTalk shell (same look as SRS UI-2) */
+  .topbar { height: 48px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+  .room { color: #fff; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .brand { background: #374151; color: #e5e7eb; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 4px; }
+  .meta { color: #9ca3af; font-size: 13px; }
+  .controls { height: 72px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .btn-round { width: 48px; height: 48px; border-radius: 50%; background: #3a3c42; display: flex; align-items: center; justify-content: center; }
+  .btn-round.end { background: #dc2626; }
+  .btn-round svg { width: 20px; height: 20px; }
+
+  /* calibration area */
+  .calib { flex: 1; background: #f9fafb; position: relative; overflow: hidden; }
+  .title { position: absolute; top: 24px; width: 100%; text-align: center; pointer-events: none; }
+  .title .t { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+  .badge { background: #2563eb; color: #fff; font-size: 12px; font-weight: 700; padding: 5px 8px; border-radius: 4px; letter-spacing: .02em; }
+  .title p { font-size: 14px; color: #4b5563; margin-top: 8px; }
+
+  .area { position: absolute; inset: 84px 24px 72px; }   /* dots stay clear of title and footer */
+  .pt { position: absolute; width: 14px; height: 14px; border: 2px solid #9ca3af; border-radius: 50%;
+    transform: translate(-50%, -50%); transition: border-color .2s, background .2s; }
+  .pt.done { border-color: #93c5fd; background: #dbeafe; }
+  .target { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(37,99,235,.2);
+    transform: translate(-50%, -50%); display: none; align-items: center; justify-content: center;
+    transition: left .45s ease, top .45s ease; }
+  .target::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #2563eb; }
+  .target.val { background: rgba(124,58,237,.2); }
+  .target.val::after { background: #7c3aed; }
+  .target.pulse { animation: shrink var(--dur, 2s) linear forwards; }
+  @keyframes shrink { from { width: 48px; height: 48px; } to { width: 26px; height: 26px; } }
+
+  .foot { position: absolute; bottom: 24px; width: 100%; display: flex; justify-content: center; align-items: center;
+    gap: 16px; font-size: 14px; color: #374151; }
+  .progress { width: 180px; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: #2563eb; transition: width .3s; }
+
+  button { font: inherit; cursor: pointer; }
+  .small-btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; height: 34px; padding: 0 14px;
+    font-size: 13px; font-weight: 600; }
+  .btn { height: 40px; padding: 0 20px; border-radius: 6px; font-size: 14px; font-weight: 600; border: 1px solid transparent; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.secondary { background: #fff; border-color: #d1d5db; color: #111827; }
+
+  /* cards (start / result) */
+  .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; background: #fff;
+    border: 1px solid #e5e7eb; border-radius: 10px; padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,.08);
+    display: none; flex-direction: column; gap: 14px; }
+  .card h2 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .card .p { font-size: 14px; line-height: 21px; color: #374151; }
+  .bullets { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #374151; }
+  .bullets li::before { content: "•"; color: #2563eb; margin-right: 8px; }
+  .actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 4px; }
+  .icon { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 16px; font-weight: 700; flex: none; }
+  .icon.ok { background: #16a34a; } .icon.retry { background: #d97706; } .icon.warn { background: #dc2626; }
+  .stat { display: flex; gap: 8px; }
+  .stat > div { flex: 1; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 10px; }
+  .stat .k { font-size: 11px; color: #6b7280; } .stat .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .sim { font-size: 11px; color: #6b7280; background: #f3f4f6; border-radius: 4px; padding: 6px 8px; }
+  .alert { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; padding: 10px 12px; font-size: 13px; color: #92400e; }
+  .tries { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #6b7280; }
+  .tries i { width: 10px; height: 10px; border-radius: 50%; background: #e5e7eb; }
+  .tries i.fail { background: #f59e0b; } .tries i.pass { background: #16a34a; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="room"><span class="brand">MiroTalk SFU</span>Room 7F3K</div>
+  <div class="meta">Developer view · <span id="clock"></span></div>
+</div>
+
+<div class="calib" id="calib">
+  <div class="title" id="title">
+    <div class="t"><span class="badge">DECODE</span>Calibration</div>
+    <p id="instr">Look at the blue dot until it moves.</p>
+  </div>
+  <div class="area"><div id="grid"></div><div class="target" id="target"></div></div>
+
+  <div class="foot" id="foot" style="display:none">
+    <span id="step">Point 1 of 9</span>
+    <div class="progress"><i id="bar"></i></div>
+    <button class="small-btn" id="restart">Restart</button>
+  </div>
+
+  <!-- start -->
+  <div class="card" id="cStart">
+    <h2><span class="badge">DECODE</span>Eye calibration</h2>
+    <p class="p">Before the code is shown, we fit the eye tracker to you. It takes about 25 seconds.</p>
+    <ul class="bullets">
+      <li>Sit about 60 cm from the screen</li>
+      <li>Keep your head still</li>
+      <li>Follow the blue dot with your eyes</li>
+    </ul>
+    <div class="actions"><button class="btn primary" id="start">Start calibration</button></div>
+  </div>
+
+  <!-- result: ok -->
+  <div class="card" id="cOk">
+    <h2><span class="icon ok">✓</span>Calibration done</h2>
+    <div class="stat">
+      <div><div class="k">Gaze error</div><div class="v" id="okErr">–</div></div>
+      <div><div class="k">Limit</div><div class="v" id="okLim">–</div></div>
+      <div><div class="k">Try</div><div class="v" id="okTry">–</div></div>
+    </div>
+    <p class="p">You can start reading the code now.</p>
+    <div class="sim">Prototype: no eye tracker connected yet. Error value is simulated.</div>
+    <div class="actions">
+      <button class="btn secondary" data-act="restart">Calibrate again</button>
+      <button class="btn primary" data-act="continue">Continue</button>
+    </div>
+  </div>
+
+  <!-- result: retry -->
+  <div class="card" id="cRetry">
+    <h2><span class="icon retry">!</span>Let's try again</h2>
+    <div class="stat">
+      <div><div class="k">Gaze error</div><div class="v" id="reErr">–</div></div>
+      <div><div class="k">Limit</div><div class="v" id="reLim">–</div></div>
+    </div>
+    <p class="p">The error is too high. Keep your head still and look at the centre of each dot.</p>
+    <div class="tries" id="reTries"></div>
+    <div class="sim">Prototype: no eye tracker connected yet. Error value is simulated.</div>
+    <div class="actions"><button class="btn primary" data-act="retry">Try again</button></div>
+  </div>
+
+  <!-- result: warn -->
+  <div class="card" id="cWarn">
+    <h2><span class="icon warn">!</span>Calibration not accurate</h2>
+    <div class="alert">The Interviewer has been told that eye-tracking results for this session may be unreliable.</div>
+    <div class="tries" id="waTries"></div>
+    <p class="p">The interview continues as normal.</p>
+    <div class="sim">Prototype: no eye tracker connected yet. Error value is simulated; no message is sent.</div>
+    <div class="actions"><button class="btn primary" data-act="continue">Continue</button></div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></div>
+  <div class="btn-round end"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 14c5-5 13-5 18 0l-2.5 2.5-3-1.5v-2.5c-2.3-.8-4.7-.8-7 0V15l-3 1.5z"/></svg></div>
+</div>
+
+<script>
+"use strict";
+// --- settings (placeholders until the team fixes them; SRS says "N") ---
+const POINT_MS = 2000;          // same as DEC-39 pilot
+const MAX_TRIES = 3;            // N in SDD Activity 1 (placeholder)
+const LIMIT_DEG = 2.0;          // threshold (placeholder; DEC-39 pilot: L2CS ~0.9°)
+const POINTS = [];
+for (const y of [0.1, 0.5, 0.9]) for (const x of [0.1, 0.5, 0.9]) POINTS.push([x, y]);
+const VALIDATION = [0.7, 0.3];  // not one of the 9 points (held out, like DEC-39 eval points)
+
+const q = new URLSearchParams(location.search);
+const SIM = q.get("sim") || "pass";   // pass | retry | fail
+function simulatedError(tryNo) {      // degrees; no gaze model yet
+  const fail = SIM === "fail" || (SIM === "retry" && tryNo === 1);
+  return fail ? 3.1 + 0.4 * Math.random() : 0.8 + 0.4 * Math.random();
+}
+
+const $ = id => document.getElementById(id);
+const cards = ["cStart", "cOk", "cRetry", "cWarn"];
+let run = 0, tryNo = 0, results = [];
+
+$("clock").textContent = new Date().toTimeString().slice(0, 5);
+$("grid").innerHTML = POINTS.map((p, i) =>
+  `<div class="pt" id="pt${i}" style="left:${p[0] * 100}%;top:${p[1] * 100}%"></div>`).join("");
+
+function show(card) {
+  cards.forEach(c => $(c).style.display = c === card ? "flex" : "none");
+  const calibrating = !card;
+  $("foot").style.display = calibrating ? "flex" : "none";
+  $("grid").style.display = calibrating ? "block" : "none";
+  $("title").style.display = calibrating ? "block" : "none";
+  if (!calibrating) $("target").style.display = "none";
+  $("instr").textContent = "Look at the blue dot until it moves.";
+}
+
+function tries(el) {
+  el.innerHTML = `Tries:` + Array.from({ length: MAX_TRIES }, (_, i) =>
+    `<i class="${results[i] === undefined ? "" : results[i] <= LIMIT_DEG ? "pass" : "fail"}"></i>`).join("") +
+    ` ${results.length} of ${MAX_TRIES}`;
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function moveTo(p, validation, my) {
+  const t = $("target");
+  t.classList.remove("pulse");
+  t.classList.toggle("val", !!validation);
+  t.style.display = "flex";
+  t.style.left = p[0] * 100 + "%"; t.style.top = p[1] * 100 + "%";
+  await sleep(450);                       // dot travels
+  if (my !== run) return false;
+  void t.offsetWidth; t.style.setProperty("--dur", POINT_MS + "ms"); t.classList.add("pulse");
+  await sleep(POINT_MS);                  // samples would be collected here
+  return my === run;
+}
+
+async function calibrate() {
+  const my = ++run;
+  tryNo++;
+  show(null);
+  POINTS.forEach((_, i) => $("pt" + i).classList.remove("done"));
+  $("target").style.left = "50%"; $("target").style.top = "50%";
+  for (let i = 0; i < POINTS.length; i++) {
+    $("step").textContent = `Point ${i + 1} of ${POINTS.length}`;
+    $("bar").style.width = (i / (POINTS.length + 1)) * 100 + "%";
+    if (!await moveTo(POINTS[i], false, my)) return;
+    $("pt" + i).classList.add("done");
+  }
+  // fit gaze model (nothing to fit yet)
+  $("step").textContent = "Checking accuracy";
+  $("instr").textContent = "Look at the purple dot.";
+  $("bar").style.width = (POINTS.length / (POINTS.length + 1)) * 100 + "%";
+  if (!await moveTo(VALIDATION, true, my)) return;
+  $("bar").style.width = "100%";
+  const err = simulatedError(tryNo);
+  results.push(err);
+  result(err);
+}
+
+function result(err) {
+  if (err <= LIMIT_DEG) {
+    $("okErr").textContent = err.toFixed(1) + "°"; $("okLim").textContent = "≤ " + LIMIT_DEG.toFixed(1) + "°";
+    $("okTry").textContent = `${tryNo} of ${MAX_TRIES}`;
+    show("cOk");
+  } else if (tryNo < MAX_TRIES) {
+    $("reErr").textContent = err.toFixed(1) + "°"; $("reLim").textContent = "≤ " + LIMIT_DEG.toFixed(1) + "°";
+    tries($("reTries")); show("cRetry");
+  } else {
+    tries($("waTries")); show("cWarn");
+  }
+}
+
+function reset() { run++; tryNo = 0; results = []; }
+
+$("start").onclick = () => { reset(); calibrate(); };
+$("restart").onclick = () => { reset(); calibrate(); };
+document.addEventListener("click", e => {
+  const a = e.target.dataset && e.target.dataset.act;
+  if (a === "retry") calibrate();
+  if (a === "restart") { reset(); calibrate(); }
+  if (a === "continue") { reset(); show("cStart"); }
+});
+
+// screenshot mode: freeze one screen
+const shot = q.get("shot");
+if (shot) $("clock").textContent = "14:04";   // same as SRS UI mock-ups
+if (shot === "point" || shot === "validate") {
+  show(null);
+  const k = shot === "point" ? 4 : -1;
+  POINTS.forEach((_, i) => { if (i < (k < 0 ? 9 : k)) $("pt" + i).classList.add("done"); });
+  const p = k < 0 ? VALIDATION : POINTS[k];
+  $("target").classList.toggle("val", k < 0);
+  $("target").style.display = "flex"; $("target").style.left = p[0] * 100 + "%"; $("target").style.top = p[1] * 100 + "%";
+  $("step").textContent = k < 0 ? "Checking accuracy" : `Point ${k + 1} of 9`;
+  if (k < 0) $("instr").textContent = "Look at the purple dot.";
+  $("bar").style.width = ((k < 0 ? 9 : k) / 10) * 100 + "%";
+} else if (shot === "ok") { tryNo = 1; result(1.1); }
+else if (shot === "retry") { tryNo = 1; results = [3.4]; result(3.4); }
+else if (shot === "warn") { tryNo = 3; results = [3.4, 3.2, 3.6]; result(3.6); }
+else show("cStart");
+</script>
+</body>
+</html>
