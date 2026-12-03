@@ -1,0 +1,25 @@
+{
+    "name": "mirotalk-rtmp-nms",
+    "version": "1.0.2",
+    "description": "MiroTalk RTMP Node Media Server",
+    "main": "server.js",
+    "scripts": {
+        "start": "node src/server.js",
+        "dev": "node --watch src/server.js"
+    },
+    "keywords": [
+        "rtmp",
+        "node",
+        "media",
+        "server"
+    ],
+    "author": "Miroslav Pejic",
+    "license": "AGPLv3",
+    "dependencies": {
+        "crypto": "^1.0.1",
+        "node-media-server": "^2.7.0"
+    },
+    "devDependencies": {
+        "uuid": "14.0.3"
+    }
+}

@@ -1,0 +1,12757 @@
+'use strict';
+
+if (location.href.substr(0, 5) !== 'https') location.href = 'https' + location.href.substr(4, location.href.length - 4);
+
+/**
+ * MiroTalk SFU - Room component
+ *
+ * @link    GitHub: https://github.com/miroslavpejic85/mirotalksfu
+ * @link    Official Live demo: https://sfu.mirotalk.com
+ * @license Open source: AGPLv3 | Commercial/closed source (official channel): https://docs.mirotalk.com/sites/sfu/
+ * @author  Miroslav Pejic - miroslav.pejic.85@gmail.com
+ * @version 2.8.68
+ *
+ */
+
+// ####################################################
+// STATIC SETTINGS
+// ####################################################
+
+console.log('Window Location', window.location);
+
+const userAgent = navigator.userAgent;
+const parser = new UAParser(userAgent);
+const parserResult = parser.getResult();
+const deviceType = parserResult.device.type || 'desktop';
+const isMobileDevice = deviceType === 'mobile';
+const isTabletDevice = deviceType === 'tablet';
+const isIPadDevice = parserResult.device.model?.toLowerCase() === 'ipad';
+const isDesktopDevice = deviceType === 'desktop';
+const isFirefox = parserResult.browser.name?.toLowerCase() === 'firefox';
+const thisInfo = getInfo();
+
+const isEmbedded = window.self !== window.top;
+const showDocumentPipBtn = !isEmbedded && 'documentPictureInPicture' in window;
+
+/**
+ * Initializes a Socket.IO client instance with custom connection and reconnection options.
+ *
+ * @property {string[]} transports - The transport mechanisms to use. Default: ['polling', 'websocket']. Here, only ['websocket'] is used.
+ * @property {boolean} reconnection - Whether to automatically reconnect if connection is lost. Default: true.
+ * @property {number} reconnectionAttempts - Maximum number of reconnection attempts before giving up. Default: Infinity. Here, set to 10.
+ * @property {number} reconnectionDelay - How long to initially wait before attempting a new reconnection (in ms). Default: 1000. Here, set to 3000.
+ * @property {number} reconnectionDelayMax - Maximum amount of time to wait between reconnections (in ms). Default: 5000. Here, set to 15000.
+ * @property {number} timeout - Connection timeout before an error is emitted (in ms). Default: 20000.
+ * @property {Object} query - Sends the room id with the handshake so a load balancer can keep all peers of a room on the same node.
+ */
+let room_id = getRoomId();
+
+const socket = io({
+    query: { room: room_id },
+    transports: ['websocket'],
+    reconnection: true,
+    reconnectionAttempts: 10,
+    reconnectionDelay: 3000,
+    reconnectionDelayMax: 15000,
+    timeout: 20000,
+});
+
+let survey = {
+    enabled: true,
+    url: 'https://www.questionpro.com/t/AUs7VZq02P',
+};
+
+let redirect = {
+    enabled: true,
+    url: '/newroom',
+};
+
+let recCodecs = null;
+
+const _PEER = {
+    presenter: '<i class="fa-solid fa-user-shield"></i>',
+    presenterActive: '<i class="fa-solid fa-user-shield" style="color: #5ad17f;"></i>',
+    guest: '<i class="fa-solid fa-signal"></i>',
+    audioOn: '<i class="fas fa-microphone"></i>',
+    audioOff: '<i class="fas fa-microphone-slash red"></i>',
+    videoOn: '<i class="fas fa-video"></i>',
+    videoOff: '<i class="fas fa-video-slash red"></i>',
+    screenOn: '<i class="fas fa-desktop"></i>',
+    screenOff: '<i class="fas fa-desktop red"></i>',
+    noiseSuppressionOn: '<i class="fas fa-ear-listen"></i>',
+    noiseSuppressionOff: '<i class="fas fa-ear-listen red"></i>',
+    raiseHand: '<i style="color: #FFD700;" class="fas fa-hand-paper pulsate"></i>',
+    lowerHand: '',
+    acceptPeer: '<i class="fas fa-check"></i>',
+    banPeer: '<i class="fas fa-ban red"></i>',
+    ejectPeer: '<i class="fas fa-right-from-bracket red"></i>',
+    geoLocation: '<i class="fas fa-location-dot"></i>',
+    remoteControl: '<i class="fas fa-computer-mouse"></i>',
+    sendFile: '<i class="fas fa-upload"></i>',
+    sendMsg: '<i class="fas fa-paper-plane"></i>',
+    sendVideo: '<i class="fab fa-youtube"></i>',
+    pinPeer: '<i class="fas fa-map-pin"></i>',
+    gridShow: '<i class="fas fa-eye"></i>',
+    gridHide: '<i class="fas fa-eye-slash"></i>',
+};
+
+const initUser = document.getElementById('initUser');
+// Keep a reference: #initUser (and this button) leaves the DOM when the join popup closes
+const initVideoAudioRefreshButton = document.getElementById('initVideoAudioRefreshButton');
+const initVideoContainerClass = document.querySelector('.init-video-container');
+let onInitModalClosed = null;
+const bars = document.querySelectorAll('.volume-bar');
+
+const Base64Prefix = 'data:application/pdf;base64,';
+
+// Whiteboard
+const wbImageInput = 'image/*';
+const wbPdfInput = 'application/pdf';
+// Reference dimensions for whiteboard (16:9 aspect ratio)
+const wbReferenceWidth = 1920;
+const wbReferenceHeight = 1080;
+const wbGridSize = 20;
+const wbStroke = '#cccccc63';
+let wbGridLines = [];
+let wbGridVisible = false;
+
+const swalImageUrl = '../images/pricing-illustration.svg';
+
+// Media
+const sinkId = 'sinkId' in HTMLMediaElement.prototype;
+
+// ####################################################
+// LOCAL STORAGE
+// ####################################################
+
+const lS = new LocalStorage();
+
+const storedSettings = lS.getLocalStorageSettings();
+const localStorageSettings = storedSettings || lS.SFU_SETTINGS;
+// On mobile the buttons bar is visible by default (no mouse to reveal it), unless the user chose otherwise
+if (isMobileDevice && storedSettings?.keep_buttons_visible === undefined)
+    localStorageSettings.keep_buttons_visible = true;
+
+const locallyHiddenPeerIds = new Set();
+
+let isHiddenParticipantsFilterActive = false;
+
+const localStorageDevices = lS.getLocalStorageDevices() || lS.LOCAL_STORAGE_DEVICES;
+
+const localStorageInitConfig = lS.getLocalStorageInitConfig() || lS.INIT_CONFIG;
+
+console.log('LOCAL_STORAGE', {
+    localStorageSettings: localStorageSettings,
+    localStorageDevices: localStorageDevices,
+    localStorageInitConfig: localStorageInitConfig,
+});
+
+// ####################################################
+// THEME CUSTOM COLOR - PICKER
+// ####################################################
+
+const themeCustom = {
+    input: document.getElementById('themeColorPicker'),
+    color: localStorageSettings.theme_color ? localStorageSettings.theme_color : '#000000',
+    keep: localStorageSettings.theme_custom ? localStorageSettings.theme_custom : false,
+};
+
+const pickr = Pickr.create({
+    el: themeCustom.input,
+    theme: 'classic', // or 'monolith', or 'nano'
+    default: themeCustom.color,
+    useAsButton: true,
+
+    swatches: [
+        'rgba(244, 67, 54, 1)',
+        'rgba(233, 30, 99, 0.95)',
+        'rgba(156, 39, 176, 0.9)',
+        'rgba(103, 58, 183, 0.85)',
+        'rgba(63, 81, 181, 0.8)',
+        'rgba(33, 150, 243, 0.75)',
+        'rgba(3, 169, 244, 0.7)',
+        'rgba(0, 188, 212, 0.7)',
+        'rgba(0, 150, 136, 0.75)',
+        'rgba(76, 175, 80, 0.8)',
+        'rgba(139, 195, 74, 0.85)',
+        'rgba(205, 220, 57, 0.9)',
+        'rgba(255, 235, 59, 0.95)',
+        'rgba(255, 193, 7, 1)',
+    ],
+
+    components: {
+        // Main components
+        preview: true,
+        opacity: true,
+        hue: true,
+
+        // Input / output Options
+        interaction: {
+            hex: false,
+            rgba: false,
+            hsla: false,
+            hsva: false,
+            cmyk: false,
+            input: false,
+            clear: false,
+            save: false,
+        },
+    },
+})
+    .on('init', (pickr) => {
+        themeCustom.input.value = pickr.getSelectedColor().toHEXA().toString(0);
+    })
+    .on('change', (color) => {
+        themeCustom.color = color.toHEXA().toString();
+        themeCustom.input.value = themeCustom.color;
+        setCustomTheme();
+    })
+    .on('changestop', (color) => {
+        localStorageSettings.theme_color = themeCustom.color;
+        lS.setSettings(localStorageSettings);
+    });
+
+// ####################################################
+// ENUMERATE DEVICES SELECTS
+// ####################################################
+
+const participantsCountBadge = getId('participantsCountBadge');
+const videoSelect = getId('videoSelect');
+const videoQuality = getId('videoQuality');
+const videoFps = getId('videoFps');
+const screenQuality = getId('screenQuality');
+const screenFps = getId('screenFps');
+const screenOptimization = getId('screenOptimization');
+const screenCamLayoutSelect = getId('screenCamLayoutSelect');
+const initVideoSelect = getId('initVideoSelect');
+const microphoneSelect = getId('microphoneSelect');
+const initMicrophoneSelect = getId('initMicrophoneSelect');
+const speakerSelect = getId('speakerSelect');
+const initSpeakerSelect = getId('initSpeakerSelect');
+const speakerVolume = getId('speakerVolume');
+const speakerVolumeValue = getId('speakerVolumeValue');
+
+const startVideoBtn = getId('startVideoButton');
+const startAudioBtn = getId('startAudioButton');
+const stopVideoBtn = getId('stopVideoButton');
+const stopAudioBtn = getId('stopAudioButton');
+const videoDropdown = getId('startVideoDeviceDropdown');
+const audioDropdown = getId('startAudioDeviceDropdown');
+const videoToggle = getId('startVideoDeviceMenuButton');
+const audioToggle = getId('startAudioDeviceMenuButton');
+const videoMenu = getId('startVideoDeviceMenu');
+const audioMenu = getId('startAudioDeviceMenu');
+
+const settingsSplit = getId('settingsSplit');
+const settingsExtraDropdown = getId('settingsExtraDropdown');
+const settingsExtraToggle = getId('settingsExtraToggle');
+const settingsExtraMenu = getId('settingsExtraMenu');
+const noExtraButtons = getId('noExtraButtons');
+const openNetworkSettingsButton = getId('openNetworkSettingsButton');
+const copyRoomUrlBtn = getId('copyRoomUrlBtn');
+const participantsSplit = getId('participantsSplit');
+const participantsInviteBtn = getId('participantsInviteBtn');
+const participantsCopyInviteLinkBtn = getId('participantsCopyInviteLinkBtn');
+const participantsEmailInviteBtn = getId('participantsEmailInviteBtn');
+const tabSipPhoneBtn = getId('tabSipPhoneBtn');
+const sipWsServer = getId('sipWsServer');
+const sipDomain = getId('sipDomain');
+const sipUsername = getId('sipUsername');
+const sipAuthUsername = getId('sipAuthUsername');
+const sipPassword = getId('sipPassword');
+const sipTarget = getId('sipTarget');
+const sipHackIpInContact = getId('sipHackIpInContact');
+const sipDisplayName = getId('sipDisplayName');
+const sipOutboundProxy = getId('sipOutboundProxy');
+const sipPhoneGateway = getId('sipPhoneGateway');
+const sipRegisterExpires = getId('sipRegisterExpires');
+const sipStatus = getId('sipStatus');
+const sipStatusBar = getId('sipStatusBar');
+const sipCallTimer = getId('sipCallTimer');
+const sipRemoteAudio = getId('sipRemoteAudio');
+const sipAccountDetails = getId('sipAccountDetails');
+const sipAccountSummary = getId('sipAccountSummary');
+const sipGenerateUserBtn = getId('sipGenerateUserBtn');
+const sipCopyUserBtn = getId('sipCopyUserBtn');
+const sipRegisterBtn = getId('sipRegisterBtn');
+const sipUnregisterBtn = getId('sipUnregisterBtn');
+const sipTargetType = getId('sipTargetType');
+const sipTargetPreview = getId('sipTargetPreview');
+const sipBackspaceBtn = getId('sipBackspaceBtn');
+const sipDialpad = getId('sipDialpad');
+const sipCallBtn = getId('sipCallBtn');
+const sipMuteBtn = getId('sipMuteBtn');
+const sipMuteLabel = getId('sipMuteLabel');
+const sipHangupBtn = getId('sipHangupBtn');
+const sipIncomingActions = getId('sipIncomingActions');
+const sipIncomingFrom = getId('sipIncomingFrom');
+const sipAcceptBtn = getId('sipAcceptBtn');
+const sipRejectBtn = getId('sipRejectBtn');
+const sipRecentCalls = getId('sipRecentCalls');
+const sipRecentList = getId('sipRecentList');
+const tabWhipBtn = getId('tabWhipBtn');
+
+const exitDropdown = getId('exitDropdown');
+const exitMenu = getId('exitMenu');
+const exitLeaveBtn = getId('exitLeaveBtn');
+const exitLeaveAllBtn = getId('exitLeaveAllBtn');
+
+// ####################################################
+// VIRTUAL BACKGROUND DEFAULT IMAGES AND INIT CLASS
+// ####################################################
+
+const fallbackVirtualBackgrounds = Object.values(image.virtualBackground);
+let virtualBackgrounds = [...fallbackVirtualBackgrounds];
+// Animated presets: only for the camera background pickers (virtualBackgrounds also feeds the room background)
+let virtualBackgroundVideos = [];
+
+const defaultVirtualBackgroundManifestPath = '../images/virtual-background/default/manifest.json';
+const defaultVirtualBackgroundPathPattern =
+    /^\.\.\/images\/virtual-background\/default\/[A-Za-z0-9._-]+\.(?:jpe?g|png|gif|webp)$/i;
+const defaultVirtualBackgroundVideoPathPattern =
+    /^\.\.\/images\/virtual-background\/videos\/[A-Za-z0-9._-]+\.(?:mp4|webm)$/i;
+const defaultVirtualBackgroundPosterPathPattern =
+    /^\.\.\/images\/virtual-background\/videos\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i;
+
+loadVirtualBackgroundsFromManifest();
+
+// Camera background presets: images, then videos
+function getVirtualBackgroundPresets() {
+    return [...virtualBackgrounds, ...virtualBackgroundVideos];
+}
+
+function loadVirtualBackgroundVideos(manifestVideos) {
+    const videos = (Array.isArray(manifestVideos) ? manifestVideos : []).filter(
+        (video) =>
+            typeof video?.src === 'string' &&
+            defaultVirtualBackgroundVideoPathPattern.test(video.src) &&
+            (video.poster === undefined ||
+                (typeof video.poster === 'string' && defaultVirtualBackgroundPosterPathPattern.test(video.poster)))
+    );
+    videos.forEach((video) => VirtualBackground.registerVideoPoster(video.src, video.poster));
+    virtualBackgroundVideos = [...new Set(videos.map((video) => video.src))];
+}
+
+async function loadVirtualBackgroundsFromManifest() {
+    try {
+        const response = await fetch(defaultVirtualBackgroundManifestPath, { cache: 'no-store' });
+        if (!response.ok) {
+            throw new Error(`Status ${response.status}`);
+        }
+
+        const manifest = await response.json();
+        loadVirtualBackgroundVideos(manifest?.videos);
+        const manifestBackgrounds = Array.isArray(manifest?.backgrounds) ? manifest.backgrounds : [];
+        const validBackgrounds = [
+            ...new Set(
+                manifestBackgrounds.filter(
+                    (backgroundPath) =>
+                        typeof backgroundPath === 'string' && defaultVirtualBackgroundPathPattern.test(backgroundPath)
+                )
+            ),
+        ];
+
+        if (!validBackgrounds.length) {
+            throw new Error('No valid background paths found');
+        }
+
+        virtualBackgrounds = validBackgrounds;
+        return virtualBackgrounds;
+    } catch (error) {
+        console.warn('Unable to load default virtual backgrounds manifest, using fallback list.', error);
+        virtualBackgrounds = [...fallbackVirtualBackgrounds];
+        return virtualBackgrounds;
+    }
+}
+
+const virtualBackground = new VirtualBackground();
+
+const isMediaStreamTrackAndTransformerSupported = virtualBackground.checkSupport();
+
+// Face accessories and filters, processed locally in the browser (public/video-effects)
+const videoEffects =
+    typeof MiroTalkVideoEffects !== 'undefined' && MiroTalkVideoEffects.isSupported()
+        ? new MiroTalkVideoEffects()
+        : null;
+let videoEffectsPanel = null;
+// Lobby preview without effects: the camera, or its virtual background
+let initVideoBaseStream = null;
+let isInitVideoEffectsRunning = false;
+
+// ####################################################
+// DYNAMIC SETTINGS
+// ####################################################
+
+let preventExit = false;
+let bypassBeforeUnloadOnce = false;
+
+let virtualBackgroundBlurLevel;
+let virtualBackgroundSelectedImage;
+let virtualBackgroundTransparent;
+let virtualBackgroundLastImage;
+
+let swalBackground = 'radial-gradient(#393939, #000000)'; //'rgba(0, 0, 0, 0.7)';
+
+let rc = null;
+let producer = null;
+let participantsCount = 0;
+let showCameraOffParticipants = localStorageSettings.show_camera_off_participants !== false;
+let lobbyParticipantsCount = 0;
+let chatMessagesId = 0;
+
+let room_password = getRoomPassword();
+let room_duration = getRoomDuration();
+let peer_name = getPeerName();
+let peer_avatar = getPeerAvatar();
+let hasTemporaryAvatar = !!(
+    peer_avatar &&
+    localStorageSettings.peer_avatar &&
+    peer_avatar === localStorageSettings.peer_avatar
+);
+let peer_uuid = getPeerUUID();
+let peer_token = getPeerToken();
+let isScreenAllowed = getScreen();
+let isHideMeActive = getHideMeActive();
+let notify = getNotify();
+let chat = getChat();
+isPresenter = isPeerPresenter();
+
+let peer_info = null;
+
+let isPushToTalkActive = false;
+let isPushToTalkPressed = false;
+let pushToTalkAudioContext = null;
+let isPitchBarEnabled = true;
+let isSoundEnabled = true;
+let isKeepButtonsVisible = false;
+let isChatPinEnabled = true;
+let isShortcutsEnabled = false;
+let isBroadcastingEnabled = false;
+let isLobbyEnabled = false;
+let hostOnlyRecording = false;
+let isEnumerateAudioDevices = false;
+let isEnumerateVideoDevices = false;
+let isAudioAllowed = false;
+let isVideoAllowed = false;
+let mediaErrors = { audio: null, video: null }; // last getUserMedia error name per device type
+let isRetryingMedia = false;
+let isVideoPrivacyActive = false;
+let isRecording = false;
+let isAudioVideoAllowed = false;
+let isParticipantsListOpen = false;
+let isBreakoutPanelOpen = false;
+let breakoutRooms = [];
+let isVideoControlsOn = false;
+let isChatPasteTxt = false;
+let isChatMarkdownOn = false;
+let isChatGPTOn = false;
+let isDeepSeekOn = false;
+let isSpeechSynthesisSupported = 'speechSynthesis' in window;
+let joinRoomWithoutAudioVideo = true;
+let joinRoomWithScreen = false;
+
+let audio = false;
+let video = false;
+let screen = false;
+let hand = false;
+let camera = 'user';
+let sessionVideoMirror = true;
+
+let recTimer = null;
+let recElapsedTime = null;
+let recShowInfo = true;
+
+let wbCanvas = null;
+let wbIsLock = false;
+let wbIsDrawing = false;
+let wbIsOpen = false;
+let wbIsRedoing = false;
+let wbIsObject = false;
+let wbIsEraser = false;
+let wbIsPencil = false;
+let wbIsVanishing = false;
+let wbIsBgTransparent = false;
+let wbIsApplyingRemote = false;
+let wbShowParticipantNames = false;
+let wbObjectIdCounter = 0;
+let wbLastPointerEmitAt = 0;
+const wbTextSyncTimers = new Map();
+const wbParticipantLabels = new Map();
+let wbPop = [];
+let wbVanishingObjects = [];
+let coords = {};
+
+let isButtonsVisible = false;
+let isButtonsBarOver = false;
+
+let isRoomLocked = false;
+let isJoinLocked = false;
+
+let initStream = null;
+// Direct join (/join?...&name=): the lobby is skipped, so no preview camera is opened
+let isDirectJoin = false;
+let isInitVideoLoaded = false;
+let initGravatarTimer = null;
+let initGravatarToken = 0;
+
+let audioContext = null;
+let workletNode = null;
+
+// window.location.origin + '/join/' + roomId
+// window.location.origin + '/join/?room=' + roomId + '&token=' + myToken
+
+let RoomURL = window.location.origin + getJoinRoomPath(room_id);
+
+let isExiting = false;
+let isLeavingRoom = false;
+
+let transcription;
+
+let quill = null;
+
+// ####################################################
+// SIP PHONE (MVP)
+// ####################################################
+
+function initSipPhoneControls() {
+    if (typeof window.initSipPhoneMvp !== 'function') {
+        console.warn('[SIP] initSipPhoneMvp is not available');
+        return;
+    }
+
+    window.initSipPhoneMvp({
+        elements: {
+            tabSipPhoneBtn,
+            sipWsServer,
+            sipDomain,
+            sipUsername,
+            sipAuthUsername,
+            sipPassword,
+            sipTarget,
+            sipHackIpInContact,
+            sipDisplayName,
+            sipOutboundProxy,
+            sipPhoneGateway,
+            sipRegisterExpires,
+            sipStatus,
+            sipStatusBar,
+            sipCallTimer,
+            sipRemoteAudio,
+            sipAccountDetails,
+            sipAccountSummary,
+            sipGenerateUserBtn,
+            sipCopyUserBtn,
+            sipRegisterBtn,
+            sipUnregisterBtn,
+            sipTargetType,
+            sipTargetPreview,
+            sipBackspaceBtn,
+            sipDialpad,
+            sipCallBtn,
+            sipMuteBtn,
+            sipMuteLabel,
+            sipHangupBtn,
+            sipIncomingActions,
+            sipIncomingFrom,
+            sipAcceptBtn,
+            sipRejectBtn,
+            sipRecentCalls,
+            sipRecentList,
+        },
+        getPeerName: () => peer_name,
+        openSipTab: (e) => rc.openTab(e, 'tabSipPhone'),
+        onUsernameCopied: () => userLog('toast', 'SIP username copied', 'top-end', 2000),
+        onIncomingCall: () => userLog('info', 'Incoming SIP call', 'top-end', 6000),
+    });
+}
+
+// ####################################################
+// WHIP PUBLISH (client, RFC 9725)
+// ####################################################
+
+let whipClient = null;
+
+function initWhipClientControls() {
+    if (typeof window.initWhipClient !== 'function') {
+        console.warn('[WHIP] initWhipClient is not available');
+        return;
+    }
+
+    const elementIds = [
+        'tabWhipBtn',
+        'whipLiveStatus',
+        'whipLiveLabel',
+        'whipLiveStatusText',
+        'whipStopButton',
+        'whipStatus',
+        'whipUseRoomBtn',
+        'whipEndpoint',
+        'whipAuthRow',
+        'whipAuthType',
+        'whipToken',
+        'whipUsername',
+        'whipPassword',
+        'whipName',
+        'whipSource',
+        'whipAudio',
+        'whipBitrate',
+        'whipStartButton',
+        'whipIngestSection',
+        'whipGenerateTokenBtn',
+        'whipIngestToggle',
+        'whipIngestFields',
+        'whipIngestUrl',
+        'whipIngestToken',
+        'whipCopyIngestUrlBtn',
+        'whipCopyIngestTokenBtn',
+    ];
+
+    whipClient = window.initWhipClient({
+        elements: Object.fromEntries(elementIds.map((id) => [id, getId(id)])),
+        roomId: room_id,
+        getPeerName: () => peer_name,
+        getLocalStreams: () => ({ video: rc?.localVideoStream, audio: rc?.localAudioStream }),
+        getDeviceIds: () => ({ video: videoSelect?.value, audio: microphoneSelect?.value }),
+        canUseRoomEndpoint: () => Boolean(rc?.whipIngestEnabled && isPresenter),
+        requestRoomToken: async () => {
+            const { token, path } = await rc.socket.request('getWhipToken');
+            return { url: window.location.origin + path, token };
+        },
+        openWhipTab: (e) => rc.openTab(e, 'tabWhip'),
+        onCopied: () => userLog('success', 'Copied to clipboard', 'top-end', 2000),
+        onStateChange: (state) => {
+            if (state === 'live') userLog('success', 'WHIP publishing started', 'top-end', 3000);
+        },
+    });
+}
+
+// ####################################################
+// INIT ROOM
+// ####################################################
+
+document.addEventListener('DOMContentLoaded', function () {
+    initCursorLightEffect();
+    initDocumentListener();
+    socket.once('connect', () => {
+        initClient();
+    });
+});
+
+// ####################################################
+// MOUSE CURSOR LIGHT EFFECT
+// ####################################################
+
+function initCursorLightEffect() {
+    if (!videoMediaContainer || !isDesktopDevice) return;
+    videoMediaContainer.classList.add('mouse-light');
+    videoMediaContainer.addEventListener('mousemove', function (e) {
+        const rect = videoMediaContainer.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        videoMediaContainer.style.setProperty('--mouse-x', x + '%');
+        videoMediaContainer.style.setProperty('--mouse-y', y + '%');
+    });
+}
+
+function initDocumentListener() {
+    // Close navbar dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.navbar-dropdown')) {
+            document.querySelectorAll('.navbar-dropdown-content.show').forEach((el) => el.classList.remove('show'));
+        }
+    });
+}
+
+async function initClient() {
+    // RTCStats must wrap RTCPeerConnection/getUserMedia before any media is requested
+    await RtcStatsMonitor.ready;
+
+    await getThemes();
+    setTheme();
+
+    // Transcription
+    transcription = new Transcription();
+    transcription.init();
+
+    if (!isMobileDevice) {
+        refreshMainButtonsToolTipPlacement();
+        setTippy('mySettingsCloseBtn', 'Close', 'bottom');
+        setTippy('mySettingsNavToggleBtn', 'Settings navigation', 'bottom');
+        setTippy(
+            'switchDominantSpeakerFocus',
+            'If Active, When a participant speaks, their video will be focused and enlarged',
+            'right'
+        );
+        setTippy(
+            'switchNoiseSuppression',
+            'If Active, the audio will be processed to reduce background noise, making the voice clearer',
+            'right'
+        );
+        setTippy(
+            'switchPushToTalk',
+            'If Active, When SpaceBar keydown the microphone will be resumed, on keyup will be paused, like a walkie-talkie',
+            'right'
+        );
+        setTippy('lobbyAcceptAllBtn', 'Accept', 'top');
+        setTippy('lobbyRejectAllBtn', 'Reject', 'top');
+        setTippy(
+            'switchBroadcasting',
+            'Broadcasting is the dissemination of audio or video content to a large audience (one to many)',
+            'right'
+        );
+        setTippy(
+            'switchLobby',
+            'Lobby mode lets you protect your meeting by only allowing people to enter after a formal approval by a moderator',
+            'right'
+        );
+        setTippy('initVideoAudioRefreshButton', 'Refresh audio/video devices', 'top');
+        setTippy(
+            'screenOptimizationLabel',
+            'Detail: For high fidelity (screen sharing with text/graphics)<br />Motion: For high frame rate (video playback, game streaming',
+            'right',
+            true
+        );
+        setTippy('switchPitchBar', 'Toggle audio pitch bar', 'right');
+        setTippy('switchSounds', 'Toggle the sounds notifications', 'right');
+        setTippy('switchShowCameraOffParticipants', 'Show participants with the camera off in the grid', 'right');
+        setTippy('switchShare', "Show 'Share Room' popup on join", 'right');
+        setTippy('switchKeepButtonsVisible', 'Keep buttons always visible', 'right');
+        setTippy('switchKeepAwake', 'Prevent sleep while the meeting is visible, even with the camera on', 'right');
+        setTippy('switchChatPin', 'Auto pin chat when opened', 'right');
+        setTippy('copyRoomUrlBtn', 'Share room link', 'left');
+        setTippy('sessionTime', 'Session time', 'right');
+        setTippy(
+            'switchHostOnlyRecording',
+            'Only the host (presenter) has the capability to record the meeting',
+            'right'
+        );
+        setTippy('refreshVideoFiles', 'Refresh', 'left');
+        setTippy('switchServerRecording', 'The recording will be stored on the server rather than locally', 'right');
+        setTippy('whiteboardGhostButton', 'Toggle transparent background', 'bottom');
+        setTippy('whiteboardGridBtn', 'Toggle whiteboard grid', 'bottom');
+        setTippy('wbBackgroundColorEl', 'Background color', 'bottom');
+        setTippy('wbDrawingColorEl', 'Drawing color', 'bottom');
+        setTippy('whiteboardPencilBtn', 'Drawing mode', 'bottom');
+        setTippy('whiteboardVanishingBtn', 'Vanishing pen (disappears in 5s)', 'bottom');
+        setTippy('whiteboardEraserBtn', 'Eraser', 'bottom');
+        setTippy('whiteboardObjectBtn', 'Object mode', 'bottom');
+        setTippy('whiteboardUndoBtn', 'Undo', 'bottom');
+        setTippy('whiteboardRedoBtn', 'Redo', 'bottom');
+        setTippy('whiteboardLockBtn', 'Toggle Lock whiteboard', 'right');
+        setTippy('whiteboardUnlockBtn', 'Toggle Lock whiteboard', 'right');
+        setTippy('whiteboardParticipantNamesSwitch', 'Show participant names on the whiteboard', 'left');
+        setTippy('whiteboardCloseBtn', 'Close', 'bottom');
+        setTippy('chatCleanTextButton', 'Clean', 'top');
+        setTippy('chatPasteButton', 'Paste', 'top');
+        setTippy('chatSendButton', 'Send', 'top');
+        setTippy('showChatOnMsg', 'Show chat on new message comes', 'bottom');
+        setTippy('speechIncomingMsg', 'Speech the incoming messages', 'bottom');
+        setTippy('chatTime12h', 'Show message time in 12-hour AM/PM format', 'bottom');
+        setTippy('chatSpeechStartButton', 'Start speech recognition', 'top');
+        setTippy('chatSpeechStopButton', 'Stop speech recognition', 'top');
+        setTippy('chatEmojiButton', 'Emoji', 'top');
+        setTippy('chatGifButton', 'GIF', 'top');
+        setTippy('chatTranslateButton', 'Translate my messages', 'top');
+        setTippy('chatShowParticipantsListBtn', 'Toggle participants list', 'bottom');
+        setTippy('chatMarkdownButton', 'Markdown', 'top');
+        setTippy('fileShareChatButton', 'Share the file', 'top');
+        setTippy('chatCloseButton', 'Close', 'bottom');
+        setTippy('chatTogglePin', 'Toggle pin', 'bottom');
+        setTippy('chatHideParticipantsList', 'Hide', 'bottom');
+        setTippy('chatMaxButton', 'Maximize', 'bottom');
+        setTippy('chatMinButton', 'Minimize', 'bottom');
+        setTippy('pollTogglePin', 'Toggle pin', 'bottom');
+        setTippy('breakoutTogglePin', 'Toggle pin', 'bottom');
+        setTippy('breakoutMaxButton', 'Maximize', 'bottom');
+        setTippy('breakoutMinButton', 'Minimize', 'bottom');
+        setTippy('breakoutRefreshBtn', 'Refresh rooms', 'bottom');
+        setTippy('breakoutDeleteAllBtn', 'Delete all rooms', 'bottom');
+        setTippy('breakoutPanelCloseBtn', 'Close', 'bottom');
+        setTippy('pollMaxButton', 'Maximize', 'bottom');
+        setTippy('pollMinButton', 'Minimize', 'bottom');
+        setTippy('pollSaveButton', 'Save results', 'bottom');
+        setTippy('pollCloseBtn', 'Close', 'bottom');
+        setTippy('editorLockBtn', 'Toggle Lock editor', 'bottom');
+        setTippy('editorUnlockBtn', 'Toggle Lock editor', 'bottom');
+        setTippy('editorCollabBtn', 'Switch to Private Note (your notes will NOT be shared)', 'bottom');
+        setTippy('editorPrivateBtn', 'Switch back to Collaborative editor', 'bottom');
+        setTippy('editorTogglePin', 'Toggle pin', 'bottom');
+        setTippy('editorUndoBtn', 'Undo', 'bottom');
+        setTippy('editorRedoBtn', 'Redo', 'bottom');
+        setTippy('editorCopyBtn', 'Copy', 'bottom');
+        setTippy('editorSaveBtn', 'Save', 'bottom');
+        setTippy('editorCloseBtn', 'Close', 'bottom');
+        setTippy('editorCleanBtn', 'Clean', 'bottom');
+        setTippy('pollAddOptionBtn', 'Add option', 'top');
+        setTippy('pollDelOptionBtn', 'Delete option', 'top');
+        setTippy('participantsSaveBtn', 'Save participants info', 'bottom');
+        setTippy('participantsRaiseHandBtn', 'Toggle raise hands', 'bottom');
+        setTippy('participantsUnreadMessagesBtn', 'Toggle unread messages', 'bottom');
+        setTippy('participantsHiddenBtn', 'Hidden participants', 'bottom');
+        setTippy('transcriptionCloseBtn', 'Close', 'bottom');
+        setTippy('transcriptionTogglePinBtn', 'Toggle pin', 'bottom');
+        setTippy('transcriptionMaxBtn', 'Maximize', 'bottom');
+        setTippy('transcriptionMinBtn', 'Minimize', 'bottom');
+        setTippy('transcriptionSpeechStatus', 'Status', 'bottom');
+        setTippy('transcriptShowOnMsg', 'Show transcript on new message comes', 'bottom');
+        setTippy('transcriptSendToAll', 'When enabled, your transcription will be sent to all participants', 'bottom');
+        setTippy(
+            'transcriptWhisperMode',
+            'When enabled, uses server-side Whisper for higher accuracy transcription',
+            'bottom'
+        );
+        setTippy('transcriptionSpeechStart', 'Start transcription', 'top');
+        setTippy('transcriptionSpeechStop', 'Stop transcription', 'top');
+    }
+    setupWhiteboard();
+    initEnumerateDevices();
+    initSipPhoneControls();
+    initWhipClientControls();
+    setupInitButtons();
+}
+
+// ####################################################
+// HANDLE MAIN BUTTONS TOOLTIP
+// ####################################################
+
+function refreshMainButtonsToolTipPlacement() {
+    if (!isMobileDevice) {
+        //
+        const position = BtnsBarPosition.options[BtnsBarPosition.selectedIndex].value;
+        const bPlacement = position == 'horizontal' ? 'top' : 'right';
+
+        // Bottom buttons
+        setTippy(
+            'startAudioButton',
+            isMediaUnavailable('audio') ? 'Microphone unavailable' : 'Start the audio',
+            bPlacement
+        );
+        setTippy('stopAudioButton', 'Stop the audio', bPlacement);
+        setTippy(
+            'startVideoButton',
+            isMediaUnavailable('video') ? 'Camera unavailable' : 'Start the video',
+            bPlacement
+        );
+        setTippy('stopVideoButton', 'Stop the video', bPlacement);
+        setTippy('swapCameraButton', 'Swap the camera', bPlacement);
+        setTippy('startScreenButton', 'Start screen share', bPlacement);
+        setTippy('stopScreenButton', 'Stop screen share', bPlacement);
+        setTippy('raiseHandButton', 'Raise your hand', bPlacement);
+        setTippy('lowerHandButton', 'Lower your hand', bPlacement);
+        setTippy('chatButton', 'Toggle the chat', bPlacement);
+        setTippy('participantsButton', 'Toggle participants list', bPlacement);
+        setTippy('participantViewButton', 'Change participant view', bPlacement);
+        setTippy('settingsButton', 'Toggle the settings', bPlacement);
+        refreshExitButtonTooltip(bPlacement);
+    }
+}
+
+function refreshExitButtonTooltip(placement) {
+    if (!exitButton || isMobileDevice) return;
+    if (isPresenter && participantsCount > 1) {
+        exitButton._tippy?.destroy();
+        return;
+    }
+    const buttonPlacement =
+        placement || (BtnsBarPosition.options[BtnsBarPosition.selectedIndex].value == 'horizontal' ? 'top' : 'right');
+    setTippy('exitButton', 'Leave room', buttonPlacement);
+}
+
+// ####################################################
+// HANDLE TOOLTIP
+// ####################################################
+
+function setTippy(elem, content, placement, allowHTML = false) {
+    const element = document.getElementById(elem);
+    if (element) {
+        if (element._tippy) {
+            element._tippy.destroy();
+        }
+        try {
+            tippy(element, {
+                content: content,
+                placement: placement,
+                allowHTML: allowHTML,
+            });
+        } catch (err) {
+            console.error('setTippy error', err.message);
+        }
+        syncTooltipAriaLabel(element, content, allowHTML);
+    } else {
+        console.warn('setTippy element not found with content', content);
+    }
+}
+
+// Give icon-only controls an accessible name that follows their tooltip text.
+function syncTooltipAriaLabel(element, content, allowHTML) {
+    if (allowHTML || typeof content !== 'string' || !content.trim()) return;
+    const ownedByTooltip = element.dataset.ariaFromTooltip === 'true';
+    if (!ownedByTooltip && (element.hasAttribute('aria-label') || element.textContent.trim())) return;
+    const label = window.i18n?.t ? window.i18n.t(content, 'tooltips') : content;
+    element.setAttribute('aria-label', label);
+    element.dataset.ariaFromTooltip = 'true';
+}
+
+// ####################################################
+// HELPERS
+// ####################################################
+
+function getQueryParam(param) {
+    const urlParams = new URLSearchParams(window.location.search);
+    return filterXSS(urlParams.get(param));
+}
+
+// ####################################################
+// GET ROOM ID
+// ####################################################
+
+function getRoomId() {
+    let queryRoomId = getQueryParam('room');
+    let roomId = queryRoomId ? queryRoomId : location.pathname.substring(6);
+    if (roomId == '' || roomId === 'random') {
+        roomId = makeId(12);
+    }
+    console.log('Direct join', { room: roomId });
+    window.localStorage.lastRoom = roomId;
+    return roomId;
+}
+
+function getJoinRoomPath(roomId) {
+    // Path ids are read as-is (not decoded): use /join/<id> only if it round-trips, else ?room= (e.g. abc% -> nginx 400)
+    return /^(?:[\w.~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+$/.test(roomId)
+        ? '/join/' + roomId
+        : '/join/?room=' + encodeURIComponent(roomId);
+}
+
+function makeId(length) {
+    let result = '';
+    let characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let charactersLength = characters.length;
+    for (let i = 0; i < length; i++) {
+        result += characters.charAt(Math.floor(Math.random() * charactersLength));
+    }
+    return result;
+}
+
+// ####################################################
+// INIT ROOM
+// ####################################################
+
+async function initRoom() {
+    if (!isAudioAllowed && !isVideoAllowed && !joinRoomWithoutAudioVideo) {
+        openURL(`/permission?room_id=${room_id}&message=Not allowed both Audio and Video`);
+    } else {
+        setButtonsInit();
+        handleSelectsInit();
+        handleUsernameEmojiPicker();
+        await whoAreYou();
+        await setSelectsInit();
+    }
+}
+
+// ####################################################
+// ENUMERATE DEVICES
+// ####################################################
+
+async function initEnumerateDevices() {
+    console.log('01 ----> init Enumerate Devices');
+    await initEnumerateVideoDevices();
+    await initEnumerateAudioDevices();
+    await initRoom();
+}
+
+async function refreshMyAudioVideoDevices() {
+    await refreshMyVideoDevices();
+    await refreshMyAudioDevices();
+}
+
+async function refreshMyVideoDevices() {
+    if (!isVideoAllowed) return;
+    const selects = [initVideoSelect, videoSelect].filter(Boolean);
+    const previous = selects.map((el) => el.value);
+    await initEnumerateVideoDevices();
+    // Restore by deviceId: indexes shift when devices are added/removed (e.g. OBS virtual camera)
+    selects.forEach((el, i) => restoreSelectValue(el, previous[i]));
+}
+
+async function refreshMyAudioDevices() {
+    if (!isAudioAllowed) return;
+    const selects = [initMicrophoneSelect, initSpeakerSelect, microphoneSelect, speakerSelect].filter(Boolean);
+    const previous = selects.map((el) => el.value);
+    await initEnumerateAudioDevices();
+    // Restore by deviceId: indexes shift when devices are added/removed (e.g. OBS virtual mic)
+    selects.forEach((el, i) => restoreSelectValue(el, previous[i]));
+}
+
+function restoreSelectValue(selectElement, value) {
+    if (!value || !selectOptionByValueExist(selectElement, value)) selectElement.selectedIndex = 0;
+}
+
+async function getUserMediaWithFallback(type) {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ [type]: true });
+        mediaErrors[type] = null;
+        return stream;
+    } catch (err) {
+        mediaErrors[type] = err?.name || 'Error';
+        if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(err.name)) {
+            console.warn(`Permission denied for ${type}`, err);
+            return null;
+        }
+        // Default device busy or broken (e.g. held by OBS or another app): try the other devices
+        console.warn(`Default ${type} device not usable [${err.name}], trying other devices`, err);
+        const kind = type === 'audio' ? 'audioinput' : 'videoinput';
+        let devices = [];
+        try {
+            devices = (await navigator.mediaDevices.enumerateDevices()).filter(
+                (d) => d.kind === kind && d.deviceId && !['default', 'communications'].includes(d.deviceId)
+            );
+        } catch (enumErr) {
+            console.warn('enumerateDevices failed', enumErr);
+        }
+        for (const device of devices) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    [type]: { deviceId: { exact: device.deviceId } },
+                });
+                console.log(`Using fallback ${type} device`, device.label);
+                mediaErrors[type] = null;
+                return stream;
+            } catch (deviceErr) {
+                console.warn(`${type} device not usable [${deviceErr.name}]`, device.label);
+            }
+        }
+        return null;
+    }
+}
+
+/**
+ * Describe why a device is unavailable, based on the last getUserMedia error
+ * @param {string} kind 'audio' or 'video'
+ * @returns {{type: string, title: string, text: string}}
+ */
+function getMediaUnavailableInfo(kind) {
+    const messages = {
+        audio: {
+            blocked: {
+                title: 'Microphone blocked',
+                text: 'Permission denied. Please allow access to the microphone in your browser settings, then try again.',
+            },
+            missing: {
+                title: 'No microphone found',
+                text: 'No microphone was detected. Connect one, then try again.',
+            },
+            busy: {
+                title: 'Microphone busy',
+                text: 'The microphone may be in use by another app. Close it, then try again.',
+            },
+            error: {
+                title: 'Microphone unavailable',
+                text: 'Unable to access the microphone. Check your browser and system settings, then try again.',
+            },
+        },
+        video: {
+            blocked: {
+                title: 'Camera blocked',
+                text: 'Permission denied. Please allow access to the camera in your browser settings, then try again.',
+            },
+            missing: {
+                title: 'No camera found',
+                text: 'No camera was detected. Connect one, then try again.',
+            },
+            busy: {
+                title: 'Camera busy',
+                text: 'The camera may be in use by another app. Close it, then try again.',
+            },
+            error: {
+                title: 'Camera unavailable',
+                text: 'Unable to access the camera. Check your browser and system settings, then try again.',
+            },
+        },
+    };
+    const types = {
+        NotAllowedError: 'blocked',
+        PermissionDeniedError: 'blocked',
+        SecurityError: 'blocked',
+        NotFoundError: 'missing',
+        DevicesNotFoundError: 'missing',
+        NotReadableError: 'busy',
+        TrackStartError: 'busy',
+        AbortError: 'busy',
+    };
+    const type = types[mediaErrors[kind]] || 'error';
+    return { type, ...messages[kind][type] };
+}
+
+function selectStreamDevice(stream, selects) {
+    const track = stream.getTracks()[0];
+    const deviceId = track?.getSettings?.().deviceId;
+    if (!deviceId) return;
+    selects.filter(Boolean).forEach((el) => selectOptionByValueExist(el, deviceId));
+}
+
+async function initEnumerateVideoDevices() {
+    // allow the video
+    const stream = await getUserMediaWithFallback('video');
+    if (!stream) {
+        isVideoAllowed = false;
+        return;
+    }
+    await enumerateVideoDevices(stream);
+    isVideoAllowed = true;
+}
+
+async function enumerateVideoDevices(stream) {
+    console.log('02 ----> Get Video Devices');
+
+    if (videoSelect) videoSelect.innerHTML = '';
+    if (initVideoSelect) initVideoSelect.innerHTML = '';
+
+    await navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) =>
+            devices.forEach(async (device) => {
+                let el,
+                    eli = null;
+                if ('videoinput' === device.kind) {
+                    if (videoSelect) el = videoSelect;
+                    if (initVideoSelect) eli = initVideoSelect;
+                    lS.DEVICES_COUNT.video++;
+                }
+                if (!el) return;
+                await addChild(device, [el, eli]);
+            })
+        )
+        .then(async () => {
+            selectStreamDevice(stream, [videoSelect, initVideoSelect]);
+            await stopTracks(stream);
+            isEnumerateVideoDevices = true;
+            updateDeviceSettingsVisibility();
+        });
+}
+
+async function initEnumerateAudioDevices() {
+    // allow the audio
+    const stream = await getUserMediaWithFallback('audio');
+    if (!stream) {
+        isAudioAllowed = false;
+        return;
+    }
+    await enumerateAudioDevices(stream);
+    await getMicrophoneVolumeIndicator(stream);
+    isAudioAllowed = true;
+}
+
+async function enumerateAudioDevices(stream) {
+    console.log('03 ----> Get Audio Devices');
+
+    if (microphoneSelect) microphoneSelect.innerHTML = '';
+    if (initMicrophoneSelect) initMicrophoneSelect.innerHTML = '';
+
+    if (speakerSelect) speakerSelect.innerHTML = '';
+    if (initSpeakerSelect) initSpeakerSelect.innerHTML = '';
+
+    await navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) =>
+            devices.forEach(async (device) => {
+                let el,
+                    eli = null;
+                if ('audioinput' === device.kind) {
+                    if (microphoneSelect) el = microphoneSelect;
+                    if (initMicrophoneSelect) eli = initMicrophoneSelect;
+                    lS.DEVICES_COUNT.audio++;
+                } else if ('audiooutput' === device.kind) {
+                    if (speakerSelect) el = speakerSelect;
+                    if (initSpeakerSelect) eli = initSpeakerSelect;
+                    lS.DEVICES_COUNT.speaker++;
+                }
+                if (!el) return;
+                await addChild(device, [el, eli]);
+            })
+        )
+        .then(async () => {
+            selectStreamDevice(stream, [microphoneSelect, initMicrophoneSelect]);
+            await stopTracks(stream);
+            isEnumerateAudioDevices = true;
+            speakerSelect.disabled = !sinkId;
+            // Check if there is speakers
+            if (!sinkId || initSpeakerSelect.options.length === 0) {
+                hide(initSpeakerSelect);
+                hide(speakerSelectDiv);
+            }
+            updateDeviceSettingsVisibility();
+        });
+}
+
+async function stopTracks(stream) {
+    stream.getTracks().forEach((track) => {
+        track.stop();
+    });
+}
+
+async function addChild(device, els) {
+    let kind = device.kind;
+    els.forEach((el) => {
+        let option = document.createElement('option');
+        option.value = device.deviceId;
+        switch (kind) {
+            case 'videoinput':
+                option.innerText = device.label || `camera ${el.length + 1}`;
+                break;
+            case 'audioinput':
+                option.innerText = device.label || `microphone ${el.length + 1}`;
+                break;
+            case 'audiooutput':
+                option.innerText = device.label || `speaker ${el.length + 1}`;
+                break;
+            default:
+                break;
+        }
+        el.appendChild(option);
+    });
+}
+
+// ####################################################
+// INIT AUDIO/VIDEO/SCREEN BUTTONS
+// ####################################################
+
+function setupInitButtons() {
+    initVideoAudioRefreshButton.onclick = () => {
+        refreshMyAudioVideoDevices();
+    };
+    initVideoButton.onclick = () => {
+        if (isMediaUnavailable('video')) return showMediaUnavailable('video');
+        handleVideo();
+    };
+    initAudioButton.onclick = () => {
+        if (isMediaUnavailable('audio')) return showMediaUnavailable('audio');
+        handleAudio();
+    };
+    initAudioVideoButton.onclick = async (e) => {
+        await handleAudioVideo(e);
+    };
+    initStartScreenButton.onclick = async () => {
+        await toggleScreenSharing();
+    };
+    initStopScreenButton.onclick = async () => {
+        await toggleScreenSharing();
+    };
+    initVideoMirrorButton.onclick = () => {
+        initVideo.classList.toggle('mirror');
+        sessionVideoMirror = initVideo.classList.contains('mirror');
+    };
+    initVirtualBackgroundButton.onclick = () => {
+        const imageGrid = getId('imageGrid');
+        const imageGridVisible = imageGrid && getComputedStyle(imageGrid).display !== 'none';
+        hideInitVideoEffects();
+        imageGridVisible ? hideInitImageGrids() : showImageSelector();
+    };
+    initVideoEffectsButton.onclick = () => {
+        toggleInitVideoEffects();
+    };
+    initUsernameEmojiButton.onclick = () => {
+        getId('usernameInput').value = '';
+        updateInitVideoOffAvatar();
+        toggleUsernameEmoji();
+    };
+    initExitButton.onclick = () => {
+        initLeaveMeeting();
+    };
+    const initVideoOff = getId('initVideoOff');
+    if (initVideoOff) {
+        initVideoOff.onclick = handleInitVideoOffClick;
+        initVideoOff.onkeydown = (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.stopPropagation();
+            handleInitVideoOffClick();
+        };
+    }
+    getId('initMediaRetryButton').onclick = () => retryMediaAccess(getUnavailableMediaKinds());
+}
+
+// ####################################################
+// UNAVAILABLE CAMERA / MICROPHONE (blocked, missing, busy...) AND RETRY
+// ####################################################
+
+/**
+ * Devices enabled by config but not usable (blocked, missing, busy...)
+ * @returns {Array<string>} 'audio' and/or 'video'
+ */
+function getUnavailableMediaKinds() {
+    const kinds = [];
+    if (BUTTONS.main.startAudioButton && !isEnumerateAudioDevices) kinds.push('audio');
+    if (BUTTONS.main.startVideoButton && !isEnumerateVideoDevices) kinds.push('video');
+    return kinds;
+}
+
+function isMediaUnavailable(kind) {
+    return getUnavailableMediaKinds().includes(kind);
+}
+
+/**
+ * Mark the mic/camera buttons as unavailable (they stay clickable to explain why),
+ * refresh their tooltips and the pre-join notice
+ */
+function updateMediaUnavailableUI() {
+    [
+        ['audio', ['initAudioButton', 'startAudioButton']],
+        ['video', ['initVideoButton', 'startVideoButton']],
+    ].forEach(([kind, ids]) => {
+        const unavailable = isMediaUnavailable(kind);
+        ids.forEach((id) => {
+            // The pre-join controls are detached from the page once the user joined
+            const el = getId(id);
+            if (!el) return;
+            if (unavailable) {
+                el.setAttribute('data-media-unavailable', 'true');
+                el.setAttribute('aria-disabled', 'true');
+                // Pre-join buttons look like a muted device (red, slashed); the retry restores them
+                if (id.startsWith('init')) {
+                    el.className = kind === 'audio' ? 'fas fa-microphone-slash' : 'fas fa-video-slash';
+                    setColor(el, 'red');
+                }
+            } else {
+                el.removeAttribute('data-media-unavailable');
+                el.removeAttribute('aria-disabled');
+            }
+        });
+    });
+    if (!isMobileDevice) {
+        if (getId('initAudioButton')) {
+            setTippy(
+                'initAudioButton',
+                isMediaUnavailable('audio') ? 'Microphone unavailable' : 'Toggle the audio',
+                'top'
+            );
+            setTippy('initVideoButton', isMediaUnavailable('video') ? 'Camera unavailable' : 'Toggle the video', 'top');
+        }
+        refreshMainButtonsToolTipPlacement();
+    }
+    updateInitMediaNotice();
+}
+
+/**
+ * Show or hide the pre-join notice that explains why camera/microphone are unavailable
+ */
+function updateInitMediaNotice() {
+    const notice = getId('initMediaNotice');
+    const noticeText = getId('initMediaNoticeText');
+    if (!notice || !noticeText) return;
+    const kinds = getUnavailableMediaKinds();
+    notice.hidden = kinds.length === 0;
+    if (!kinds.length) return;
+    const infos = kinds.map(getMediaUnavailableInfo);
+    if (infos.length === 2 && infos.every((info) => info.type === 'blocked')) {
+        noticeText.textContent =
+            window.i18n?.t(
+                'Camera and microphone are blocked. Please allow access in your browser settings, then try again. You can still join without them.',
+                'labels'
+            ) ||
+            'Camera and microphone are blocked. Please allow access in your browser settings, then try again. You can still join without them.';
+        return;
+    }
+    noticeText.textContent = infos.map((info) => window.i18n?.t(info.text, 'dialogs') || info.text).join(' ');
+}
+
+/**
+ * Explain why the camera/microphone is unavailable and let the user try again.
+ * The pre-join dialog is a modal, so there the explanation is the inline notice instead.
+ * @param {string} kind 'audio' or 'video'
+ */
+function showMediaUnavailable(kind) {
+    if (!isMediaUnavailable(kind) || isRetryingMedia) return;
+
+    if (isPrejoinDialogVisible()) {
+        const notice = getId('initMediaNotice');
+        updateInitMediaNotice();
+        notice.classList.remove('attention');
+        void notice.offsetWidth; // restart the highlight animation
+        notice.classList.add('attention');
+        getId('initMediaRetryButton').focus();
+        return;
+    }
+
+    const info = getMediaUnavailableInfo(kind);
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        icon: 'warning',
+        title: info.title,
+        text: info.text,
+        footer:
+            info.type === 'blocked'
+                ? `<a href="https://blog.addpipe.com/common-getusermedia-errors/" target="_blank" rel="noopener noreferrer">${window.i18n?.t('Check the common getUserMedia errors', 'dialogs') || 'Check the common getUserMedia errors'}</a>`
+                : undefined,
+        showCancelButton: true,
+        confirmButtonText: 'Try again',
+        cancelButtonText: 'Close',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) retryMediaAccess([kind]);
+    });
+}
+
+/**
+ * Ask again for the camera/microphone (after the user fixed the permission or plugged the device).
+ * Pre-join it restores the controls, in the room it also starts the recovered devices.
+ * @param {Array<string>} kinds 'audio' and/or 'video'
+ */
+async function retryMediaAccess(kinds) {
+    if (isRetryingMedia || !kinds.length) return;
+    isRetryingMedia = true;
+    const isPreJoin = isPrejoinDialogVisible();
+    const retryButton = getId('initMediaRetryButton');
+    if (retryButton) retryButton.disabled = true;
+    const recovered = [];
+    const failed = [];
+    try {
+        for (const kind of kinds) {
+            const ok = kind === 'audio' ? await retryAudioAccess(isPreJoin) : await retryVideoAccess(isPreJoin);
+            (ok ? recovered : failed).push(kind);
+        }
+    } catch (err) {
+        console.error('Retry media access failed', err);
+        failed.push(...kinds.filter((kind) => !recovered.includes(kind) && !failed.includes(kind)));
+    } finally {
+        isRetryingMedia = false;
+        if (retryButton) retryButton.disabled = false;
+        updateMediaUnavailableUI();
+    }
+
+    if (isPreJoin) return;
+    if (recovered.includes('audio')) await startAudioButton.onclick();
+    if (recovered.includes('video')) await startVideoButton.onclick();
+    if (failed.length) showMediaUnavailable(failed[0]);
+}
+
+/**
+ * Retry the microphone
+ * @param {boolean} isPreJoin true while the pre-join dialog is open
+ * @returns {Promise<boolean>} true if the microphone is now usable
+ */
+async function retryAudioAccess(isPreJoin) {
+    lS.DEVICES_COUNT.audio = 0;
+    lS.DEVICES_COUNT.speaker = 0;
+    await initEnumerateAudioDevices();
+    if (!isEnumerateAudioDevices) return false;
+
+    if (isPreJoin) {
+        show(initAudioButton);
+        show(initMicrophoneSelect);
+        initMicrophoneSelect.disabled = false;
+        initSpeakerSelect.disabled = false;
+        if (sinkId && initSpeakerSelect.options.length > 0) show(initSpeakerSelect);
+        initAudioButton.className = 'fas fa-microphone';
+        setColor(initAudioButton, 'white');
+        setColor(startAudioButton, 'white');
+        lS.setInitConfig(lS.MEDIA_TYPE.audio, true);
+        refreshInitAudioVideoButtons();
+    }
+    return true;
+}
+
+/**
+ * Retry the camera
+ * @param {boolean} isPreJoin true while the pre-join dialog is open
+ * @returns {Promise<boolean>} true if the camera is now usable
+ */
+async function retryVideoAccess(isPreJoin) {
+    lS.DEVICES_COUNT.video = 0;
+    await initEnumerateVideoDevices();
+    if (!isEnumerateVideoDevices) return false;
+
+    if (isPreJoin) {
+        show(initVideoButton);
+        show(initVideoSelect);
+        initVideoButton.className = 'fas fa-video';
+        setColor(initVideoButton, 'white');
+        setColor(startVideoButton, 'white');
+        lS.setInitConfig(lS.MEDIA_TYPE.video, true);
+        refreshInitAudioVideoButtons();
+        elemDisplay('initVideo', true);
+        elemDisplay('initVideoLoader', true, 'flex');
+        updateInitVideoOff();
+        try {
+            await checkInitVideo(true);
+        } catch (err) {
+            // The camera was granted but cannot be started: go back to the unavailable state
+            console.error('Init camera retry failed', err);
+            isVideoAllowed = false;
+            isEnumerateVideoDevices = false;
+            isInitVideoLoaded = true;
+            initVideoSelect.disabled = true;
+            hide(initVideoSelect);
+            elemDisplay('initVideo', false);
+            elemDisplay('initVideoLoader', false);
+            initVideoOffShow();
+            return false;
+        }
+        isVirtualBackgroundAvailable() && show(initVirtualBackgroundButton);
+        isVideoEffectsAvailable() && show(initVideoEffectsButton);
+    }
+    showVirtualBackgroundTab();
+    showVideoEffectsTab();
+    return true;
+}
+
+/**
+ * Re-evaluate the pre-join "audio & video" and refresh buttons after a device became available
+ */
+function refreshInitAudioVideoButtons() {
+    isAudioVideoAllowed = isAudioAllowed && isVideoAllowed;
+    if (isEnumerateAudioDevices && isEnumerateVideoDevices) {
+        show(initAudioVideoButton);
+        initAudioVideoButton.className = 'fas fa-eye' + (isAudioVideoAllowed ? '' : '-slash');
+        setColor(initAudioVideoButton, isAudioVideoAllowed ? 'white' : 'red');
+    }
+    if (!isMobileDevice) show(initVideoAudioRefreshButton);
+}
+
+// ####################################################
+// MICROPHONE VOLUME INDICATOR
+// ####################################################
+
+async function getMicrophoneVolumeIndicator(stream) {
+    if (isAudioContextSupported() && hasAudioTrack(stream)) {
+        try {
+            stopMicrophoneProcessing();
+            console.log('Start microphone volume indicator for audio track', stream.getAudioTracks()[0]);
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const microphone = audioContext.createMediaStreamSource(stream);
+            await audioContext.audioWorklet.addModule('/js/VolumeProcessor.js');
+            workletNode = new AudioWorkletNode(audioContext, 'volume-processor');
+
+            // Handle data from VolumeProcessor.js
+            workletNode.port.onmessage = (event) => {
+                const data = event.data;
+                switch (data.type) {
+                    case 'volumeIndicator':
+                        updateVolumeIndicator(data.volume);
+                        break;
+                    //...
+                    default:
+                        console.warn('Unknown message type from VolumeProcessor:', data.type);
+                        break;
+                }
+            };
+
+            microphone.connect(workletNode);
+            workletNode.connect(audioContext.destination);
+        } catch (error) {
+            console.error('Error initializing microphone volume indicator:', error);
+            stopMicrophoneProcessing();
+        }
+    } else {
+        console.warn('Microphone volume indicator not supported for this browser');
+    }
+}
+
+function stopMicrophoneProcessing() {
+    console.log('Stop microphone volume indicator');
+    if (workletNode) {
+        try {
+            workletNode.disconnect();
+        } catch (error) {
+            console.warn('Error disconnecting workletNode:', error);
+        }
+        workletNode = null;
+    }
+    if (audioContext) {
+        try {
+            if (audioContext.state !== 'closed') {
+                audioContext.close();
+            }
+        } catch (error) {
+            console.warn('Error closing audioContext:', error);
+        }
+        audioContext = null;
+    }
+}
+
+function updateVolumeIndicator(volume) {
+    const normalizedVolume = Math.max(0, Math.min(1, volume));
+    const activeBars = Math.round(normalizedVolume * bars.length);
+    bars.forEach((bar, index) => {
+        bar.classList.toggle('active', index < activeBars);
+    });
+}
+
+function isAudioContextSupported() {
+    return !!(window.AudioContext || window.webkitAudioContext);
+}
+
+function hasAudioTrack(mediaStream) {
+    if (!mediaStream) return false;
+    const audioTracks = mediaStream.getAudioTracks();
+    return audioTracks.length > 0;
+}
+
+function hasVideoTrack(mediaStream) {
+    if (!mediaStream) return false;
+    const videoTracks = mediaStream.getVideoTracks();
+    return videoTracks.length > 0;
+}
+
+// ####################################################
+// QUERY PARAMS CHECK
+// ####################################################
+
+function getScreen() {
+    let screen = getQueryParam('screen');
+    if (screen) {
+        screen = screen.toLowerCase();
+        let queryScreen = screen === '1' || screen === 'true';
+        if (queryScreen != null && (navigator.getDisplayMedia || navigator.mediaDevices.getDisplayMedia)) {
+            console.log('Direct join', { screen: queryScreen });
+            return queryScreen;
+        }
+    }
+    console.log('Direct join', { screen: false });
+    return false;
+}
+
+function getNotify() {
+    let notify = getQueryParam('notify');
+    if (notify) {
+        notify = notify.toLowerCase();
+        let queryNotify = notify === '1' || notify === 'true';
+        if (queryNotify != null) {
+            console.log('Direct join', { notify: queryNotify });
+            return queryNotify;
+        }
+    }
+    notify = localStorageSettings.share_on_join;
+    console.log('Direct join', { notify: notify });
+    return notify;
+}
+
+function getChat() {
+    let chat = getQueryParam('chat');
+    if (chat) {
+        chat = chat.toLowerCase();
+        let queryChat = chat === '1' || chat === 'true';
+        if (queryChat != null) {
+            console.log('Direct join', { chat: queryChat });
+            return queryChat;
+        }
+    }
+    console.log('Direct join', { chat: chat });
+    return chat;
+}
+
+// Priority: URL param (?noiseSuppression=0|1), then the user's own saved choice, then the server default
+function applyNoiseSuppressionDefault() {
+    let enabled;
+    const queryValue = getQueryParam('noiseSuppression');
+    if (queryValue) {
+        const value = queryValue.toLowerCase();
+        enabled = value === '1' || value === 'true';
+    } else if (!localStorageSettings.mic_noise_suppression_user_set) {
+        enabled = BUTTONS.settings.customNoiseSuppressionDefault !== false;
+    } else {
+        return;
+    }
+    localStorageSettings.mic_noise_suppression = enabled;
+    console.log('Noise suppression default', { enabled });
+}
+
+function getHideMeActive() {
+    let hide = getQueryParam('hide');
+    let queryHideMe = false;
+    if (hide) {
+        hide = hide.toLowerCase();
+        queryHideMe = hide === '1' || hide === 'true';
+    }
+    console.log('Direct join', { hide: queryHideMe });
+    return queryHideMe;
+}
+
+function isPeerPresenter() {
+    let presenter = getQueryParam('isPresenter');
+    if (presenter) {
+        presenter = presenter.toLowerCase();
+        let queryPresenter = presenter === '1' || presenter === 'true';
+        if (queryPresenter != null) {
+            console.log('Direct join Reconnect', { isPresenter: queryPresenter });
+            return queryPresenter;
+        }
+    }
+    console.log('Direct join Reconnect', { presenter: false });
+    return false;
+}
+
+function getPeerName() {
+    const name = getQueryParam('name');
+    if (isHtml(name)) {
+        console.log('Direct join', { name: 'Invalid name' });
+        return 'Invalid name';
+    }
+    console.log('Direct join', { name: name });
+
+    if (isValidEmail(name)) {
+        getId('notifyEmailInput').value = name;
+    }
+
+    if (name === 'random') {
+        const randomName = generateRandomName();
+        console.log('Direct join', { name: randomName });
+        return randomName;
+    }
+
+    return name;
+}
+
+function generateRandomName() {
+    const adjectives = ['Quick', 'Lazy', 'Happy', 'Sad', 'Brave', 'Clever', 'Witty', 'Calm', 'Bright', 'Charming'];
+    const nouns = ['Fox', 'Dog', 'Cat', 'Mouse', 'Lion', 'Tiger', 'Bear', 'Wolf', 'Eagle', 'Shark'];
+    const adjective = adjectives[Math.floor(Math.random() * adjectives.length)];
+    const noun = nouns[Math.floor(Math.random() * nouns.length)];
+    const number = Math.floor(Math.random() * 1000);
+    return `${adjective}${noun}${number}`;
+}
+
+function getPeerAvatar() {
+    const avatar = getQueryParam('avatar');
+    const avatarDisabled = avatar === '0' || avatar === 'false';
+    const isBase64Avatar = typeof avatar === 'string' && avatar.startsWith('data:');
+    console.log('Direct join', { avatar: avatar });
+    if (avatarDisabled || isBase64Avatar || !isValidAvatarURL(avatar)) {
+        const saved = localStorageSettings.peer_avatar;
+        if (saved && isValidAvatarURL(saved)) {
+            console.log('Restored avatar from localStorage', { avatar: saved });
+            return saved;
+        }
+        return false;
+    }
+    return avatar;
+}
+
+function getPeerUUID() {
+    if (lS.getItemLocalStorage('peer_uuid')) {
+        return lS.getItemLocalStorage('peer_uuid');
+    }
+    const peer_uuid = getUUID();
+    lS.setItemLocalStorage('peer_uuid', peer_uuid);
+    return peer_uuid;
+}
+
+function getPeerToken() {
+    if (window.sessionStorage.peer_token) return window.sessionStorage.peer_token;
+    let token = getQueryParam('token');
+    let queryToken = false;
+    if (token) {
+        queryToken = token;
+    }
+    console.log('Direct join', { token: queryToken });
+    return queryToken;
+}
+
+function getRoomPassword() {
+    let roomPassword = getQueryParam('roomPassword');
+    if (roomPassword) {
+        let queryNoRoomPassword = roomPassword === '0' || roomPassword === 'false';
+        if (queryNoRoomPassword) {
+            roomPassword = false;
+        }
+        console.log('Direct join', { password: roomPassword });
+        return roomPassword;
+    }
+    return false;
+}
+
+function getRoomDuration() {
+    const roomDuration = getQueryParam('duration');
+
+    if (roomDuration && isValidDuration(roomDuration) && roomDuration !== 'unlimited') {
+        console.log('Direct join', { duration: roomDuration, timeLimit: timeToMilliseconds(roomDuration) });
+        return roomDuration;
+    }
+    console.log('The room has no time limit');
+    return 'unlimited';
+}
+
+// ####################################################
+// ROOM TIME LIMIT (duration=HH:MM:SS)
+// ####################################################
+
+let roomTimeLimitInterval = null;
+let roomTimeLimitEndsAt = 0;
+let roomTimeLimitShared = false;
+let roomTimeLimitEnded = false;
+let roomTimeLimitLastWarning = Infinity;
+
+function isBreakoutSession() {
+    return !!getQueryParam('breakoutMain');
+}
+
+function initRoomTimeLimit(timeLimit) {
+    // Breakout rooms have their own countdown in the breakout toolbar
+    if (isBreakoutSession()) return;
+
+    if (timeLimit) {
+        return handleRoomTimeLimit({ action: timeLimit.reached ? 'end' : 'start', ...timeLimit });
+    }
+
+    // No room-wide limit (not set by a presenter): keep the personal limit requested via URL
+    if (room_duration !== 'unlimited') {
+        startRoomTimeLimit(timeToMilliseconds(room_duration), false);
+    }
+}
+
+function handleRoomTimeLimit(data) {
+    if (!data || isBreakoutSession()) return;
+    switch (data.action) {
+        case 'start':
+            startRoomTimeLimit(Number(data.remainingMs), true);
+            break;
+        case 'end':
+            endRoomTimeLimit(true);
+            break;
+        default:
+            break;
+    }
+}
+
+function startRoomTimeLimit(remainingMs, shared) {
+    if (roomTimeLimitEnded || !Number.isFinite(remainingMs) || remainingMs < 0) return;
+    // The room-wide limit always takes precedence over a personal one
+    if (roomTimeLimitShared && !shared) return;
+
+    roomTimeLimitShared = shared;
+    roomTimeLimitEndsAt = Date.now() + remainingMs;
+    roomTimeLimitLastWarning = Math.ceil(remainingMs / 1000);
+
+    const timerEl = getId('roomTimeLimit');
+    if (timerEl) {
+        timerEl.classList.remove('hidden');
+        shared
+            ? setTippy('roomTimeLimit', 'Meeting time remaining', 'bottom')
+            : setTippy('roomTimeLimit', 'Your time remaining', 'bottom');
+    }
+
+    clearInterval(roomTimeLimitInterval);
+    roomTimeLimitInterval = setInterval(tickRoomTimeLimit, 1000);
+    tickRoomTimeLimit();
+
+    console.log('Room time limit started', { remainingMs, shared });
+}
+
+function tickRoomTimeLimit() {
+    const remaining = Math.max(0, Math.ceil((roomTimeLimitEndsAt - Date.now()) / 1000));
+
+    const timerEl = getId('roomTimeLimit');
+    const displayEl = getId('roomTimeLimitDisplay');
+    if (displayEl) updateTimerDisplay(displayEl, remaining);
+    if (timerEl) timerEl.classList.toggle('room-time-limit-warning', remaining <= 60);
+
+    notifyRoomTimeLimit(remaining);
+
+    if (remaining <= 0) endRoomTimeLimit(roomTimeLimitShared);
+}
+
+function notifyRoomTimeLimit(remaining) {
+    // Each threshold is announced once, also when ticks are skipped (e.g. background tab)
+    const crossed = (threshold) => remaining <= threshold && roomTimeLimitLastWarning > threshold;
+    const [warn10s, warn1m, warn5m] = [crossed(10), crossed(60), crossed(300)];
+    roomTimeLimitLastWarning = remaining;
+
+    if (!rc || remaining <= 0 || !(warn10s || warn1m || warn5m)) return;
+
+    if (warn10s) {
+        rc.userLog('warning', 'The meeting ends in 10 seconds', 'top-end', 5000);
+    } else if (warn1m) {
+        rc.userLog('warning', 'The meeting ends in 1 minute', 'top-end', 6000);
+    } else {
+        rc.userLog('warning', 'The meeting ends in 5 minutes', 'top-end', 6000);
+    }
+    sound('notification');
+}
+
+function endRoomTimeLimit(shared) {
+    if (roomTimeLimitEnded) return;
+    roomTimeLimitEnded = true;
+
+    clearInterval(roomTimeLimitInterval);
+    roomTimeLimitInterval = null;
+
+    const displayEl = getId('roomTimeLimitDisplay');
+    if (displayEl) updateTimerDisplay(displayEl, 0);
+
+    sound('eject');
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'Time Limit Reached',
+        text: 'The room has reached its time limit and will close shortly',
+        icon: 'warning',
+        timer: 6000, // 6 seconds
+        timerProgressBar: true,
+        showConfirmButton: false,
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        },
+        willClose: () => {
+            if (!rc) return;
+            // The server ends a room-wide limit for everyone, a personal one ends the room from this client
+            shared ? rc.exit() : rc.exitRoom(true);
+        },
+    });
+}
+
+function timeToMilliseconds(timeString) {
+    const [hours, minutes, seconds] = timeString.split(':').map(Number);
+    return (hours * 3600 + minutes * 60 + seconds) * 1000;
+}
+
+function isValidDuration(duration) {
+    if (duration === 'unlimited') return true;
+
+    // Check if the format is HH:MM:SS
+    const regex = /^(\d{2}):(\d{2}):(\d{2})$/;
+    const match = duration.match(regex);
+    if (!match) return false;
+    const [hours, minutes, seconds] = match.slice(1).map(Number);
+    // Validate ranges: hours, minutes, and seconds
+    if (hours < 0 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+        return false;
+    }
+    return true;
+}
+
+// ####################################################
+// INIT CONFIG
+// ####################################################
+
+async function checkInitConfig() {
+    const localStorageInitConfig = lS.getLocalStorageInitConfig();
+    console.log('04.5 ----> Get init config', localStorageInitConfig);
+    if (localStorageInitConfig) {
+        if (isAudioVideoAllowed && !localStorageInitConfig.audioVideo) {
+            await handleAudioVideo();
+        } else {
+            if (isAudioAllowed && !localStorageInitConfig.audio) handleAudio();
+            if (isVideoAllowed && !localStorageInitConfig.video) handleVideo();
+        }
+    }
+}
+
+// ####################################################
+// SOME PEER INFO
+// ####################################################
+
+function getPeerInfo() {
+    peer_info = {
+        join_data_time: getDataTimeString(),
+        join_tz_offset: new Date().getTimezoneOffset(),
+        peer_uuid: peer_uuid,
+        peer_id: socket.id,
+        peer_name: peer_name,
+        peer_avatar: peer_avatar,
+        peer_token: peer_token,
+        peer_presenter: isPresenter,
+        peer_audio: isAudioAllowed,
+        peer_audio_volume: 100,
+        peer_video: isVideoAllowed,
+        peer_screen: isScreenAllowed,
+        peer_recording: isRecording,
+        peer_video_privacy: isVideoPrivacyActive,
+        peer_hand: false,
+        is_desktop_device: isDesktopDevice,
+        is_mobile_device: isMobileDevice,
+        is_tablet_device: isTabletDevice,
+        is_ipad_pro_device: isIPadDevice,
+        os_name: parserResult.os.name,
+        os_version: parserResult.os.version,
+        browser_name: parserResult.browser.name,
+        browser_version: parserResult.browser.version,
+        user_agent: userAgent,
+    };
+}
+
+function getInfo() {
+    try {
+        console.log('Info', parserResult);
+
+        const filterUnknown = (obj) => {
+            const filtered = {};
+            for (const [key, value] of Object.entries(obj)) {
+                if (value && value !== 'Unknown') {
+                    filtered[key] = value;
+                }
+            }
+            return filtered;
+        };
+
+        const filteredResult = {
+            //ua: parserResult.ua,
+            browser: filterUnknown(parserResult.browser),
+            cpu: filterUnknown(parserResult.cpu),
+            device: filterUnknown(parserResult.device),
+            engine: filterUnknown(parserResult.engine),
+            os: filterUnknown(parserResult.os),
+        };
+
+        const sectionMeta = {
+            browser: { iconMarkup: icons.infoBrowser, label: 'Browser' },
+            cpu: { iconMarkup: icons.infoCpu, label: 'CPU info' },
+            device: { iconMarkup: icons.infoDevice, label: 'Device' },
+            engine: { iconMarkup: icons.infoEngine, label: 'Engine' },
+            os: { iconMarkup: icons.infoOs, label: 'OS info' },
+        };
+
+        const rows = Object.entries(filteredResult)
+            .filter(([, data]) => Object.keys(data).length > 0)
+            .map(([section, data]) => {
+                const { iconMarkup, label } = sectionMeta[section] || {
+                    iconMarkup: icons.infoDefault,
+                    label: section,
+                };
+                const badges = Object.entries(data)
+                    .filter(([key]) => key !== 'major')
+                    .map(([, val]) => renderRoomTemplate('extraInfoBadgeTemplate', { text: { value: String(val) } }))
+                    .join('');
+                return renderRoomTemplate('extraInfoRowTemplate', {
+                    text: { label },
+                    html: { iconMarkup, badges },
+                    attrs: { rowClass: `extra-info-row extra-info-row--${section}` },
+                });
+            })
+            .join('');
+
+        extraInfo.innerHTML = renderRoomTemplate('extraInfoGridTemplate', { html: { rows } });
+
+        return parserResult;
+    } catch (error) {
+        console.error('Error parsing user agent:', error);
+    }
+}
+
+// ####################################################
+// ENTER YOUR NAME | Enable/Disable AUDIO/VIDEO
+// ####################################################
+
+// Pre-join display name check; resolves false on timeout/error so the join-time check stays the fallback
+function isPeerNameInUse(name, timeout = 3000) {
+    return new Promise((resolve) => {
+        try {
+            socket
+                .timeout(timeout)
+                .emit('checkPeerName', { room_id, peer_name: name, peer_uuid, peer_token }, (err, response) =>
+                    resolve(!err && response?.inUse === true)
+                );
+        } catch (error) {
+            console.warn('Check peer name error', error.message);
+            resolve(false);
+        }
+    });
+}
+
+async function showPeerNameInUseOnOpen(name) {
+    if (!(await isPeerNameInUse(name))) return;
+    const input = Swal.isVisible() ? Swal.getInput() : null;
+    if (!input || input.id !== 'usernameInput' || input.disabled || input.value !== name) return;
+    input.classList.add('swal2-inputerror');
+    Swal.showValidationMessage('This name is already in use in this room. Please choose another one.');
+}
+
+async function whoAreYou() {
+    console.log('04 ----> Who are you?');
+
+    // Initialize video loading state
+    isInitVideoLoaded = !isVideoAllowed;
+
+    document.body.style.background = 'var(--body-bg)';
+
+    try {
+        const response = await axios.get('/config', {
+            timeout: 5000,
+        });
+        const serverButtons = response.data.message;
+        if (serverButtons) {
+            // Merge serverButtons into BUTTONS, keeping the existing keys in BUTTONS if they are not present in serverButtons
+            BUTTONS = mergeConfig(BUTTONS, serverButtons);
+
+            console.log('04 ----> AXIOS ROOM BUTTONS SETTINGS', {
+                serverButtons: serverButtons,
+                clientButtons: BUTTONS,
+            });
+        }
+    } catch (error) {
+        console.error('04 ----> AXIOS GET CONFIG ERROR', error.message);
+    }
+
+    applyNoiseSuppressionDefault();
+
+    if (navigator.getDisplayMedia || navigator.mediaDevices.getDisplayMedia) {
+        BUTTONS.main.startScreenButton && show(initStartScreenButton);
+    }
+
+    // Virtual Background if supported (Chrome/Edge/Opera/Vivaldi/...)
+    // Note: the settings section (#videoVirtualBackground label + grid) visibility is owned by
+    // rc.showVideoImageSelector(), so the label is only revealed once the image grid is populated.
+    if (isVirtualBackgroundAvailable()) {
+        show(initVirtualBackgroundButton);
+    }
+
+    if (isVideoEffectsAvailable()) {
+        show(initVideoEffectsButton);
+    }
+    // One "Visual effects" entry point: the separate Background button/tab are merged into it
+    applyVisualEffectsMerge();
+    // Restore the saved effect early: assets and the face model load while the user is in the lobby
+    initVideoEffects();
+
+    if (peer_name) {
+        isDirectJoin = true;
+        hide(loadingDiv);
+        checkMedia();
+        if (!BUTTONS.main.startScreenButton) isScreenAllowed = false;
+        getPeerInfo();
+        // No lobby preview: restore blur/virtual background before the camera is produced
+        await restoreVirtualBackgroundState();
+        joinRoom(peer_name, room_id);
+        return;
+    }
+
+    let default_name = window.localStorage.peer_name ? window.localStorage.peer_name : '';
+    if (getCookie(room_id + '_name')) {
+        default_name = getCookie(room_id + '_name');
+    }
+
+    if (!BUTTONS.main.startVideoButton) {
+        isVideoAllowed = false;
+        isInitVideoLoaded = true;
+        elemDisplay('initVideo', false);
+        elemDisplay('initVideoLoader', false);
+        elemDisplay('initVideoButton', false);
+        elemDisplay('initAudioVideoButton', false);
+        elemDisplay('initVideoAudioRefreshButton', false);
+        elemDisplay('initVideoSelect', false);
+        initVideoContainerShow(false);
+    }
+    if (!BUTTONS.main.startAudioButton) {
+        isAudioAllowed = false;
+        elemDisplay('initAudioButton', false);
+        elemDisplay('initAudioVideoButton', false);
+        elemDisplay('initVideoAudioRefreshButton', false);
+        elemDisplay('initMicrophoneSelect', false);
+        elemDisplay('initSpeakerSelect', false);
+    }
+    if (!BUTTONS.main.startScreenButton) {
+        hide(initStartScreenButton);
+    }
+
+    // Fetch the OIDC profile and manage peer_name
+    let force_peer_name = false;
+
+    try {
+        // Prepare headers for profile request
+        const headers = {};
+        if (peer_token) {
+            headers.Authorization = `Bearer ${peer_token}`;
+        }
+
+        const { data: profile } = await axios.get('/profile', {
+            timeout: 5000,
+            headers: headers,
+        });
+
+        if (profile) {
+            console.log('AXIOS GET OIDC Profile retrieved successfully', profile);
+
+            // Define peer_name based on the profile properties and preferences
+            const peerNamePreference = profile.peer_name || {};
+            default_name =
+                (peerNamePreference.email && profile.email) ||
+                (peerNamePreference.name && profile.name) ||
+                default_name;
+
+            // Set localStorage and force_peer_name if applicable
+            if (default_name && peerNamePreference.force) {
+                window.localStorage.peer_name = default_name;
+                force_peer_name = true;
+            }
+        } else {
+            console.warn('AXIOS GET Profile data is empty or undefined');
+        }
+    } catch (error) {
+        console.error('AXIOS OIDC Error fetching profile', error.message || error);
+    }
+
+    Swal.fire({
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        background: swalBackground,
+        title: BRAND.app?.name,
+        input: 'text',
+        inputLabel: 'Display name',
+        inputPlaceholder: 'Enter your email or name',
+        inputAttributes: { maxlength: 254, id: 'usernameInput' },
+        inputValue: default_name,
+        html: initUser, // Inject HTML
+        confirmButtonText: `Join meeting`,
+        customClass: { popup: 'init-modal-size' },
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        willOpen: (popup) => {
+            hide(loadingDiv);
+            // SweetAlert2 replaces the input id when inputLabel is set; restore it for existing lookups.
+            const usernameInput = Swal.getInput();
+            if (usernameInput) {
+                usernameInput.id = 'usernameInput';
+                usernameInput.addEventListener('input', updateInitVideoOffAvatar);
+                const label = popup.querySelector('.swal2-input-label');
+                if (label) label.htmlFor = 'usernameInput';
+            }
+        },
+        didOpen: () => {
+            showMobileAudioGuidance();
+            if (default_name && !force_peer_name) showPeerNameInUseOnOpen(default_name);
+        },
+        willClose: () => {
+            hideMobileAudioGuidance();
+        },
+        didClose: () => {
+            if (onInitModalClosed) {
+                onInitModalClosed();
+                onInitModalClosed = null;
+            }
+        },
+        inputValidator: (name) => {
+            if (isVideoAllowed && !isInitVideoLoaded) {
+                return 'Please wait for video to initialize...';
+            }
+            if (!name) return 'Please enter your email or name';
+            const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name);
+            if ((isEmail && name.length > 254) || (!isEmail && name.length > 32)) {
+                return isEmail ? 'Email must be max 254 char' : 'Name must be max 32 char';
+            }
+            name = filterXSS(name);
+            if (isHtml(name)) return 'Invalid name!';
+            // A forced (OIDC) name cannot be edited here, so the join-time check handles it
+            const nameCheck = force_peer_name ? Promise.resolve(false) : isPeerNameInUse(name);
+            return nameCheck.then((inUse) => {
+                if (inUse) return 'This name is already in use in this room. Please choose another one.';
+                if (!getCookie(room_id + '_name')) {
+                    window.localStorage.peer_name = name;
+                }
+                setCookie(room_id + '_name', name, 30);
+                peer_name = name;
+
+                if (isValidEmail(peer_name)) {
+                    getId('notifyEmailInput').value = peer_name;
+                }
+            });
+        },
+    }).then(async () => {
+        if (!usernameEmoji.classList.contains('hidden')) {
+            usernameEmoji.classList.add('hidden');
+        }
+        if (initStream && !joinRoomWithScreen) {
+            // Keep the last frame at its size; collapse only after the fade-out animation ends
+            initVideo.pause();
+            await stopTracks(initStream);
+            stopInitVideoEffects();
+            const hideInitVideo = () => {
+                elemDisplay('initVideo', false);
+                initVideoContainerShow(false);
+            };
+            Swal.isVisible() ? (onInitModalClosed = hideInitVideo) : hideInitVideo();
+        }
+        getPeerInfo();
+        joinRoom(peer_name, room_id);
+    });
+
+    // Show the init user container injected in Swal
+    initUser.classList.toggle('hidden');
+
+    if (force_peer_name) {
+        getId('usernameInput').disabled = true;
+        hide(initUsernameEmojiButton);
+    }
+
+    if (!isVideoAllowed) {
+        elemDisplay('initVideo', false);
+        initVideoOffShow();
+        hide(initVideoSelect);
+    }
+    if (!isAudioAllowed) {
+        hide(initMicrophoneSelect);
+        hide(initSpeakerSelect);
+    }
+    updateMediaUnavailableUI();
+}
+
+function mergeConfig(current, updated) {
+    for (const key of Object.keys(updated)) {
+        if (!current.hasOwnProperty(key) || typeof updated[key] !== 'object') {
+            current[key] = updated[key];
+        } else {
+            mergeConfig(current[key], updated[key]);
+        }
+    }
+    return current;
+}
+
+function showMobileAudioGuidance(autoCloseMs = 6000) {
+    if (!isMobileDevice || !BUTTONS.main.startAudioButton || !isEnumerateAudioDevices) return;
+
+    if (document.getElementById('mobileAudioGuidance')) return;
+
+    const guidance =
+        parserResult.os.name === 'iOS'
+            ? 'Connect your Bluetooth headset or external microphone before joining. iOS controls audio routing.'
+            : "If your external microphone isn't detected, disconnect and reconnect it.";
+
+    const audioGuidanceDiv = document.createElement('div');
+    audioGuidanceDiv.id = 'mobileAudioGuidance';
+    audioGuidanceDiv.className = 'mic-guidance-popup';
+    audioGuidanceDiv.setAttribute('role', 'status');
+    audioGuidanceDiv.setAttribute('aria-live', 'polite');
+
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-info-circle';
+    icon.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('p');
+    text.textContent = guidance;
+
+    const autoCloseTimer = setTimeout(hideMobileAudioGuidance, autoCloseMs);
+
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'mic-guidance-close';
+    closeButton.setAttribute('aria-label', 'Close');
+    closeButton.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
+    closeButton.addEventListener('click', () => {
+        clearTimeout(autoCloseTimer);
+        hideMobileAudioGuidance();
+    });
+
+    const progressBar = document.createElement('div');
+    progressBar.className = 'mic-guidance-progress';
+    progressBar.setAttribute('aria-hidden', 'true');
+    progressBar.style.animationDuration = `${autoCloseMs}ms`;
+
+    audioGuidanceDiv.append(icon, text, closeButton, progressBar);
+    document.body.appendChild(audioGuidanceDiv);
+}
+
+function hideMobileAudioGuidance() {
+    const audioGuidanceDiv = document.getElementById('mobileAudioGuidance');
+    if (audioGuidanceDiv) audioGuidanceDiv.remove();
+}
+
+function handleAudio() {
+    isAudioAllowed = isAudioAllowed ? false : true;
+    initAudioButton.className = 'fas fa-microphone' + (isAudioAllowed ? '' : '-slash');
+    setColor(initAudioButton, isAudioAllowed ? 'white' : 'red');
+    setColor(startAudioButton, isAudioAllowed ? 'white' : 'red');
+    checkInitAudio(isAudioAllowed);
+    lS.setInitConfig(lS.MEDIA_TYPE.audio, isAudioAllowed);
+}
+
+function handleVideo() {
+    isVideoAllowed = isVideoAllowed ? false : true;
+    initVideoButton.className = 'fas fa-video' + (isVideoAllowed ? '' : '-slash');
+    setColor(initVideoButton, isVideoAllowed ? 'white' : 'red');
+    setColor(startVideoButton, isVideoAllowed ? 'white' : 'red');
+    checkInitVideo(isVideoAllowed);
+    lS.setInitConfig(lS.MEDIA_TYPE.video, isVideoAllowed);
+
+    hideInitImageGrids();
+    hideInitVideoEffects();
+
+    isVideoAllowed && isVirtualBackgroundAvailable()
+        ? show(initVirtualBackgroundButton)
+        : hide(initVirtualBackgroundButton);
+    isVideoAllowed && isVideoEffectsAvailable() ? show(initVideoEffectsButton) : hide(initVideoEffectsButton);
+}
+
+async function handleAudioVideo() {
+    isAudioVideoAllowed = isAudioVideoAllowed ? false : true;
+    isAudioAllowed = isAudioVideoAllowed;
+    isVideoAllowed = isAudioVideoAllowed;
+    lS.setInitConfig(lS.MEDIA_TYPE.audio, isAudioVideoAllowed);
+    lS.setInitConfig(lS.MEDIA_TYPE.video, isAudioVideoAllowed);
+    lS.setInitConfig(lS.MEDIA_TYPE.audioVideo, isAudioVideoAllowed);
+    initAudioButton.className = 'fas fa-microphone' + (isAudioVideoAllowed ? '' : '-slash');
+    initVideoButton.className = 'fas fa-video' + (isAudioVideoAllowed ? '' : '-slash');
+    initAudioVideoButton.className = 'fas fa-eye' + (isAudioVideoAllowed ? '' : '-slash');
+    if (!isAudioVideoAllowed) {
+        hide(initAudioButton);
+        hide(initVideoButton);
+        hide(initVideoAudioRefreshButton);
+    }
+    if (isAudioAllowed && isVideoAllowed && !isMobileDevice) show(initVideoAudioRefreshButton);
+    setColor(initAudioVideoButton, isAudioVideoAllowed ? 'white' : 'red');
+    setColor(initAudioButton, isAudioAllowed ? 'white' : 'red');
+    setColor(initVideoButton, isVideoAllowed ? 'white' : 'red');
+    setColor(startAudioButton, isAudioAllowed ? 'white' : 'red');
+    setColor(startVideoButton, isVideoAllowed ? 'white' : 'red');
+    await checkInitVideo(isVideoAllowed);
+    checkInitAudio(isAudioAllowed);
+
+    hideInitImageGrids();
+    hideInitVideoEffects();
+
+    isVideoAllowed && isVirtualBackgroundAvailable()
+        ? show(initVirtualBackgroundButton)
+        : hide(initVirtualBackgroundButton);
+    isVideoAllowed && isVideoEffectsAvailable() ? show(initVideoEffectsButton) : hide(initVideoEffectsButton);
+}
+
+async function checkInitVideo(isVideoAllowed) {
+    if (isVideoAllowed && BUTTONS.main.startVideoButton) {
+        if (initVideoSelect.value) {
+            initVideoOffShow(false);
+            initVideoContainerShow();
+            await changeCamera(initVideoSelect.value);
+            isInitVideoLoaded = true;
+        }
+        sound('joined');
+    } else {
+        if (initStream) {
+            stopTracks(initStream);
+            stopInitVideoEffects();
+            elemDisplay('initVideo', false);
+            elemDisplay('initVideoLoader', false);
+            sound('left');
+        }
+        initVideoOffShow();
+        isInitVideoLoaded = !isVideoAllowed;
+    }
+    initVideoSelect.disabled = !isVideoAllowed;
+}
+
+function initVideoOffShow(show = true) {
+    // Keep the preview area when video is enabled in config: "Camera is off" if a camera exists, else "No camera available"
+    const canShow = show && BUTTONS.main.startVideoButton;
+    elemDisplay('initVideoOff', canShow, 'flex');
+    if (show) initVideoContainerShow(canShow);
+    if (canShow) {
+        elemDisplay('initVideoLoader', false);
+        updateInitVideoOff();
+    }
+}
+
+function updateInitVideoOff() {
+    const initVideoOff = getId('initVideoOff');
+    const initVideoOffText = getId('initVideoOffText');
+    if (!initVideoOff || !initVideoOffText) return;
+
+    const hasCamera = !!initVideoSelect && initVideoSelect.options.length > 0;
+    initUser.classList.toggle('no-camera', !hasCamera);
+    const canToggle =
+        hasCamera && !joinRoomWithScreen && initVideoButton.offsetParent !== null && !initVideoButton.disabled;
+
+    initVideoOffText.textContent = hasCamera
+        ? window.i18n?.t('Camera is off', 'labels') || 'Camera is off'
+        : isMediaUnavailable('video') && getMediaUnavailableInfo('video').type === 'blocked'
+          ? window.i18n?.t('Camera access is blocked', 'labels') || 'Camera access is blocked'
+          : window.i18n?.t('No camera available', 'labels') || 'No camera available';
+
+    initVideoOff.classList.toggle('clickable', canToggle);
+    if (canToggle) {
+        initVideoOff.setAttribute('role', 'button');
+        initVideoOff.setAttribute('tabindex', '0');
+    } else {
+        initVideoOff.removeAttribute('role');
+        initVideoOff.removeAttribute('tabindex');
+    }
+    updateInitVideoOffAvatar();
+}
+
+function updateInitVideoOffAvatar() {
+    const avatar = getId('initVideoOffAvatar');
+    if (!avatar) return;
+    const hasCamera = !!initVideoSelect && initVideoSelect.options.length > 0;
+    const name = (getId('usernameInput')?.value || '').trim();
+    const customAvatar = peer_avatar && isValidAvatarURL(peer_avatar) ? peer_avatar : null;
+
+    // Already showing the custom avatar: typing the name must not make it flicker
+    if (hasCamera && customAvatar && avatar.querySelector('img')?.src === customAvatar) return;
+
+    clearTimeout(initGravatarTimer);
+    const avatarToken = ++initGravatarToken;
+
+    avatar.replaceChildren();
+    avatar.style.backgroundColor = '';
+    avatar.classList.remove('initials');
+
+    if (!hasCamera || (!name && !customAvatar)) {
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-video-slash';
+        avatar.appendChild(icon);
+        return;
+    }
+
+    if (name) {
+        // Same initials and color as the in-room avatar (RoomClient.genAvatarSvg)
+        const red = Math.pow(name.charCodeAt(0), 7) % 200;
+        const green = Math.pow(name.charCodeAt(1) || name.charCodeAt(0), 7) % 200;
+        const blue = (red + green) % 200;
+        avatar.style.backgroundColor = `rgb(${red}, ${green}, ${blue})`;
+        avatar.classList.add('initials');
+        avatar.textContent = name.substring(0, 2).toUpperCase();
+    } else {
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-video-slash';
+        avatar.appendChild(icon);
+    }
+
+    const isPlaceholderVisible = getId('initVideoOff')?.style.display === 'flex';
+    if (!isPlaceholderVisible) return;
+
+    // Keep the fallback (initials/icon) until the image loads, and if it fails
+    const loadAvatarImage = (src, onError) => {
+        const img = new Image();
+        img.alt = '';
+        img.onload = () => {
+            if (avatarToken !== initGravatarToken) return;
+            avatar.style.backgroundColor = '';
+            avatar.classList.remove('initials');
+            avatar.replaceChildren(img);
+        };
+        img.onerror = () => {
+            if (avatarToken === initGravatarToken) onError?.();
+        };
+        img.src = src;
+    };
+
+    // Same priority as in-room: custom avatar, then Gravatar for emails, then initials
+    const loadGravatar = () => {
+        if (!cfg.useAvatarSvg || !isValidEmail(name)) return;
+        initGravatarTimer = setTimeout(() => loadAvatarImage(RoomClient.prototype.genGravatar(name, 176)), 400);
+    };
+    customAvatar ? loadAvatarImage(customAvatar, loadGravatar) : loadGravatar();
+}
+
+function handleInitVideoOffClick() {
+    const initVideoOff = getId('initVideoOff');
+    if (initVideoOff?.classList.contains('clickable') && !isVideoAllowed) initVideoButton.click();
+}
+
+function checkInitAudio(isAudioAllowed) {
+    // The speaker stays selectable: you can still hear others while your microphone is off
+    initMicrophoneSelect.disabled = !isAudioAllowed;
+    isAudioAllowed ? sound('joined') : sound('left');
+}
+
+function initVideoContainerShow(show = true) {
+    initVideoContainerClass.style.width = show ? '100%' : 'auto';
+    initVideoContainerClass.style.padding = show ? '10px' : '0px';
+}
+
+function checkMedia() {
+    let audio = getQueryParam('audio');
+    let video = getQueryParam('video');
+    if (audio) {
+        audio = audio.toLowerCase();
+        let queryPeerAudio = audio === '1' || audio === 'true';
+        if (queryPeerAudio != null) isAudioAllowed = queryPeerAudio;
+    }
+    if (video) {
+        video = video.toLowerCase();
+        let queryPeerVideo = video === '1' || video === 'true';
+        if (queryPeerVideo != null) isVideoAllowed = queryPeerVideo;
+    }
+    // elemDisplay('tabVideoDevicesBtn', isVideoAllowed);
+    // elemDisplay('tabAudioDevicesBtn', isAudioAllowed);
+
+    // Enforce BUTTONS config: URL params cannot override disabled buttons
+    if (!BUTTONS.main.startAudioButton) isAudioAllowed = false;
+    if (!BUTTONS.main.startVideoButton) isVideoAllowed = false;
+
+    console.log('Direct join', {
+        audio: isAudioAllowed,
+        video: isVideoAllowed,
+    });
+}
+
+// ####################################################
+// SHARE ROOM
+// ####################################################
+
+async function shareRoom(useNavigator = false) {
+    if (navigator.share && useNavigator) {
+        try {
+            // url is passed separately so share targets can still load its preview metadata
+            await navigator.share({ text: getInviteText(false), url: RoomURL });
+            userLog('info', 'Room Shared successfully', 'top-end');
+        } catch (err) {
+            // User closed the share sheet: nothing to do
+            if (err?.name === 'AbortError') return;
+            console.error('Navigator share error', err);
+            share();
+        }
+    } else {
+        share();
+    }
+    function share() {
+        sound('open');
+
+        Swal.fire({
+            background: swalBackground,
+            position: 'center',
+            title: 'Share the room',
+            html: renderRoomTemplate('popupShareRoomTemplate', {
+                text: {
+                    roomUrl: RoomURL,
+                },
+            }),
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: `Copy invite`,
+            denyButtonText: `Email invite`,
+            cancelButtonText: `Close`,
+            focusConfirm: true,
+            showClass: { popup: 'animate__animated animate__fadeInDown' },
+            hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        }).then((result) => {
+            if (result.isConfirmed) {
+                copyRoomInvite();
+            } else if (result.isDenied) {
+                shareRoomByEmail();
+            }
+            // share screen on join
+            if (isScreenAllowed) {
+                rc.shareScreen();
+            }
+        });
+        makeRoomQR();
+    }
+}
+
+// ####################################################
+// ROOM UTILITY
+// ####################################################
+
+function makeRoomQR() {
+    const qr = new QRious({
+        element: document.getElementById('qrRoom'),
+        value: RoomURL,
+    });
+    qr.set({
+        size: 256,
+    });
+}
+
+function makeRoomPopupQR() {
+    const qr = new QRious({
+        element: document.getElementById('qrRoomPopup'),
+        value: RoomURL,
+    });
+    qr.set({
+        size: 256,
+    });
+}
+
+function getInviteText(includeUrl = true) {
+    const lines = [`Join my ${BRAND.app.name} meeting: ${room_id}`];
+    if (includeUrl) lines.push(RoomURL);
+    const roomPassword = room_password || rc?.RoomPassword;
+    if (isRoomLocked && roomPassword) lines.push(`Password: ${roomPassword}`);
+    return lines.join('\n');
+}
+
+async function copyTextToClipboard(text) {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (err) {
+        console.warn('Clipboard API error', err);
+    }
+    const tmpInput = document.createElement('textarea');
+    tmpInput.value = text;
+    tmpInput.setAttribute('readonly', '');
+    tmpInput.style.position = 'fixed';
+    tmpInput.style.opacity = '0';
+    document.body.appendChild(tmpInput);
+    tmpInput.select();
+    tmpInput.setSelectionRange(0, text.length); // For mobile devices
+    let copied = false;
+    try {
+        copied = document.execCommand('copy');
+    } catch (err) {
+        console.warn('execCommand copy error', err);
+    }
+    document.body.removeChild(tmpInput);
+    return copied;
+}
+
+async function copyRoomURL() {
+    if (await copyTextToClipboard(RoomURL)) {
+        userLog('info', 'Meeting URL copied to clipboard', 'top-end');
+    } else {
+        shareRoom();
+    }
+}
+
+async function copyRoomInvite() {
+    (await copyTextToClipboard(getInviteText()))
+        ? userLog('info', 'Invite copied to clipboard', 'top-end')
+        : userLog('warning', 'Unable to copy the invite, please copy the URL manually', 'top-end');
+}
+
+async function copyToClipboard(txt, showTxt = true) {
+    if (!(await copyTextToClipboard(txt))) {
+        return userLog('error', 'Unable to copy to clipboard', 'top-end', 6000);
+    }
+    showTxt
+        ? userLog('info', `${txt} copied to clipboard`, 'top-end')
+        : userLog('info', `Copied to clipboard`, 'top-end');
+}
+
+function getEmailInvitationDetails() {
+    const popup = Swal.getPopup();
+    const dateTime = popup?.querySelector('#datetimePicker')?.value?.trim() || '';
+    const start = CalendarInvite.parseLocalDateTime(dateTime);
+    if (!start) {
+        Swal.showValidationMessage('Choose a meeting date and time');
+        return null;
+    }
+    const duration = CalendarInvite.parseDuration(popup?.querySelector('#meetingDurationInput')?.value);
+    if (!duration) {
+        Swal.showValidationMessage('Choose a duration between 1 and 1440 minutes');
+        return null;
+    }
+    const roomPassword = isRoomLocked ? room_password || rc?.RoomPassword || '' : '';
+    Swal.resetValidationMessage();
+    return { start, duration, roomPassword };
+}
+
+function downloadMeetingIcs({ start, duration, roomPassword }) {
+    const description = [`Click to join: ${RoomURL}`];
+    if (roomPassword) description.push(`Password: ${roomPassword}`);
+    const ics = CalendarInvite.buildIcs({
+        title: `${BRAND.app.name} meeting: ${room_id}`,
+        description: description.join('\n'),
+        url: RoomURL,
+        start,
+        durationMinutes: duration,
+        uid: `${crypto.randomUUID?.() || Date.now().toString(36)}@${location.hostname || 'mirotalk'}`,
+        productName: BRAND.app.name,
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    saveDataToFile(URL.createObjectURL(blob), CalendarInvite.toFileName(room_id));
+    userLog('info', 'Calendar event downloaded', 'top-end');
+}
+
+function setupMeetingDurationPicker(popup) {
+    const output = popup?.querySelector('#meetingDurationInput');
+    const custom = popup?.querySelector('#meetingDurationCustom');
+    const hours = popup?.querySelector('#meetingDurationHours');
+    const minutes = popup?.querySelector('#meetingDurationMinutes');
+    if (!output || !custom || !hours || !minutes) return;
+
+    for (let h = 0; h <= 24; h++) hours.add(new Option(String(h), String(h)));
+    for (let m = 0; m < 60; m += 5) minutes.add(new Option(String(m).padStart(2, '0'), String(m)));
+
+    // Disable combinations outside 5 min – 24 h so the custom value is always valid.
+    const syncCustom = () => {
+        const isMax = hours.value === '24';
+        if (isMax) minutes.value = '0';
+        if (hours.value === '0' && minutes.value === '0') minutes.value = '5';
+        [...minutes.options].forEach((option) => {
+            option.disabled = (isMax && option.value !== '0') || (hours.value === '0' && option.value === '0');
+        });
+        output.value = String(Number(hours.value) * 60 + Number(minutes.value));
+    };
+
+    popup.querySelectorAll('input[name="meetingDuration"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (!radio.checked) return;
+            const isCustom = radio.value === 'custom';
+            custom.hidden = !isCustom;
+            if (!isCustom) {
+                output.value = radio.value;
+                return;
+            }
+            const current = Number(output.value) || 60;
+            hours.value = String(Math.floor(current / 60));
+            minutes.value = String(Math.floor((current % 60) / 5) * 5);
+            syncCustom();
+        });
+    });
+    hours.addEventListener('change', syncCustom);
+    minutes.addEventListener('change', syncCustom);
+}
+
+function shareRoomByEmail() {
+    Swal.fire({
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        background: swalBackground,
+        imageUrl: image.email,
+        position: 'center',
+        title: 'Schedule email invitation',
+        html: renderRoomTemplate('popupDateTimePickerTemplate'),
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Open email',
+        denyButtonText: 'Download .ics',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        didOpen: () => {
+            flatpickr('#datetimePicker', {
+                enableTime: true,
+                dateFormat: 'Y-m-d H:i',
+                time_24hr: true,
+            });
+            setupMeetingDurationPicker(Swal.getPopup());
+        },
+        preDeny: () => {
+            const details = getEmailInvitationDetails();
+            if (details) downloadMeetingIcs(details);
+            // Keep the popup open so the invitation email can still be sent.
+            return false;
+        },
+        preConfirm: () => {
+            const details = getEmailInvitationDetails();
+            if (!details) return false;
+
+            const when = CalendarInvite.formatMeetingTime({
+                start: details.start,
+                durationMinutes: details.duration,
+                hour12: new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
+            });
+            const lines = [
+                `You're invited to a ${BRAND.app.name} meeting.`,
+                '',
+                `Date: ${when.date}`,
+                `Time: ${when.time} (${when.timeZone})`,
+                `Duration: ${when.duration}`,
+            ];
+            if (details.roomPassword) lines.push(`Password: ${details.roomPassword}`);
+            lines.push('', 'Join the meeting:', RoomURL, '');
+            const emailSubject = `Please join our ${BRAND.app.name} Video Chat Meeting`;
+            const emailBody = lines.join('\r\n');
+            const mailtoUrl = `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+
+            bypassBeforeUnloadOnce = true;
+            setTimeout(() => {
+                bypassBeforeUnloadOnce = false;
+            }, 1500);
+            window.location.href = mailtoUrl;
+        },
+    });
+}
+
+// ####################################################
+// JOIN ROOM
+// ####################################################
+
+function joinRoom(peer_name, room_id) {
+    if (rc && rc.isConnected()) {
+        console.log('Already connected to a room');
+    } else {
+        console.log('05 ----> join Room ' + room_id);
+        roomId.innerText = room_id;
+        userName.innerText = peer_name;
+        isUserPresenter.dataset.presenter = String(!!isPresenter);
+        rc = new RoomClient(
+            localAudio,
+            remoteAudios,
+            videoMediaContainer,
+            videoPinMediaContainer,
+            window.mediasoupClient,
+            socket,
+            room_id,
+            peer_name,
+            peer_uuid,
+            peer_info,
+            isAudioAllowed,
+            isVideoAllowed,
+            isScreenAllowed,
+            joinRoomWithScreen,
+            isSpeechSynthesisSupported,
+            transcription,
+            roomIsReady
+        );
+        handleRoomClientEvents();
+    }
+}
+
+function roomIsReady() {
+    startRoomSession();
+
+    makeRoomPopupQR();
+
+    if (peer_avatar && isValidAvatarURL(peer_avatar)) {
+        myProfileAvatar.setAttribute('src', peer_avatar);
+    } else if (rc.isValidEmail(peer_name)) {
+        myProfileAvatar.style.borderRadius = `50px`;
+        myProfileAvatar.setAttribute('src', rc.genGravatar(peer_name));
+    } else {
+        myProfileAvatar.setAttribute('src', rc.genAvatarSvg(peer_name, 64));
+    }
+
+    updateMyAvatarResetButtonVisibility();
+
+    BUTTONS.main.exitButton && show(exitButton);
+    BUTTONS.main.shareButton && show(shareButton);
+    BUTTONS.main.hideMeButton && show(hideMeButton);
+    show(keepControlsVisibleButton);
+    if (BUTTONS.settings.tabRecording) {
+        show(startRecButton);
+        // A server-side recording may already be running when joining
+        refreshServerRecordingButtons();
+    } else {
+        hide(startRecButton);
+        hide(tabRecordingBtn);
+    }
+    BUTTONS.main.chatButton && show(chatButton);
+    BUTTONS.main.participantsButton && show(participantsSplit);
+    BUTTONS.main.pollButton && show(pollButton);
+    BUTTONS.main.editorButton && show(editorButton);
+    BUTTONS.main.raiseHandButton && show(raiseHandButton);
+    BUTTONS.main.emojiRoomButton && show(emojiRoomButton);
+    show(fileShareExtraButton);
+    !BUTTONS.chat.chatSaveButton && hide(chatSaveButton);
+    BUTTONS.chat.chatEmojiButton && show(chatEmojiButton);
+    show(chatShowParticipantsListBtn);
+    BUTTONS.chat.chatMarkdownButton && show(chatMarkdownButton);
+    show(fileShareChatButton);
+
+    !BUTTONS.poll.pollSaveButton && hide(pollSaveButton);
+
+    speechRecognition && BUTTONS.chat.chatSpeechStartButton
+        ? show(chatSpeechStartButton)
+        : (BUTTONS.chat.chatSpeechStartButton = false);
+
+    speechRecognition && BUTTONS.main.speechRecButton ? show(speechRecButton) : (BUTTONS.main.speechRecButton = false);
+
+    transcription.isSupported() && BUTTONS.main.transcriptionButton
+        ? show(transcriptionButton)
+        : (BUTTONS.main.transcriptionButton = false);
+
+    show(chatCleanTextButton);
+    show(chatPasteButton);
+    show(chatSendButton);
+    if (isDesktopDevice) {
+        show(whiteboardGridBtn);
+    }
+    if (isMobileDevice) {
+        hide(initVideoAudioRefreshButton);
+        BUTTONS.main.swapCameraButton && show(swapCameraButton);
+        rc.chatMaximize();
+        hide(chatTogglePin);
+        hide(chatMaxButton);
+        hide(chatMinButton);
+        rc.pollMaximize();
+        hide(pollTogglePin);
+        hide(editorTogglePin);
+        hide(breakoutTogglePin);
+        hide(pollMaxButton);
+        hide(pollMinButton);
+        transcription.maximize();
+        hide(transcriptionTogglePinBtn);
+        hide(transcriptionMaxBtn);
+        hide(transcriptionMinBtn);
+    } else {
+        //rc.makeDraggable(emojiPickerContainer, emojiPickerHeader);
+        rc.makeDraggable(chatRoom, chatHeader);
+        rc.makeDraggable(pollRoom, pollHeader);
+        //rc.makeDraggable(editorRoom, editorHeader);
+        rc.makeDraggable(mySettings, mySettingsHeader);
+        rc.makeDraggable(whiteboard, whiteboardHeader);
+        rc.makeDraggable(whiteboard, whiteboardBottomDragHandle);
+        rc.makeDraggable(whiteboard, whiteboardBottomLeftDragHandle);
+        rc.makeDraggable(sendFileDiv, sendFileDragHandle);
+        rc.makeDraggable(receiveFileDiv, receiveFileDragHandle);
+        rc.makeDraggable(lobby, lobbyHeader);
+        rc.makeDraggable(transcriptionRoom, transcriptionHeader);
+        rc.makeDraggable(breakoutToolbar, breakoutToolbarHandle);
+        rc.makeDraggable(breakoutPanel, breakoutPanelHeader);
+        if (navigator.getDisplayMedia || navigator.mediaDevices.getDisplayMedia) {
+            if (BUTTONS.main.startScreenButton) {
+                show(startScreenButton);
+            }
+            BUTTONS.main.snapshotRoomButton && show(snapshotRoomButton);
+        }
+        BUTTONS.chat.chatPinButton && !isMobileDevice && show(chatTogglePin);
+        BUTTONS.chat.chatMaxButton && show(chatMaxButton);
+        BUTTONS.poll.pollPinButton && show(pollTogglePin);
+        show(editorTogglePin);
+        show(breakoutTogglePin);
+        BUTTONS.poll.pollMaxButton && show(pollMaxButton);
+        if (BUTTONS.settings.pushToTalk) {
+            show(audioFocusControlsDiv);
+            show(pushToTalkDiv);
+        }
+        BUTTONS.settings.tabRTMPStreamingBtn &&
+            show(tabRTMPStreamingBtn) &&
+            show(startRtmpButton) &&
+            show(startRtmpURLButton) &&
+            show(streamerRtmpButton);
+    }
+    if (BUTTONS.main.fullScreenButton && !parserResult.browser.name.toLowerCase().includes('safari')) {
+        document.onfullscreenchange = () => {
+            if (!document.fullscreenElement) rc.isDocumentOnFullScreen = false;
+        };
+        show(fullScreenButton);
+    } else {
+        hide(fullScreenButton);
+    }
+    BUTTONS.main.whiteboardButton && show(whiteboardButton);
+    if (BUTTONS.main.documentPiPButton && showDocumentPipBtn) show(documentPiPButton);
+    BUTTONS.main.settingsButton && show(settingsButton);
+    updateParticipantViewButtonVisibility();
+    isAudioAllowed ? show(stopAudioButton) : BUTTONS.main.startAudioButton && show(startAudioButton);
+    isVideoAllowed ? show(stopVideoButton) : BUTTONS.main.startVideoButton && show(startVideoButton);
+    // Hide device tabs when disabled by config or when mic/camera permission was denied/unavailable
+    updateDeviceSettingsVisibility();
+    initRoomBackground();
+    BUTTONS.settings.activeRooms && show(activeRoomsButton);
+    BUTTONS.settings.fileSharing && show(fileShareButton);
+    BUTTONS.settings.lockRoomButton && show(lockRoomButton);
+    BUTTONS.settings.broadcastingButton && show(broadcastingButton);
+    BUTTONS.settings.lobbyButton && show(lobbyButton);
+    updateJoinLockButtons();
+    BUTTONS.settings.sendEmailInvitation && show(sendEmailInvitation);
+    BUTTONS.settings.sendEmailInvitation && show(participantsEmailInviteBtn);
+    !BUTTONS.settings.customNoiseSuppression && hide(noiseSuppressionButton);
+    !BUTTONS.settings.customNoiseSuppression && hide(everyoneNoiseSuppressionBtn);
+    BUTTONS.settings.tabNotificationsBtn && show(tabNotificationsBtn);
+    (BUTTONS.settings.tabSipPhoneBtn !== undefined ? BUTTONS.settings.tabSipPhoneBtn : true) && show(tabSipPhoneBtn);
+    BUTTONS.settings.tabWhipBtn !== false && show(tabWhipBtn);
+    const showNetworkTab = BUTTONS.settings.tabNetworkBtn !== false;
+    showNetworkTab ? show(tabNetworkBtn) : hide(tabNetworkBtn);
+    if (BUTTONS.main.settingsButton && showNetworkTab) {
+        show(openNetworkSettingsButton);
+    } else {
+        hide(openNetworkSettingsButton);
+    }
+    if (rc.recording.recSyncServerRecording) show(roomRecordingServer);
+    BUTTONS.main.aboutButton && show(aboutButton);
+    if (!isMobileDevice) show(pinUnpinGridDiv);
+    if (!isSpeechSynthesisSupported) hide(speechMsgDiv);
+    showVirtualBackgroundTab();
+    showVideoEffectsTab();
+    updateDevicesNavLabel();
+    handleButtons();
+    handleSelects();
+    handleInputs();
+    handleChatEmojiPicker();
+    handleChatGifPicker();
+    handleChatTranslatePicker();
+    handleRoomEmojiPicker();
+    handleEditor();
+    loadSettingsFromLocalStorage();
+    startSessionTimer();
+    handleButtonsBar();
+    handleDropdownHover();
+    setupSettingsExtraDropdown();
+    setupQuickDeviceSwitchDropdowns();
+    checkButtonsBar();
+    checkBreakoutRoom();
+    if (room_password) {
+        lockRoomButton.click();
+    }
+    advisePersistedCameraOffSetting();
+    //show(restartICEButton); // TEST
+}
+
+// ####################################################
+// LOCK/UNLOCK ROOM FOR NEW PARTICIPANTS
+// ####################################################
+
+function updateJoinLockButtons() {
+    const canLock = BUTTONS.settings.joinLockButton;
+    canLock && !isJoinLocked ? show(joinLockButton) : hide(joinLockButton);
+    canLock && isJoinLocked ? show(joinUnlockButton) : hide(joinUnlockButton);
+}
+
+function confirmJoinLock(lock) {
+    Swal.fire({
+        background: swalBackground,
+        imageUrl: image.locked,
+        title: lock ? 'Lock room?' : 'Unlock room?',
+        text: lock
+            ? 'Are you sure you want to lock the room? No new participants will be able to join from now on.'
+            : 'Are you sure you want to unlock the room? New participants will be able to join again.',
+        showCancelButton: true,
+        confirmButtonText: lock ? 'Lock room' : 'Unlock room',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) rc.roomAction(lock ? 'joinLockOn' : 'joinLockOff');
+    });
+}
+
+// ####################################################
+// PROFILE AVATAR URL
+// ####################################################
+
+async function updateMyPeerAvatarByUrl() {
+    const result = await Swal.fire({
+        background: swalBackground,
+        title: 'Set avatar URL',
+        input: 'url',
+        inputLabel: 'Public image URL',
+        inputPlaceholder: 'https://example.com/avatar.jpg',
+        confirmButtonText: 'Apply',
+        showCancelButton: true,
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        inputValidator: (value) => {
+            if (!value) return 'Please enter an image URL';
+            if (value.startsWith('data:')) return 'Base64 avatars are not supported';
+            if (!isValidAvatarURL(value)) return 'Only http/https URLs are supported';
+            return null;
+        },
+        preConfirm: (url) =>
+            new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => resolve(url);
+                img.onerror = () => {
+                    Swal.showValidationMessage(
+                        'Could not load the image, the URL may be invalid, restricted, or not an image'
+                    );
+                    resolve(false);
+                };
+                img.src = url;
+            }),
+        didOpen: () => {
+            const input = document.querySelector('.swal2-input');
+            if (!input) return;
+
+            // Preview image
+            const preview = document.createElement('img');
+            preview.style.cssText =
+                'display:none;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #4caf50;margin:8px auto 4px;';
+            input.parentNode.insertBefore(preview, input);
+
+            function updatePreview(url) {
+                if (!url) {
+                    preview.style.display = 'none';
+                    return;
+                }
+                preview.src = url;
+                preview.style.display = 'block';
+            }
+
+            input.addEventListener('input', () => updatePreview(input.value.trim()));
+
+            function makeAvatarImg(url) {
+                const img = document.createElement('img');
+                img.src = url;
+                img.title = 'Click to use this avatar';
+                img.style.cssText =
+                    'width:48px;height:48px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color 0.2s;object-fit:cover;background:#222;flex-shrink:0;';
+                img.addEventListener('mouseover', () => (img.style.borderColor = '#4caf50'));
+                img.addEventListener('mouseout', () => (img.style.borderColor = 'transparent'));
+                img.addEventListener('click', () => {
+                    input.value = url;
+                    input.dispatchEvent(new Event('input'));
+                    updatePreview(url);
+                });
+                return img;
+            }
+
+            // Self-hosted avatars
+            const localLabel = document.createElement('p');
+            localLabel.textContent = 'Pick an avatar:';
+            localLabel.style.cssText = 'color:#aaa;font-size:12px;margin:10px 0 6px;text-align:center;';
+
+            const localGrid = document.createElement('div');
+            localGrid.style.cssText =
+                'display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-height:120px;overflow-y:scroll;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:4px 2px;margin-bottom:4px;';
+            localGrid.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+
+            for (let i = 1; i <= 25; i++) {
+                const url = `${window.location.origin}/images/avatars/avatar_${String(i).padStart(2, '0')}.png`;
+                localGrid.appendChild(makeAvatarImg(url));
+            }
+
+            // DiceBear random avatars
+            const randomAvatarLabel = document.createElement('p');
+            randomAvatarLabel.textContent = 'Or pick a random avatar:';
+            randomAvatarLabel.style.cssText = 'color:#aaa;font-size:12px;margin:10px 0 6px;text-align:center;';
+
+            const randomAvatarGrid = document.createElement('div');
+            randomAvatarGrid.style.cssText =
+                'display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:4px;';
+            const dicebearStyles = [
+                'bottts-neutral',
+                'adventurer-neutral',
+                'thumbs',
+                'initials',
+                'identicon',
+                'shapes',
+            ];
+
+            for (let i = 0; i < 6; i++) {
+                const seed = Math.random().toString(36).substring(2, 10);
+                const style = dicebearStyles[i % dicebearStyles.length];
+                const url = `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}`;
+                randomAvatarGrid.appendChild(makeAvatarImg(url));
+            }
+
+            let insertAfter = input;
+            for (const el of [localLabel, localGrid, randomAvatarLabel, randomAvatarGrid]) {
+                insertAfter.parentNode.insertBefore(el, insertAfter.nextSibling);
+                insertAfter = el;
+            }
+        },
+    });
+
+    if (!result.isConfirmed || !result.value) return;
+
+    applyPeerAvatar(result.value);
+}
+
+function applyPeerAvatar(avatarSrc) {
+    try {
+        const currentPeerId = rc?.peer_id || socket?.id;
+        if (!currentPeerId) throw new Error('Missing peer id while applying avatar');
+
+        peer_avatar = avatarSrc;
+        hasTemporaryAvatar = true;
+
+        localStorageSettings.peer_avatar = peer_avatar;
+        lS.setSettings(localStorageSettings);
+
+        myProfileAvatar.setAttribute('src', peer_avatar);
+        rc.setVideoAvatarImgName(currentPeerId + '__img', peer_name, peer_avatar);
+        rc.setMsgAvatar('left', peer_name, peer_avatar);
+        updateMyAvatarResetButtonVisibility();
+
+        rc.peer_avatar = peer_avatar;
+        rc.peer_info.peer_avatar = peer_avatar;
+        rc.updatePeerInfo(peer_name, currentPeerId, 'avatar', peer_avatar);
+
+        userLog('info', 'Avatar applied and saved for future sessions');
+    } catch (err) {
+        console.error('Failed to set avatar URL', err);
+        userLog('error', 'Unable to apply avatar URL');
+    }
+}
+
+function resetMyPeerAvatarInMemory() {
+    const currentPeerId = rc?.peer_id || socket?.id;
+    if (!currentPeerId) {
+        console.error('Missing peer id while resetting avatar');
+        userLog('error', 'Unable to apply avatar URL');
+        return;
+    }
+
+    peer_avatar = false;
+    hasTemporaryAvatar = false;
+    localStorageSettings.peer_avatar = '';
+    lS.setSettings(localStorageSettings);
+
+    if (rc.isValidEmail(peer_name)) {
+        myProfileAvatar.style.borderRadius = '50px';
+        myProfileAvatar.setAttribute('src', rc.genGravatar(peer_name));
+    } else {
+        myProfileAvatar.setAttribute('src', rc.genAvatarSvg(peer_name, 64));
+    }
+
+    rc.setVideoAvatarImgName(currentPeerId + '__img', peer_name, false);
+    rc.setMsgAvatar('left', peer_name, false);
+    updateMyAvatarResetButtonVisibility();
+
+    rc.peer_avatar = false;
+    rc.peer_info.peer_avatar = false;
+    rc.updatePeerInfo(peer_name, currentPeerId, 'avatar', false);
+
+    userLog('info', 'Avatar reset to default');
+}
+
+function updateMyAvatarResetButtonVisibility() {
+    if (!myProfileAvatarResetBtn) return;
+    myProfileAvatarResetBtn.classList.toggle('hidden', !hasTemporaryAvatar);
+    if (myProfileAvatarUploadBtn) myProfileAvatarUploadBtn.classList.toggle('hidden', hasTemporaryAvatar);
+}
+
+// ####################################################
+// UTILS
+// ####################################################
+
+// renderRoomTemplate is defined in RoomTemplate.js
+
+function updateChatConversationsCount() {
+    const el = getId('chatConversationsCount');
+    if (!el) return;
+    const list = getId('participantsList');
+    const count = list
+        ? Array.from(list.querySelectorAll(':scope > li:not(.participant-whip)')).filter(
+              (li) => li.style.display !== 'none'
+          ).length
+        : 0;
+    el.textContent = count > 0 ? `${count} conversation${count !== 1 ? 's' : ''}` : '';
+}
+
+function updateChatCharCount() {
+    const el = getId('chatCharCount');
+    if (!el) return;
+    const len = chatMessage ? chatMessage.value.length : 0;
+    el.textContent = `${len} / 4000`;
+}
+
+function updateChatEmptyNotice() {
+    const chatLists = [
+        getId('chatGPTMessages'),
+        getId('deepSeekMessages'),
+        getId('chatPublicMessages'),
+        getId('chatPrivateMessages'),
+    ].filter(Boolean);
+    const emptyNotice = getId('chatEmptyNotice');
+    if (!emptyNotice) return;
+    const hasMessages = chatLists.some((ul) => ul.children.length > 0);
+    hasMessages ? emptyNotice.classList.add('hidden') : emptyNotice.classList.remove('hidden');
+}
+
+// ####################################################
+// RTMP LIVE STREAM SETTINGS (source tabs + live status)
+// ####################################################
+
+const RTMP_MODE_STORAGE_KEY = 'rtmpMode';
+const rtmpLiveLabels = { file: 'Server video file', url: 'Online media URL' };
+let rtmpLiveMode = null;
+
+function getRtmpModeTabs() {
+    return Array.from(document.querySelectorAll('.rtmp-mode-tab'));
+}
+
+function selectRtmpMode(mode) {
+    getRtmpModeTabs().forEach((tab) => {
+        const selected = tab.dataset.mode === mode;
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.tabIndex = selected ? 0 : -1;
+        getId(tab.dataset.target).classList.toggle('rtmp-source-inactive', !selected);
+    });
+    try {
+        localStorage.setItem(RTMP_MODE_STORAGE_KEY, mode);
+    } catch (err) {
+        console.warn('Unable to store the RTMP mode', err);
+    }
+}
+
+function initRtmpModeTabs({ fromFile, fromUrl, fromStream }) {
+    const enabledModes = { file: fromFile, url: fromUrl, stream: fromStream };
+    const tabs = getRtmpModeTabs();
+    const available = tabs.filter((tab) => enabledModes[tab.dataset.mode]);
+
+    tabs.forEach((tab) => {
+        elemDisplay(tab, enabledModes[tab.dataset.mode], 'inline-flex');
+        if (tab.dataset.bound) return;
+        tab.dataset.bound = 'true';
+        tab.onclick = () => {
+            if (rtmpLiveMode && tab.dataset.mode !== rtmpLiveMode) {
+                return userLog('info', 'Stop the current stream before switching source', 'top-end');
+            }
+            selectRtmpMode(tab.dataset.mode);
+        };
+        tab.onkeydown = (e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            const usable = getRtmpModeTabs().filter(
+                (t) => enabledModes[t.dataset.mode] && t.getAttribute('aria-disabled') !== 'true'
+            );
+            const index = usable.indexOf(tab);
+            if (index === -1) return;
+            e.preventDefault();
+            const next = usable[(index + (e.key === 'ArrowRight' ? 1 : -1) + usable.length) % usable.length];
+            next.focus();
+            next.click();
+        };
+    });
+
+    // A single source needs no tab bar
+    elemDisplay(document.querySelector('.rtmp-mode-tabs'), available.length > 1, 'flex');
+
+    if (!available.length) return;
+    let stored = null;
+    try {
+        stored = localStorage.getItem(RTMP_MODE_STORAGE_KEY);
+    } catch (err) {
+        console.warn('Unable to read the RTMP mode', err);
+    }
+    const initial = available.find((tab) => tab.dataset.mode === stored) || available[0];
+    selectRtmpMode(initial.dataset.mode);
+}
+
+function setRtmpLive(mode) {
+    rtmpLiveMode = mode;
+    const live = Boolean(mode);
+
+    if (live) {
+        const destination = getId('rtmpDestinationName').textContent;
+        getId('rtmpLiveStatusSource').textContent = `${rtmpLiveLabels[mode]} → ${destination}`;
+        selectRtmpMode(mode);
+        show('rtmpLiveStatus');
+    } else {
+        hide('rtmpLiveStatus');
+    }
+
+    getRtmpModeTabs().forEach((tab) => {
+        const locked = live && tab.dataset.mode !== mode;
+        tab.setAttribute('aria-disabled', locked ? 'true' : 'false');
+        tab.title = locked ? 'Stop the current stream first' : '';
+    });
+}
+
+function elemDisplay(elem, display, mode = 'block') {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem) {
+        elementNotFound(elem);
+        return;
+    }
+    elem.style.display = display ? mode : 'none';
+}
+
+function hide(elem) {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem || !elem.classList) {
+        elementNotFound(elem);
+        return;
+    }
+    if (!elem.classList.contains('hidden')) elem.classList.toggle('hidden');
+}
+
+function show(elem) {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem || !elem.classList) {
+        elementNotFound(elem);
+        return;
+    }
+    if (elem.classList.contains('hidden')) elem.classList.toggle('hidden');
+}
+
+function disable(elem, disabled) {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem) {
+        elementNotFound(elem);
+        return;
+    }
+    elem.disabled = disabled;
+}
+
+/**
+ * Sync the extra menu "Keep controls visible" button with the settings switch
+ */
+function syncKeepControlsVisibleButton() {
+    const active = switchKeepButtonsVisible.checked;
+    keepControlsVisibleButton.setAttribute('aria-pressed', String(active));
+    setColor(keepControlsVisibleIcon, active ? 'red' : 'white');
+}
+
+function setColor(elem, color) {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem) {
+        elementNotFound(elem);
+        return;
+    }
+    elem.style.color = color;
+}
+
+function getColor(elem) {
+    elem = typeof elem === 'string' ? getId(elem) : elem;
+    if (!elem) {
+        elementNotFound(elem);
+        return undefined;
+    }
+    return elem.style.color;
+}
+
+function elementNotFound(element) {
+    console.error('Element Not Found', element);
+    return false;
+}
+
+// ####################################################
+// SESSION TIMER
+// ####################################################
+
+function startSessionTimer() {
+    sessionTime.style.display = 'inline';
+    let callStartTime = Date.now();
+    let callElapsedSecondsTime = 0;
+    setInterval(function printTime() {
+        callElapsedSecondsTime++;
+        let callElapsedTime = Date.now() - callStartTime;
+        sessionTime.innerText = getTimeToString(callElapsedTime);
+        const myCurrentSessionTime = document.querySelector('.current-session-time.notranslate');
+        if (myCurrentSessionTime) myCurrentSessionTime.innerText = secondsToHms(callElapsedSecondsTime);
+    }, 1000);
+}
+
+function getTimeToString(time) {
+    let diffInHrs = time / 3600000;
+    let hh = Math.floor(diffInHrs);
+    let diffInMin = (diffInHrs - hh) * 60;
+    let mm = Math.floor(diffInMin);
+    let diffInSec = (diffInMin - mm) * 60;
+    let ss = Math.floor(diffInSec);
+    let formattedHH = hh.toString().padStart(2, '0');
+    let formattedMM = mm.toString().padStart(2, '0');
+    let formattedSS = ss.toString().padStart(2, '0');
+    return `${formattedHH}:${formattedMM}:${formattedSS}`;
+}
+
+function secondsToHms(d) {
+    d = Number(d);
+    const h = Math.floor(d / 3600);
+    const m = Math.floor((d % 3600) / 60);
+    const s = Math.floor((d % 3600) % 60);
+    const hDisplay = h > 0 ? h + 'h' : '';
+    const mDisplay = m > 0 ? m + 'm' : '';
+    const sDisplay = s > 0 ? s + 's' : '';
+    return hDisplay + ' ' + mDisplay + ' ' + sDisplay;
+}
+
+// ####################################################
+// RECORDING TIMER
+// ####################################################
+
+function secondsToHms(d) {
+    d = Number(d);
+    let h = Math.floor(d / 3600);
+    let m = Math.floor((d % 3600) / 60);
+    let s = Math.floor((d % 3600) % 60);
+    let hDisplay = h > 0 ? h + 'h' : '';
+    let mDisplay = m > 0 ? m + 'm' : '';
+    let sDisplay = s > 0 ? s + 's' : '';
+    return hDisplay + ' ' + mDisplay + ' ' + sDisplay;
+}
+
+function startRecordingTimer(initialSeconds = 0) {
+    recElapsedTime = initialSeconds;
+    recTimer = setInterval(function printTime() {
+        if (rc.isRecording() || rc.isServerRecording()) {
+            recElapsedTime++;
+            recordingStatus.innerText = secondsToHms(recElapsedTime);
+            // The local tile may be created after a server-side recording was already running
+            if (rc.isServerRecording()) rc.showRecordingIndicator();
+            rc._getRecIndicators().forEach((el) => {
+                el.innerHTML = '🔴 ' + (recordingStatus.innerText !== '0s' ? recordingStatus.innerText : 'REC');
+            });
+        }
+    }, 1000);
+}
+function stopRecordingTimer() {
+    clearInterval(recTimer);
+    recordingStatus.innerText = '0s';
+}
+
+// Pure server-side recording: one room-wide recording, shown to everyone and managed by who may record
+function canManageServerRecording() {
+    // Same rule as the server: with host-only recording, only presenters manage it
+    return !!BUTTONS.settings.tabRecording && (!hostOnlyRecording || isPresenter);
+}
+
+function refreshServerRecordingButtons(client = rc) {
+    if (!client?.recording?.recServerSide) return;
+    const active = client.isServerRecording();
+    hide(pauseRecButton);
+    hide(resumeRecButton);
+    if (!canManageServerRecording()) {
+        hide(startRecButton);
+        hide(stopRecButton);
+        return;
+    }
+    active ? hide(startRecButton) : show(startRecButton);
+    active ? show(stopRecButton) : hide(stopRecButton);
+}
+
+function handleServerRecordingUi(client, active, elapsedSeconds = 0) {
+    refreshServerRecordingButtons(client);
+    if (!client.recording?.recServerSide) return;
+    active ? show(recordingTime) : hide(recordingTime);
+    recordingActionButton.querySelector('p').textContent = active ? 'Stop recording' : 'Start recording';
+    recordingActionButton.classList.toggle('recording-active', active);
+    stopRecordingTimer();
+    if (active) startRecordingTimer(elapsedSeconds);
+    isRecording = active;
+    active ? client.showRecordingIndicator() : client.hideRecordingIndicator();
+}
+
+// ####################################################
+// HTML BUTTONS
+// ####################################################
+
+function handleButtons() {
+    // Lobby...
+    document.getElementById('lobbyUsers').addEventListener('click', function (event) {
+        switch (event.target.id) {
+            case 'lobbyAcceptAllBtn':
+                rc.lobbyAcceptAll();
+                break;
+            case 'lobbyRejectAllBtn':
+                rc.lobbyRejectAll();
+                break;
+            default:
+                break;
+        }
+    });
+    bottomButtons.onmouseover = () => {
+        isButtonsBarOver = true;
+    };
+    bottomButtons.onmouseout = () => {
+        isButtonsBarOver = false;
+    };
+    exitButton.onclick = (e) => {
+        if (e && e.shiftKey) return leaveRoom();
+        // Hover opens the menu on desktop, so a click means "leave room"
+        if (isDesktopDevice && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+            setExitMenuOpen(false);
+            return leaveRoom();
+        }
+        toggleExitMenu();
+    };
+    if (exitLeaveBtn) exitLeaveBtn.onclick = handleExitLeave;
+    if (exitLeaveAllBtn) exitLeaveAllBtn.onclick = handleExitLeaveForAll;
+    document.addEventListener('click', handleExitMenuOutsideClick);
+    setupExitMenuHover();
+
+    shareButton.onclick = () => {
+        shareRoom(true);
+    };
+    shareButton.onmouseenter = () => {
+        if (isMobileDevice || !BUTTONS.popup.shareRoomQrOnHover) return;
+        show(qrRoomPopupContainer);
+    };
+    shareButton.onmouseleave = () => {
+        if (isMobileDevice || !BUTTONS.popup.shareRoomQrOnHover) return;
+        hide(qrRoomPopupContainer);
+    };
+    hideMeButton.onclick = (e) => {
+        if (isHideALLVideosActive) {
+            return userLog('warning', 'To use this feature, please toggle video focus mode', 'top-end', 6000);
+        }
+        isHideMeActive = !isHideMeActive;
+        rc.handleHideMe();
+        hideClassElements('videoMenuBar');
+    };
+    settingsButton.onclick = () => {
+        rc.toggleMySettings();
+    };
+    setupParticipantViewDropdown();
+    mySettingsCloseBtn.onclick = () => {
+        rc.toggleMySettings();
+    };
+    if (mySettingsNavToggleBtn) {
+        mySettingsNavToggleBtn.onclick = () => {
+            rc.toggleMobileSettingsNav();
+        };
+    }
+    if (mySettingsNavBackdrop) {
+        mySettingsNavBackdrop.onclick = () => {
+            rc.closeMobileSettingsNav();
+        };
+    }
+    initSettingsNav();
+    myProfileAvatarUploadBtn.onclick = async () => {
+        await updateMyPeerAvatarByUrl();
+    };
+    myProfileAvatarResetBtn.onclick = () => {
+        resetMyPeerAvatarInMemory();
+    };
+    tabVideoDevicesBtn.onclick = (e) => {
+        rc.openTab(e, 'tabVideoDevices');
+    };
+    tabVirtualBackgroundBtn.onclick = (e) => {
+        rc.openTab(e, 'tabVirtualBackground');
+    };
+    tabVideoEffectsBtn.onclick = (e) => {
+        rc.openTab(e, 'tabVideoEffects');
+        mountVideoEffectsPanel();
+        getVideoEffectsPanel()?.refreshSnapshot();
+    };
+    tabAudioDevicesBtn.onclick = (e) => {
+        rc.openTab(e, 'tabAudioDevices');
+    };
+    tabRecordingBtn.onclick = (e) => {
+        rc.openTab(e, 'tabRecording');
+    };
+    tabRoomBtn.onclick = (e) => {
+        rc.openTab(e, 'tabRoom');
+    };
+    tabVideoShareBtn.onclick = (e) => {
+        rc.openTab(e, 'tabVideoShare');
+        rc.prefillShareMediaUrlFromClipboard();
+    };
+    tabRTMPStreamingBtn.onclick = (e) => {
+        rc.getRTMP();
+        rc.openTab(e, 'tabRTMPStreaming');
+    };
+    refreshVideoFiles.onclick = () => {
+        rc.getRTMP();
+        userLog('info', 'Refreshed video files', 'top-end');
+    };
+    tabAspectBtn.onclick = (e) => {
+        rc.openTab(e, 'tabAspect');
+    };
+    tabNotificationsBtn.onclick = (e) => {
+        rc.openTab(e, 'tabNotifications');
+    };
+    tabModeratorBtn.onclick = (e) => {
+        rc.openTab(e, 'tabModerator');
+    };
+    tabProfileBtn.onclick = (e) => {
+        rc.openTab(e, 'tabProfile');
+    };
+    tabShortcutsBtn.onclick = (e) => {
+        rc.openTab(e, 'tabShortcuts');
+    };
+    tabNetworkBtn.onclick = (e) => {
+        rc.openTab(e, 'tabNetwork');
+    };
+    tabStylingBtn.onclick = (e) => {
+        rc.openTab(e, 'tabStyling');
+    };
+    tabLanguagesBtn.onclick = (e) => {
+        rc.openTab(e, 'tabLanguages');
+    };
+    notifyEmailCleanBtn.onclick = () => {
+        rc.cleanNotifications();
+        rc.saveNotifications(false);
+    };
+    saveNotificationsBtn.onclick = () => {
+        rc.saveNotifications();
+    };
+    tabVideoAIBtn.onclick = (e) => {
+        rc.openTab(e, 'tabVideoAI');
+        rc.loadVideoAIProviderData();
+    };
+    avatarVideoAIStart.onclick = async (e) => {
+        rc.stopSession();
+        await rc.handleVideoAI();
+        if (VideoAI.active && rc.getId('videoAIContainer')) {
+            rc.toggleMySettings();
+        }
+    };
+    avatarProvider.onchange = (e) => {
+        VideoAI.provider = e.target.value;
+        rc.loadVideoAIProviderData();
+    };
+    avatarQuality.selectedIndex = 1;
+    avatarQuality.onchange = (e) => {
+        VideoAI.quality = e.target.value;
+    };
+    speakerTestBtn.onclick = () => {
+        playSpeaker(speakerSelect?.value, 'speaker');
+    };
+    copyRoomUrlBtn.onclick = () => {
+        navigator.share ? shareRoom(true) : copyRoomURL();
+    };
+    roomSendEmail.onclick = () => {
+        shareRoomByEmail();
+    };
+    chatButton.onclick = () => {
+        rc.toggleChat();
+    };
+    participantsButton.onclick = async () => {
+        rc.toggleParticipants();
+    };
+    participantsInviteBtn.onclick = () => {
+        shareRoom(true);
+    };
+    participantsCopyInviteLinkBtn.onclick = () => {
+        copyRoomURL();
+    };
+    participantsEmailInviteBtn.onclick = () => {
+        shareRoomByEmail();
+    };
+    // Voice Commands
+    speechRecButton.onclick = () => {
+        if (recognition) {
+            isSpeechRecRunning ? stopSpeech() : startSpeech();
+        }
+    };
+    // Polls
+    pollButton.onclick = () => {
+        rc.togglePoll();
+    };
+    pollMaxButton.onclick = () => {
+        rc.pollMaximize();
+    };
+    pollMinButton.onclick = () => {
+        rc.pollMinimize();
+    };
+    pollCloseBtn.onclick = () => {
+        rc.togglePoll();
+    };
+    pollTogglePin.onclick = () => {
+        rc.togglePollPin();
+    };
+    pollSaveButton.onclick = () => {
+        rc.pollSaveResults();
+    };
+    pollAddOptionBtn.onclick = () => {
+        rc.pollAddOptions();
+    };
+    pollDelOptionBtn.onclick = () => {
+        rc.pollDeleteOptions();
+    };
+    pollCreateForm.onsubmit = (e) => {
+        rc.pollCreateNewForm(e);
+    };
+    // Quizzes (Quiz tab of the polls panel)
+    rc.initQuizzes();
+    rc.setPollTab('polls');
+    const pollTabs = [getId('pollTabPolls'), getId('pollTabQuiz')];
+    pollTabs[0].onclick = () => rc.setPollTab('polls');
+    pollTabs[1].onclick = () => rc.setPollTab('quiz');
+    pollTabs.forEach((tab) => {
+        tab.onkeydown = (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            rc.setPollTab(rc.pollActiveTab === 'quiz' ? 'polls' : 'quiz');
+            pollTabs[rc.pollActiveTab === 'quiz' ? 1 : 0].focus();
+        };
+    });
+    getId('quizNewBtn').onclick = () => rc.newQuiz();
+    getId('quizEmptyNewBtn').onclick = () => rc.newQuiz();
+    // Breakout Rooms
+    breakoutRoomButton.onclick = () => {
+        toggleBreakoutPanel();
+    };
+    breakoutReturnBtn.onclick = () => {
+        returnToMainRoom();
+    };
+    breakoutHelpBtn.onclick = () => {
+        askBreakoutHelp();
+    };
+    breakoutPanelCloseBtn.onclick = () => {
+        toggleBreakoutPanel();
+    };
+    breakoutAddRoomBtn.onclick = () => {
+        addBreakoutRoom();
+    };
+    breakoutRefreshBtn.onclick = () => {
+        refreshBreakoutPanel();
+    };
+    breakoutTogglePin.onclick = () => {
+        rc.toggleBreakoutPin();
+    };
+    breakoutMaxButton.onclick = () => {
+        rc.breakoutMaximize();
+    };
+    breakoutMinButton.onclick = () => {
+        rc.breakoutMinimize();
+    };
+    breakoutLaunchBtn.onclick = () => {
+        launchBreakoutRooms();
+    };
+    breakoutDeleteAllBtn.onclick = () => {
+        deleteAllBreakoutRooms();
+    };
+    breakoutBroadcastAllBtn.onclick = () => {
+        broadcastToBreakoutRooms();
+    };
+    breakoutBroadcastInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') broadcastToBreakoutRooms();
+    });
+    breakoutEndAllBtn.onclick = () => {
+        endAllBreakoutSessions();
+    };
+    breakoutAutoAssignBtn.onclick = () => {
+        autoAssignBreakoutRooms();
+    };
+    breakoutParticipantSearch.addEventListener('input', () => {
+        filterBreakoutParticipants();
+    });
+    editorButton.onclick = () => {
+        rc.toggleEditor();
+        if (isPresenter && !rc.editorIsLocked()) {
+            rc.editorSendAction('open');
+        }
+    };
+    editorCloseBtn.onclick = () => {
+        rc.toggleEditor();
+        if (isPresenter && !rc.editorIsLocked()) {
+            rc.editorSendAction('close');
+        }
+    };
+    editorTogglePin.onclick = () => {
+        rc.toggleEditorPin();
+    };
+    editorLockBtn.onclick = () => {
+        rc.toggleLockUnlockEditor();
+    };
+    editorUnlockBtn.onclick = () => {
+        rc.toggleLockUnlockEditor();
+    };
+    editorCollabBtn.onclick = () => {
+        rc.toggleEditorPrivate();
+    };
+    editorPrivateBtn.onclick = () => {
+        rc.toggleEditorPrivate();
+    };
+    editorCleanBtn.onclick = () => {
+        rc.editorClean();
+    };
+    editorCopyBtn.onclick = () => {
+        rc.editorCopy();
+    };
+    editorSaveBtn.onclick = () => {
+        rc.editorSave();
+    };
+    editorUndoBtn.onclick = () => {
+        rc.editorUndo();
+    };
+    editorRedoBtn.onclick = () => {
+        rc.editorRedo();
+    };
+    transcriptionButton.onclick = () => {
+        transcription.toggle();
+    };
+    transcriptionCloseBtn.onclick = () => {
+        transcription.toggle();
+    };
+    transcriptionTogglePinBtn.onclick = () => {
+        transcription.togglePinUnpin();
+    };
+    transcriptionMaxBtn.onclick = () => {
+        transcription.maximize();
+    };
+    transcriptionMinBtn.onclick = () => {
+        transcription.minimize();
+    };
+    transcriptionAllBtn.onclick = () => {
+        transcription.startAll();
+    };
+    transcriptionGhostBtn.onclick = () => {
+        transcription.toggleBg();
+    };
+    transcriptionSaveBtn.onclick = () => {
+        transcription.save();
+    };
+    transcriptionCleanBtn.onclick = () => {
+        transcription.delete();
+    };
+    chatHideParticipantsList.onclick = (e) => {
+        rc.toggleShowParticipants(true);
+    };
+    chatShowParticipantsListBtn.onclick = (e) => {
+        rc.toggleShowParticipants(true);
+    };
+    chatShareRoomBtn.onclick = (e) => {
+        shareRoom(true);
+    };
+    chatGhostButton.onclick = (e) => {
+        rc.chatToggleBg();
+    };
+    chatCleanButton.onclick = () => {
+        rc.chatClean();
+    };
+    chatSaveButton.onclick = () => {
+        rc.chatSave();
+    };
+    chatCloseButton.onclick = () => {
+        rc.toggleChat();
+    };
+    chatTogglePin.onclick = () => {
+        rc.toggleChatPin();
+    };
+    chatMaxButton.onclick = () => {
+        rc.chatMaximize();
+    };
+    chatMinButton.onclick = () => {
+        rc.chatMinimize();
+    };
+    chatCleanTextButton.onclick = () => {
+        rc.cleanMessage();
+    };
+    chatPasteButton.onclick = () => {
+        rc.pasteMessage();
+    };
+    chatSendButton.onclick = () => {
+        rc.sendMessage();
+    };
+    chatEmojiButton.onclick = (event) => {
+        if (!isMobileDevice && event.detail > 0) return;
+        rc.toggleChatEmoji();
+    };
+    chatMarkdownButton.onclick = () => {
+        isChatMarkdownOn = !isChatMarkdownOn;
+        chatMarkdownButton.classList.toggle('is-active', isChatMarkdownOn);
+        chatMarkdownButton.setAttribute('aria-pressed', String(isChatMarkdownOn));
+    };
+    chatSpeechStartButton.onclick = () => {
+        startSpeech();
+    };
+    chatSpeechStopButton.onclick = () => {
+        stopSpeech();
+    };
+    transcriptionSpeechStart.onclick = () => {
+        transcription.start(true);
+    };
+    transcriptionSpeechStop.onclick = () => {
+        transcription.stop();
+    };
+    fullScreenButton.onclick = () => {
+        rc.toggleRoomFullScreen();
+    };
+    if (isMobileDevice) {
+        recordingTypeSelect.value = 'camera';
+        recordingScreenOption.disabled = true;
+    }
+    recordingActionButton.onclick = () => {
+        isRecording ? stopRecButton.click() : startRecButton.click();
+    };
+    startRecButton.onclick = () => {
+        rc.startRecording();
+    };
+    stopRecButton.onclick = () => {
+        rc.stopRecording();
+    };
+    pauseRecButton.onclick = () => {
+        rc.pauseRecording();
+    };
+    resumeRecButton.onclick = () => {
+        rc.resumeRecording();
+    };
+    swapCameraButton.onclick = () => {
+        if (isHideMeActive) rc.handleHideMe();
+        rc.closeThenProduce(RoomClient.mediaType.video, null, true);
+    };
+    raiseHandButton.onclick = () => {
+        rc.updatePeerInfo(peer_name, socket.id, 'hand', true);
+        hideClassElements('videoMenuBar');
+    };
+    lowerHandButton.onclick = () => {
+        rc.updatePeerInfo(peer_name, socket.id, 'hand', false);
+    };
+    startAudioButton.onclick = async () => {
+        const moderator = rc.getModerator();
+        if (moderator.audio_cant_unmute) {
+            return userLog('warning', 'The moderator does not allow you to unmute', 'top-end', 6000);
+        }
+        if (isPushToTalkActive) return;
+        if (isMediaUnavailable('audio')) return showMediaUnavailable('audio');
+        setAudioButtonsDisabled(true);
+        if (!isEnumerateAudioDevices) await initEnumerateAudioDevices();
+
+        const producerExist = rc.producerExist(RoomClient.mediaType.audio);
+        console.log('START AUDIO producerExist --->', producerExist);
+
+        producerExist
+            ? await rc.resumeProducer(RoomClient.mediaType.audio)
+            : await rc.produce(RoomClient.mediaType.audio, microphoneSelect.value);
+
+        rc.updatePeerInfo(peer_name, socket.id, 'audio', true);
+    };
+    stopAudioButton.onclick = async () => {
+        if (isPushToTalkActive) return;
+        setAudioButtonsDisabled(true);
+
+        const producerExist = rc.producerExist(RoomClient.mediaType.audio);
+        console.log('STOP AUDIO producerExist --->', producerExist);
+
+        producerExist
+            ? await rc.pauseProducer(RoomClient.mediaType.audio)
+            : await rc.closeProducer(RoomClient.mediaType.audio);
+
+        rc.updatePeerInfo(peer_name, socket.id, 'audio', false);
+    };
+
+    [startAudioButton, stopAudioButton].forEach((button) => {
+        button.addEventListener('pointerdown', (e) => {
+            if (!isPushToTalkActive) return;
+            button.setPointerCapture(e.pointerId);
+            setPushToTalkPressed(true);
+        });
+        button.addEventListener('pointerup', () => setPushToTalkPressed(false));
+        button.addEventListener('pointercancel', () => setPushToTalkPressed(false));
+    });
+
+    startVideoButton.onclick = async () => {
+        const moderator = rc.getModerator();
+        if (moderator.video_cant_unhide) {
+            return userLog('warning', 'The moderator does not allow you to unhide', 'top-end', 6000);
+        }
+        if (isMediaUnavailable('video')) return showMediaUnavailable('video');
+        setVideoButtonsDisabled(true);
+        if (!isEnumerateVideoDevices) {
+            await initEnumerateVideoDevices();
+            showVirtualBackgroundTab();
+            showVideoEffectsTab();
+        }
+        await rc.produce(RoomClient.mediaType.video, videoSelect.value);
+        // await rc.resumeProducer(RoomClient.mediaType.video);
+    };
+    stopVideoButton.onclick = () => {
+        setVideoButtonsDisabled(true);
+        rc.closeProducer(RoomClient.mediaType.video);
+        // await rc.pauseProducer(RoomClient.mediaType.video);
+    };
+    startScreenButton.onclick = async () => {
+        const moderator = rc.getModerator();
+        if (moderator.screen_cant_share) {
+            return userLog('warning', 'The moderator does not allow you to share the screen', 'top-end', 6000);
+        }
+        await rc.produce(RoomClient.mediaType.screen);
+    };
+    stopScreenButton.onclick = () => {
+        rc.closeProducer(RoomClient.mediaType.screen);
+    };
+    copyRtmpUrlButton.onclick = () => {
+        rc.copyRTMPUrl(rtmpLiveUrl.value);
+    };
+    startRtmpButton.onclick = () => {
+        if (rc.selectedRtmpFilename == '') {
+            userLog('warning', 'Please select the Video file to stream', 'top-end', 6000);
+            return;
+        }
+        rc.startRTMP();
+    };
+    stopRtmpButton.onclick = () => {
+        rc.stopRTMP();
+    };
+    streamerRtmpButton.onclick = () => {
+        rc.openRTMPStreamer();
+    };
+    startRtmpURLButton.onclick = () => {
+        rc.startRTMPfromURL(rtmpStreamURL.value);
+    };
+    stopRtmpURLButton.onclick = () => {
+        rc.stopRTMPfromURL();
+    };
+    rtmpStopAllButton.onclick = () => {
+        if (rtmpLiveMode === 'file') rc.stopRTMP();
+        else if (rtmpLiveMode === 'url') rc.stopRTMPfromURL();
+    };
+    activeRoomsButton.onclick = () => {
+        rc.showActiveRooms();
+    };
+    fileShareButton.onclick = () => {
+        rc.selectFileToShare(socket.id, true);
+    };
+    fileShareExtraButton.onclick = () => {
+        fileShareButton.click();
+    };
+    openNetworkSettingsButton.onclick = () => {
+        if (!rc.isMySettingsOpen) {
+            rc.toggleMySettings();
+        }
+        rc.openTab({ currentTarget: tabNetworkBtn }, 'tabNetwork');
+    };
+    fileShareChatButton.onclick = () => {
+        rc.chatPeerId === 'all' ? fileShareButton.click() : rc.selectFileToShare(rc.chatPeerId, false, rc.chatPeerName);
+    };
+    videoShareButton.onclick = () => {
+        rc.shareVideoFromSettings();
+    };
+    shareMediaUrlInput.onkeyup = (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            rc.shareVideoFromSettings();
+        }
+    };
+    videoCloseBtn.onclick = () => {
+        if (rc._moderator.media_cant_sharing) {
+            return userLog('warning', 'The moderator does not allow you close this media', 'top-end', 6000);
+        }
+        rc.closeVideo(true);
+    };
+    sendAbortBtn.onclick = () => {
+        rc.abortFileTransfer();
+    };
+    receiveAbortBtn.onclick = () => {
+        rc.abortReceiveFileTransfer();
+    };
+    receiveHideBtn.onclick = () => {
+        rc.hideFileTransfer();
+    };
+    whiteboardButton.onclick = () => {
+        toggleWhiteboard();
+    };
+    documentPiPButton.onclick = () => {
+        rc.toggleDocumentPIP();
+    };
+    snapshotRoomButton.onclick = () => {
+        rc.snapshotRoom();
+    };
+    whiteboardPencilBtn.onclick = () => {
+        whiteboardResetAllMode();
+        whiteboardIsPencilMode(true);
+    };
+    whiteboardVanishingBtn.onclick = () => {
+        whiteboardResetAllMode();
+        whiteboardIsVanishingMode(true);
+    };
+    whiteboardObjectBtn.onclick = () => {
+        whiteboardResetAllMode();
+        whiteboardIsObjectMode(true);
+    };
+    whiteboardUndoBtn.onclick = () => {
+        whiteboardAction(getWhiteboardAction('undo'));
+    };
+    whiteboardRedoBtn.onclick = () => {
+        whiteboardAction(getWhiteboardAction('redo'));
+    };
+    whiteboardSaveBtn.onclick = () => {
+        wbCanvasSaveImg();
+    };
+    whiteboardImgFileBtn.onclick = () => {
+        whiteboardAddObj('imgFile');
+    };
+    whiteboardPdfFileBtn.onclick = () => {
+        whiteboardAddObj('pdfFile');
+    };
+    whiteboardImgUrlBtn.onclick = () => {
+        whiteboardAddObj('imgUrl');
+    };
+    whiteboardTextBtn.onclick = () => {
+        whiteboardAddObj('text');
+    };
+    whiteboardStickyNoteBtn.onclick = () => {
+        whiteboardAddObj('stickyNote');
+    };
+    whiteboardLineBtn.onclick = () => {
+        whiteboardAddObj('line');
+    };
+    whiteboardArrowBtn.onclick = () => {
+        whiteboardAddObj('arrow');
+    };
+    whiteboardRectBtn.onclick = () => {
+        whiteboardAddObj('rect');
+    };
+    whiteboardDiamondBtn.onclick = () => {
+        whiteboardAddObj('diamond');
+    };
+    whiteboardTriangleBtn.onclick = () => {
+        whiteboardAddObj('triangle');
+    };
+    whiteboardCircleBtn.onclick = () => {
+        whiteboardAddObj('circle');
+    };
+    whiteboardFrameBtn.onclick = () => {
+        whiteboardAddObj('frame');
+    };
+    whiteboardGroupBtn.onclick = () => {
+        whiteboardGroupSelection();
+    };
+    whiteboardUngroupBtn.onclick = () => {
+        whiteboardUngroupSelection();
+    };
+    whiteboardEraserBtn.onclick = () => {
+        whiteboardResetAllMode();
+        whiteboardIsEraserMode(true);
+    };
+    whiteboardCleanBtn.onclick = () => {
+        confirmClearBoard();
+    };
+    whiteboardParticipantNamesControl.onclick = (event) => {
+        event.stopPropagation();
+    };
+    whiteboardParticipantNamesSwitch.onchange = (event) => {
+        if (!isPresenter) return setWhiteboardParticipantNames(wbShowParticipantNames);
+        const status = event.currentTarget.checked;
+        setWhiteboardParticipantNames(status);
+        whiteboardAction({ ...getWhiteboardAction('participantNames'), status });
+        rc.userLog(status ? 'success' : 'info', `Participants names ${status ? 'ON' : 'OFF'}`, 'top-end', 1800);
+    };
+    whiteboardShortcutsBtn.onclick = () => {
+        showWhiteboardShortcuts();
+    };
+    whiteboardCloseBtn.onclick = () => {
+        whiteboardAction(getWhiteboardAction('close'));
+    };
+    whiteboardLockBtn.onclick = () => {
+        toggleLockUnlockWhiteboard();
+    };
+    whiteboardUnlockBtn.onclick = () => {
+        toggleLockUnlockWhiteboard();
+    };
+    document.querySelectorAll('[data-panel-action-target]').forEach((button) => {
+        button.onclick = () => {
+            document.getElementById(button.dataset.panelActionTarget)?.click();
+        };
+    });
+    participantsSaveBtn.onclick = () => {
+        saveRoomPeers();
+    };
+    participantsUnreadMessagesBtn.onclick = () => {
+        rc.toggleUnreadMsg();
+    };
+    participantsRaiseHandBtn.onclick = () => {
+        rc.toggleRaiseHands();
+    };
+    participantsHiddenViewBtn.onclick = () => {
+        toggleHiddenParticipantsFilter();
+    };
+    participantsHiddenShowAllBtn.onclick = () => {
+        showAllHiddenParticipants();
+    };
+    searchParticipantsFromList.onkeyup = () => {
+        rc.searchPeer();
+    };
+    lockRoomButton.onclick = () => {
+        rc.roomAction('lock');
+    };
+    unlockRoomButton.onclick = () => {
+        rc.roomAction('unlock');
+    };
+    joinLockButton.onclick = () => {
+        confirmJoinLock(true);
+    };
+    joinUnlockButton.onclick = () => {
+        confirmJoinLock(false);
+    };
+    aboutButton.onclick = () => {
+        showAbout();
+    };
+    restartICEButton.onclick = async () => {
+        await rc.restartIce();
+    };
+}
+
+// ####################################################
+// HANDLE INIT USER
+// ####################################################
+
+function setButtonsInit() {
+    if (!isMobileDevice) {
+        setTippy('initAudioButton', 'Toggle the audio', 'top');
+        setTippy('initVideoButton', 'Toggle the video', 'top');
+        setTippy('initAudioVideoButton', 'Toggle the audio & video', 'top');
+        setTippy('initStartScreenButton', 'Toggle screen sharing', 'top');
+        setTippy('initStopScreenButton', 'Toggle screen sharing', 'top');
+        setTippy('initVideoMirrorButton', 'Toggle video mirror', 'top');
+        setTippy('initVirtualBackgroundButton', 'Set Virtual Background or Blur', 'top');
+        setTippy('initVideoEffectsButton', 'Visual effects', 'top');
+        setTippy('initUsernameEmojiButton', 'Toggle username emoji', 'top');
+        setTippy('initExitButton', 'Leave meeting', 'top');
+    }
+    if (!isAudioAllowed && !isMediaUnavailable('audio')) hide(initAudioButton);
+    if (!isVideoAllowed && !isMediaUnavailable('video')) hide(initVideoButton);
+    if (!isAudioAllowed || !isVideoAllowed) hide(initAudioVideoButton);
+    if ((!isAudioAllowed && !isVideoAllowed) || isMobileDevice) hide(initVideoAudioRefreshButton);
+    isAudioVideoAllowed = isAudioAllowed && isVideoAllowed;
+}
+
+function handleSelectsInit() {
+    // devices init options
+    initVideoSelect.onchange = async () => {
+        await changeCamera(initVideoSelect.value);
+        videoSelect.selectedIndex = initVideoSelect.selectedIndex;
+        refreshLsDevices();
+    };
+    initMicrophoneSelect.onchange = () => {
+        microphoneSelect.selectedIndex = initMicrophoneSelect.selectedIndex;
+        refreshLsDevices();
+    };
+    initSpeakerSelect.onchange = () => {
+        speakerSelect.selectedIndex = initSpeakerSelect.selectedIndex;
+        refreshLsDevices();
+    };
+}
+
+async function setSelectsInit() {
+    if (localStorageDevices) {
+        console.log('04.0 ----> Get Local Storage Devices before', localStorageDevices);
+        //
+        const initMicrophoneExist = selectOptionByValueExist(initMicrophoneSelect, localStorageDevices.audio.select);
+        const initSpeakerExist = selectOptionByValueExist(initSpeakerSelect, localStorageDevices.speaker.select);
+        const initVideoExist = selectOptionByValueExist(initVideoSelect, localStorageDevices.video.select);
+        //
+        const microphoneExist = selectOptionByValueExist(microphoneSelect, localStorageDevices.audio.select);
+        const speakerExist = selectOptionByValueExist(speakerSelect, localStorageDevices.speaker.select);
+        const videoExist = selectOptionByValueExist(videoSelect, localStorageDevices.video.select);
+
+        console.log('Check for audio changes', {
+            previous: localStorageDevices.audio.select,
+            current: microphoneSelect.value,
+        });
+
+        if (!initMicrophoneExist || !microphoneExist) {
+            console.log('04.1 ----> Audio devices seems changed, use default index 0');
+            initMicrophoneSelect.selectedIndex = 0;
+            microphoneSelect.selectedIndex = 0;
+            refreshLsDevices();
+        }
+
+        console.log('Check for speaker changes', {
+            previous: localStorageDevices.speaker.select,
+            current: speakerSelect.value,
+        });
+
+        if (!initSpeakerExist || !speakerExist) {
+            console.log('04.2 ----> Speaker devices seems changed, use default index 0');
+            initSpeakerSelect.selectedIndex = 0;
+            speakerSelect.selectedIndex = 0;
+            refreshLsDevices();
+        }
+
+        console.log('Check for video changes', {
+            previous: localStorageDevices.video.select,
+            current: videoSelect.value,
+        });
+
+        if (!initVideoExist || !videoExist) {
+            console.log('04.3 ----> Video devices seems changed, use default index 0');
+            initVideoSelect.selectedIndex = 0;
+            videoSelect.selectedIndex = 0;
+            refreshLsDevices();
+        }
+
+        //
+        console.log('04.4 ----> Get Local Storage Devices after', lS.getLocalStorageDevices());
+    }
+    // The lobby preview camera is only needed when the lobby is shown
+    if (initVideoSelect.value && !isDirectJoin) await changeCamera(initVideoSelect.value);
+}
+
+function selectOptionByValueExist(selectElement, value) {
+    let foundValue = false;
+    for (let i = 0; i < selectElement.options.length; i++) {
+        if (selectElement.options[i].value === value) {
+            selectElement.selectedIndex = i;
+            foundValue = true;
+            break;
+        }
+    }
+    return foundValue;
+}
+
+function refreshLsDevices() {
+    lS.setLocalStorageDevices(lS.MEDIA_TYPE.video, videoSelect.selectedIndex, videoSelect.value);
+    lS.setLocalStorageDevices(lS.MEDIA_TYPE.audio, microphoneSelect.selectedIndex, microphoneSelect.value);
+    lS.setLocalStorageDevices(lS.MEDIA_TYPE.speaker, speakerSelect.selectedIndex, speakerSelect.value);
+}
+
+async function changeCamera(deviceId) {
+    initVideoOffShow(false);
+    if (initStream) {
+        await stopTracks(initStream);
+        elemDisplay('initVideo', true);
+        elemDisplay('initVideoLoader', true, 'flex');
+        initVideoContainerShow();
+    }
+    const videoConstraints = {
+        audio: false,
+        video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            deviceId: { exact: deviceId },
+            aspectRatio: 1.777,
+        },
+    };
+    await navigator.mediaDevices
+        .getUserMedia(videoConstraints)
+        .then(async (camStream) => {
+            initStream = camStream;
+            setInitVideoStream(camStream);
+            console.log(
+                '04.5 ----> Success attached init cam video stream',
+                initStream.getVideoTracks()[0].getSettings()
+            );
+            checkInitConfig();
+            camera = detectCameraFacingMode(camStream);
+            handleCameraMirror(initVideo);
+            elemDisplay('initVideoLoader', false);
+            isInitVideoLoaded = true;
+        })
+        .catch((error) => {
+            console.error('[Error] changeCamera', error);
+            mediaErrors.video = error?.name || 'Error';
+            handleMediaError('video/audio', error, '/');
+            isInitVideoLoaded = false;
+            elemDisplay('initVideoLoader', false);
+        });
+
+    if (isVideoAllowed) {
+        await loadVirtualBackgroundSettings();
+    }
+}
+
+function detectCameraFacingMode(stream) {
+    if (!stream || !stream.getVideoTracks().length) {
+        console.warn("No video track found in the stream. Defaulting to 'user'.");
+        return 'user';
+    }
+    const videoTrack = stream.getVideoTracks()[0];
+    const settings = videoTrack.getSettings();
+    const capabilities = videoTrack.getCapabilities?.() || {};
+    const facingMode = settings.facingMode || capabilities.facingMode?.[0] || 'user';
+    return facingMode === 'environment' ? 'environment' : 'user';
+}
+
+// ####################################################
+// HANDLE MEDIA ERROR
+// ####################################################
+
+function handleMediaError(mediaType, err, redirectURL = false) {
+    sound('alert');
+
+    let errMessage = err;
+    let getUserMediaError = true;
+
+    switch (err.name) {
+        case 'NotFoundError':
+        case 'DevicesNotFoundError':
+            errMessage = 'Required track is missing';
+            break;
+        case 'NotReadableError':
+        case 'TrackStartError':
+            errMessage = 'Already in use';
+            break;
+        case 'OverconstrainedError':
+        case 'ConstraintNotSatisfiedError':
+            errMessage = 'Constraints cannot be satisfied by available devices';
+            if (videoQuality.selectedIndex != 0) {
+                videoQuality.selectedIndex = rc.videoQualitySelectedIndex;
+            }
+            break;
+        case 'NotAllowedError':
+        case 'PermissionDeniedError':
+            errMessage = 'Permission denied in browser';
+            break;
+        case 'TypeError':
+            errMessage = 'Empty constraints object';
+            break;
+        default:
+            getUserMediaError = false;
+            break;
+    }
+
+    if (mediaType === 'screenType' && err.name === 'NotAllowedError') {
+        console.warn('User cancelled the screen sharing prompt');
+        return;
+    }
+
+    let html = `
+    <ul style="text-align: left">
+        <li>Media type: ${mediaType}</li>
+        <li>Error name: ${err.name}</li>
+        <li>
+            <p>Error message:</p>
+            <p style="color: red">${errMessage}</p>
+        </li>`;
+
+    if (getUserMediaError) {
+        html += `
+        <li>Common: <a href="https://blog.addpipe.com/common-getusermedia-errors" target="_blank">getUserMedia errors</a></li>`;
+    }
+    html += `
+        </ul>
+    `;
+
+    if (isPrejoinDialogVisible()) {
+        userLog('error', `Access denied for ${mediaType}: ${errMessage}`, 'top-end', 6000);
+    } else {
+        popupHtmlMessage(null, image.forbidden, 'Access denied', html, 'center', redirectURL);
+    }
+
+    const errorOutput = getUserMediaError
+        ? `Access denied for ${mediaType} device [${err.name}]: ${errMessage} check the common getUserMedia errors: https://blog.addpipe.com/common-getusermedia-errors/`
+        : `${err.message}`;
+
+    throw new Error(errorOutput);
+}
+
+function isPrejoinDialogVisible() {
+    if (!Swal.isVisible?.()) return false;
+    const popup = Swal.getPopup?.();
+    return !!popup && !!popup.querySelector('#usernameInput');
+}
+
+function popupHtmlMessage(icon, imageUrl, title, html, position, redirectURL = false, reloadPage = false) {
+    Swal.fire({
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        background: swalBackground,
+        position: position,
+        icon: icon,
+        imageUrl: imageUrl,
+        title: title,
+        html: html,
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            if (redirectURL) {
+                return openURL(redirectURL);
+            }
+            if (reloadPage) {
+                location.href = location.href;
+            }
+        }
+    });
+}
+
+async function toggleScreenSharing() {
+    if (initStream) {
+        await stopTracks(initStream);
+        stopInitVideoEffects();
+        elemDisplay('initVideo', true);
+        elemDisplay('initVideoLoader', true, 'flex');
+        initVideoContainerShow();
+    }
+    joinRoomWithScreen = !joinRoomWithScreen;
+    if (joinRoomWithScreen) {
+        initVideoOffShow(false);
+        elemDisplay('initVideo', true);
+        initVideoContainerShow();
+        const defaultFrameRate = { ideal: 30 };
+        const selectedValue = getId('videoFps').options[localStorageSettings.screen_fps].value;
+        const customFrameRate = parseInt(selectedValue, 10);
+        const frameRate = selectedValue == 'max' ? defaultFrameRate : customFrameRate;
+        await navigator.mediaDevices
+            .getDisplayMedia({ audio: true, video: { frameRate: frameRate } })
+            .then((screenStream) => {
+                if (initVideo.classList.contains('mirror')) {
+                    initVideo.classList.toggle('mirror');
+                }
+                initVideo.srcObject = screenStream;
+                initStream = screenStream;
+                console.log('04.6 ----> Success attached init screen video stream', initStream);
+                elemDisplay('initVideoLoader', false);
+                show(initStopScreenButton);
+                hide(initStartScreenButton);
+                disable(initVideoSelect, true);
+                disable(initVideoButton, true);
+                disable(initAudioVideoButton, true);
+                disable(initVideoAudioRefreshButton, true);
+                disable(initVirtualBackgroundButton, true);
+                disable(initVideoEffectsButton, true);
+                hideInitVideoEffects();
+            })
+            .catch((error) => {
+                console.error('[Error] toggleScreenSharing', error);
+                joinRoomWithScreen = false;
+                return checkInitVideo(isVideoAllowed);
+            });
+    } else {
+        checkInitVideo(isVideoAllowed);
+        hide(initStopScreenButton);
+        show(initStartScreenButton);
+        disable(initVideoSelect, false);
+        disable(initVideoButton, false);
+        disable(initAudioVideoButton, false);
+        disable(initVideoAudioRefreshButton, false);
+        disable(initVirtualBackgroundButton, false);
+        disable(initVideoEffectsButton, false);
+    }
+}
+
+function handleCameraMirror(video) {
+    // Keep rear camera unmirrored and apply current session preference to front camera only.
+    if (camera === 'environment') {
+        video.classList.remove('mirror');
+        return;
+    }
+
+    video.classList.toggle('mirror', !!sessionVideoMirror);
+}
+
+function setupParticipantViewDropdown() {
+    let isSelectingParticipantView = false;
+
+    participantViewButton.addEventListener('hide.bs.dropdown', (e) => {
+        // Layout changes can trigger pin/unpin clicks outside this dropdown.
+        if (isSelectingParticipantView) e.preventDefault();
+    });
+
+    participantViewMenu.onclick = (e) => {
+        e.stopPropagation();
+        const camLayoutButton = e.target.closest('[data-screen-cam-layout]');
+        if (camLayoutButton) {
+            setScreenCameraLayout(camLayoutButton.dataset.screenCamLayout);
+            return;
+        }
+        const viewButton = e.target.closest('[data-participant-view]');
+        if (!viewButton) return;
+        isSelectingParticipantView = true;
+        try {
+            setParticipantViewMode(viewButton.dataset.participantView);
+        } finally {
+            isSelectingParticipantView = false;
+        }
+    };
+}
+
+function updateParticipantViewButtonVisibility() {
+    !isMobileDevice && !isBroadcastingEnabled ? show(participantViewDropdown) : hide(participantViewDropdown);
+}
+
+function setParticipantViewMode(requestedMode, persist = true, notify = true) {
+    const supportedModes = new Set([
+        'grid',
+        'speaker-top',
+        'speaker-bottom',
+        'speaker-left',
+        'speaker-right',
+        'speaker-1:1',
+        'livestream',
+    ]);
+    const migratedMode = requestedMode === 'default' ? 'grid' : requestedMode;
+    let mode = supportedModes.has(migratedMode) ? migratedMode : 'grid';
+
+    if (mode === 'livestream' && !isBroadcastingEnabled) {
+        if (notify) rc.userLog('info', 'Enable broadcasting before using Livestream view', 'top-end');
+        mode = 'grid';
+    }
+
+    participantViewMode.value = mode;
+    document.querySelectorAll('#participantViewMenu [data-participant-view]').forEach((button) => {
+        const active = button.dataset.participantView === mode;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', active);
+    });
+
+    const pinPosition = mode === 'livestream' ? 'speaker-1:1' : mode;
+    const isSpeakerView = pinPosition.startsWith('speaker-');
+
+    if (isSpeakerView) {
+        rc.clearVideoFocusMode();
+        pinVideoPosition.value = pinPosition;
+        localStorageSettings.pin_grid = pinVideoPosition.selectedIndex;
+        rc.autoPinVideoForLayout();
+        rc.toggleVideoPin(pinPosition);
+        if (notify && !rc.isVideoPinned) {
+            rc.userLog('info', 'No participant video is available for this speaker view', 'top-end');
+        }
+    } else {
+        pinVideoPosition.value = 'speaker-left';
+        localStorageSettings.pin_grid = pinVideoPosition.selectedIndex;
+        clearTimeout(rc.participantViewRestoreTimer);
+        rc.participantViewRestoreTimer = null;
+    }
+
+    if (!isSpeakerView && rc.isVideoPinned && rc.pinnedVideoPlayerId) {
+        const pinButton = getId(`${rc.pinnedVideoPlayerId}__pin`);
+        if (pinButton) {
+            rc.isApplyingParticipantViewMode = true;
+            try {
+                pinButton.click();
+            } finally {
+                rc.isApplyingParticipantViewMode = false;
+            }
+        }
+    }
+
+    if (persist) {
+        localStorageSettings.participant_view = mode;
+        lS.setSettings(localStorageSettings);
+    }
+    if (!isSpeakerView) resizeVideoMedia();
+}
+
+function playPushToTalkBlip(pressed) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    try {
+        if (!pushToTalkAudioContext || pushToTalkAudioContext.state === 'closed') {
+            pushToTalkAudioContext = new AudioContextClass();
+        }
+        if (pushToTalkAudioContext.state === 'suspended') {
+            pushToTalkAudioContext.resume().catch((err) => console.warn('Push-to-talk AudioContext resume', err));
+        }
+
+        const oscillator = pushToTalkAudioContext.createOscillator();
+        const gain = pushToTalkAudioContext.createGain();
+        const now = pushToTalkAudioContext.currentTime;
+        const duration = 0.08;
+
+        oscillator.connect(gain);
+        gain.connect(pushToTalkAudioContext.destination);
+        oscillator.frequency.setValueAtTime(pressed ? 880 : 800, now);
+        oscillator.frequency.linearRampToValueAtTime(pressed ? 1200 : 500, now + duration);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        oscillator.start(now);
+        oscillator.stop(now + duration);
+    } catch (err) {
+        console.warn('Unable to play push-to-talk blip', err);
+    }
+}
+
+function updatePushToTalkUi(enabled, transmitting = false) {
+    const audioSplit = getId('startAudioSplit');
+    const status = getId('pushToTalkStatus');
+    const startIcon = startAudioButton.querySelector('i');
+    const stopIcon = stopAudioButton.querySelector('i');
+
+    audioSplit.classList.toggle('ptt-enabled', enabled);
+    audioSplit.classList.toggle('ptt-transmitting', enabled && transmitting);
+    status.classList.toggle('hidden', !enabled || !transmitting);
+    startIcon.className = enabled ? 'fas fa-microphone-lines' : 'fas fa-microphone-slash';
+    stopIcon.className = enabled ? 'fas fa-microphone-lines' : 'fas fa-microphone';
+}
+
+async function setPushToTalkPressed(pressed) {
+    if (!isPushToTalkActive || pressed === isPushToTalkPressed) return;
+
+    isPushToTalkPressed = pressed;
+    updatePushToTalkUi(true, pressed);
+    playPushToTalkBlip(pressed);
+
+    if (pressed) {
+        await rc.resumeProducer(RoomClient.mediaType.audio);
+        rc.updatePeerInfo(peer_name, socket.id, 'audio', true);
+        console.log('Push-to-talk: audio resumed');
+    } else {
+        await rc.pauseProducer(RoomClient.mediaType.audio);
+        rc.updatePeerInfo(peer_name, socket.id, 'audio', false);
+        console.log('Push-to-talk: audio paused');
+    }
+}
+
+function handleSelects() {
+    // devices options
+    videoSelect.onchange = (e) => {
+        // Only reset the selected video quality on a genuine user-initiated device change.
+        // A new camera may not support the previously chosen resolution, so fall back to default.
+        // Programmatic calls (e.g. applyVirtualBackground) pass no event and must keep the quality.
+        if (e && e.isTrusted) videoQuality.selectedIndex = 0;
+        // If video is currently OFF, just update selection for the next start.
+        if (video) rc.closeThenProduce(RoomClient.mediaType.video, videoSelect.value);
+        refreshLsDevices();
+    };
+    videoQuality.onchange = () => {
+        rc.closeThenProduce(RoomClient.mediaType.video, videoSelect.value);
+    };
+    screenQuality.onchange = () => {
+        rc.closeThenProduce(RoomClient.mediaType.screen);
+    };
+    screenOptimization.onchange = () => {
+        rc.closeThenProduce(RoomClient.mediaType.screen);
+        localStorageSettings.screen_optimization = screenOptimization.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    };
+    videoFps.onchange = () => {
+        rc.closeThenProduce(RoomClient.mediaType.video, videoSelect.value);
+        localStorageSettings.video_fps = videoFps.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    };
+    screenFps.onchange = () => {
+        rc.closeThenProduce(RoomClient.mediaType.screen);
+        localStorageSettings.screen_fps = screenFps.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    };
+    microphoneSelect.onchange = () => {
+        // If audio is currently OFF, just update selection for the next start.
+        if (audio) rc.closeThenProduce(RoomClient.mediaType.audio, microphoneSelect.value);
+        refreshLsDevices();
+    };
+    speakerSelect.onchange = () => {
+        rc.changeAudioDestination();
+        refreshLsDevices();
+    };
+    speakerVolume.oninput = () => {
+        setSpeakerVolume(speakerVolume.value);
+    };
+    speakerVolume.onchange = () => {
+        localStorageSettings.speaker_volume = Number(speakerVolume.value);
+        lS.setSettings(localStorageSettings);
+    };
+    switchDominantSpeakerFocus.onchange = async (e) => {
+        localStorageSettings.dominant_speaker_focus = e.currentTarget.checked;
+        lS.setSettings(localStorageSettings);
+        rc.userLog(
+            e.currentTarget.checked ? 'success' : 'info',
+            `Speaker Focus ${e.currentTarget.checked ? 'ON' : 'OFF'}`,
+            'top-end',
+            1800
+        );
+        e.target.blur();
+    };
+
+    switchNoiseSuppression.onchange = (e) => {
+        const enabled = e.currentTarget.checked;
+        localStorageSettings.mic_noise_suppression = enabled;
+        localStorageSettings.mic_noise_suppression_user_set = true;
+        lS.setSettings(localStorageSettings);
+        rc.setNoiseSuppression(enabled);
+        userLog(enabled ? 'success' : 'info', `Noise suppression ${enabled ? 'enabled' : 'disabled'}`, 'top-end', 1800);
+        e.target.blur();
+    };
+
+    switchPushToTalk.onchange = async (e) => {
+        const producerExist = rc.producerExist(RoomClient.mediaType.audio);
+        const enablePushToTalk = e.currentTarget.checked;
+        if (!producerExist && enablePushToTalk) {
+            console.log('Push-to-talk: start audio producer');
+            setAudioButtonsDisabled(true);
+            if (!isEnumerateAudioDevices) initEnumerateAudioDevices();
+            await rc.produce(RoomClient.mediaType.audio, microphoneSelect.value);
+            setTimeout(async function () {
+                await rc.pauseProducer(RoomClient.mediaType.audio);
+                rc.updatePeerInfo(peer_name, socket.id, 'audio', false);
+            }, 1000);
+        }
+        isPushToTalkActive = enablePushToTalk;
+        isPushToTalkPressed = false;
+        updatePushToTalkUi(isPushToTalkActive);
+        if (producerExist && !isPushToTalkActive) {
+            console.log('Push-to-talk: resume audio producer');
+            await rc.resumeProducer(RoomClient.mediaType.audio);
+            rc.updatePeerInfo(peer_name, socket.id, 'audio', true);
+        }
+        e.target.blur(); // Removes focus from the element
+        rc.roomMessage('ptt', isPushToTalkActive);
+        console.log(`Push-to-talk enabled: ${isPushToTalkActive}`);
+    };
+    document.addEventListener('keydown', (e) => {
+        if (isPushToTalkActive && e.code === 'Space') setPushToTalkPressed(true);
+    });
+    document.addEventListener('keyup', (e) => {
+        if (isPushToTalkActive && e.code === 'Space') setPushToTalkPressed(false);
+    });
+    // room
+    switchBroadcasting.onchange = (e) => {
+        isBroadcastingEnabled = e.currentTarget.checked;
+        updateParticipantViewButtonVisibility();
+        rc.roomAction('broadcasting');
+        localStorageSettings.broadcasting = isBroadcastingEnabled;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchLobby.onchange = (e) => {
+        isLobbyEnabled = e.currentTarget.checked;
+        rc.roomAction(isLobbyEnabled ? 'lobbyOn' : 'lobbyOff');
+        rc.lobbyToggle();
+        localStorageSettings.lobby = isLobbyEnabled;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchPitchBar.onchange = (e) => {
+        isPitchBarEnabled = e.currentTarget.checked;
+        rc.roomMessage('pitchBar', isPitchBarEnabled);
+        localStorageSettings.pitch_bar = isPitchBarEnabled;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchSounds.onchange = (e) => {
+        isSoundEnabled = e.currentTarget.checked;
+        rc.roomMessage('sounds', isSoundEnabled);
+        localStorageSettings.sounds = isSoundEnabled;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchShowCameraOffParticipants.onchange = (e) => {
+        toggleCameraOffParticipantsVisibility(e.currentTarget.checked);
+        localStorageSettings.show_camera_off_participants = showCameraOffParticipants;
+        lS.setSettings(localStorageSettings);
+        rc.userLog(
+            showCameraOffParticipants ? 'success' : 'info',
+            `Camera-off participants ${showCameraOffParticipants ? 'ON' : 'OFF'}`,
+            'top-end',
+            1800
+        );
+        e.target.blur();
+    };
+    switchShare.onchange = (e) => {
+        notify = e.currentTarget.checked;
+        rc.roomMessage('notify', notify);
+        localStorageSettings.share_on_join = notify;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchKeepButtonsVisible.onchange = (e) => {
+        isButtonsBarOver = isKeepButtonsVisible = e.currentTarget.checked;
+        localStorageSettings.keep_buttons_visible = isButtonsBarOver;
+        lS.setSettings(localStorageSettings);
+        syncKeepControlsVisibleButton();
+        syncButtonsBarReserve();
+        const status = isButtonsBarOver ? 'enabled' : 'disabled';
+        userLog(isButtonsBarOver ? 'success' : 'info', `Buttons always visible ${status}`, 'top-end', 1800);
+        e.target.blur();
+    };
+
+    keepControlsVisibleButton.onclick = () => {
+        switchKeepButtonsVisible.checked = !switchKeepButtonsVisible.checked;
+        switchKeepButtonsVisible.dispatchEvent(new Event('change'));
+    };
+
+    // Wake Lock for mobile/tablet
+    if (!isDesktopDevice && isWakeLockSupported()) {
+        switchKeepAwake.onchange = async (e) => {
+            e.target.blur();
+            applyKeepAwake(e.currentTarget.checked, true);
+        };
+    } else {
+        hide(keepAwakeButton);
+    }
+
+    switchChatPin.onchange = (e) => {
+        isChatPinEnabled = e.currentTarget.checked;
+        localStorageSettings.chat_pin = isChatPinEnabled;
+        lS.setSettings(localStorageSettings);
+        const status = isChatPinEnabled ? 'enabled' : 'disabled';
+        userLog(isChatPinEnabled ? 'success' : 'info', `Chat auto pin ${status}`, 'top-end', 1800);
+        e.target.blur();
+    };
+
+    // recording
+    switchHostOnlyRecording.onchange = (e) => {
+        hostOnlyRecording = e.currentTarget.checked;
+        rc.roomAction(hostOnlyRecording ? 'hostOnlyRecordingOn' : 'hostOnlyRecordingOff');
+        localStorageSettings.host_only_recording = hostOnlyRecording;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchServerRecording.onchange = (e) => {
+        rc.recording.recSyncServerRecording = e.currentTarget.checked;
+        rc.roomMessage('recSyncServer', rc.recording.recSyncServerRecording);
+        localStorageSettings.rec_server = rc.recording.recSyncServerRecording;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    // styling
+    keepCustomTheme.onchange = (e) => {
+        themeCustom.keep = e.currentTarget.checked;
+        selectTheme.disabled = themeCustom.keep;
+        updateThemeCardsDisabled();
+        rc.roomMessage('customThemeKeep', themeCustom.keep);
+        localStorageSettings.theme_custom = themeCustom.keep;
+        localStorageSettings.theme_color = themeCustom.color;
+        lS.setSettings(localStorageSettings);
+        setTheme();
+        e.target.blur();
+    };
+    BtnAspectRatio.onchange = () => {
+        adaptAspectRatio(videoMediaContainer.childElementCount);
+        localStorageSettings.aspect_ratio = BtnAspectRatio.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    };
+    participantViewMode.onchange = () => {
+        setParticipantViewMode(participantViewMode.value);
+    };
+    screenCamLayoutSelect.onchange = () => {
+        setScreenCameraLayout(screenCamLayoutSelect.value);
+    };
+    BtnVideoObjectFit.onchange = () => {
+        rc.handleVideoObjectFit(BtnVideoObjectFit.value);
+        localStorageSettings.video_obj_fit = BtnVideoObjectFit.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    }; // cover
+    BtnVideoControls.onchange = () => {
+        rc.handleVideoControls(BtnVideoControls.value);
+        localStorageSettings.video_controls = BtnVideoControls.selectedIndex;
+        lS.setSettings(localStorageSettings);
+    };
+    selectTheme.onchange = () => {
+        localStorageSettings.theme = selectTheme.selectedIndex;
+        lS.setSettings(localStorageSettings);
+        setTheme();
+    };
+    document.querySelectorAll('.theme-card').forEach((card) => {
+        card.onclick = () => {
+            if (card.classList.contains('disabled')) return;
+            const index = parseInt(card.dataset.index);
+            selectTheme.selectedIndex = index;
+            selectTheme.onchange();
+        };
+    });
+    BtnsBarPosition.onchange = () => {
+        rc.changeBtnsBarPosition(BtnsBarPosition.value);
+        localStorageSettings.buttons_bar = BtnsBarPosition.selectedIndex;
+        lS.setSettings(localStorageSettings);
+        refreshMainButtonsToolTipPlacement();
+    };
+    pinVideoPosition.onchange = () => {
+        setParticipantViewMode(pinVideoPosition.value);
+    };
+    // chat
+    showChatOnMsg.onchange = (e) => {
+        rc.showChatOnMessage = e.currentTarget.checked;
+        rc.roomMessage('showChat', rc.showChatOnMessage);
+        localStorageSettings.show_chat_on_msg = rc.showChatOnMessage;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    speechIncomingMsg.onchange = (e) => {
+        rc.speechInMessages = e.currentTarget.checked;
+        rc.roomMessage('speechMessages', rc.speechInMessages);
+        localStorageSettings.speech_in_msg = rc.speechInMessages;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    chatTime12h.onchange = (e) => {
+        rc.setChatTime12h(e.currentTarget.checked);
+        localStorageSettings.chat_time_12h = rc.chatTime12h;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    transcriptShowOnMsg.onchange = (e) => {
+        transcription.showOnMessage = e.currentTarget.checked;
+        rc.roomMessage('transcriptShowOnMsg', transcription.showOnMessage);
+        localStorageSettings.transcript_show_on_msg = transcription.showOnMessage;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    transcriptSendToAll.onchange = (e) => {
+        transcription.sendToAll = e.currentTarget.checked;
+        rc.roomMessage('transcriptSendToAll', transcription.sendToAll);
+        localStorageSettings.transcript_send_to_all = transcription.sendToAll;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    transcriptWhisperMode.onchange = (e) => {
+        const requested = e.currentTarget.checked;
+        const enabled = transcription.whisper.toggleMode(requested);
+        e.currentTarget.checked = enabled;
+        transcription.updateSelectorsVisibility();
+        if (!transcription.transcriptionRunning && enabled === requested) {
+            rc.userLog(enabled ? 'success' : 'info', `Whisper mode ${enabled ? 'ON' : 'OFF'}`, 'top-end', 1800);
+        }
+        e.target.blur();
+    };
+    // whiteboard options
+    wbDrawingColorEl.onchange = () => {
+        wbCanvas.freeDrawingBrush.color = wbDrawingColorEl.value;
+        whiteboardResetAllMode();
+        whiteboardIsPencilMode(true);
+    };
+    wbBackgroundColorEl.onchange = () => {
+        setWhiteboardBgColor(wbBackgroundColorEl.value);
+    };
+    whiteboardGhostButton.onclick = (e) => {
+        wbIsBgTransparent = !wbIsBgTransparent;
+        setWhiteboardControlState(whiteboardGhostButton, wbIsBgTransparent);
+        wbIsBgTransparent ? wbCanvasBackgroundColor('rgba(0, 0, 0, 0.100)') : setTheme();
+    };
+    whiteboardGridBtn.onclick = (e) => {
+        toggleCanvasGrid();
+    };
+    // room moderator rules
+    switchEveryonePrivacy.onchange = (e) => {
+        const videoStartPrivacy = e.currentTarget.checked;
+        isVideoPrivacyActive = !videoStartPrivacy;
+        rc.toggleVideoPrivacyMode();
+        rc.updateRoomModerator({ type: 'video_start_privacy', status: videoStartPrivacy });
+        rc.roomMessage('video_start_privacy', videoStartPrivacy);
+        localStorageSettings.moderator_video_start_privacy = videoStartPrivacy;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneMute.onchange = (e) => {
+        const audioStartMuted = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'audio_start_muted', status: audioStartMuted });
+        rc.roomMessage('audio_start_muted', audioStartMuted);
+        localStorageSettings.moderator_audio_start_muted = audioStartMuted;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneHidden.onchange = (e) => {
+        const videoStartHidden = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'video_start_hidden', status: videoStartHidden });
+        rc.roomMessage('video_start_hidden', videoStartHidden);
+        localStorageSettings.moderator_video_start_hidden = videoStartHidden;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneNoiseSuppressionOff.onchange = (e) => {
+        const noiseSuppressionStartOff = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'noise_suppression_start_off', status: noiseSuppressionStartOff });
+        rc.roomMessage('noise_suppression_start_off', noiseSuppressionStartOff);
+        localStorageSettings.moderator_noise_suppression_start_off = noiseSuppressionStartOff;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantUnmute.onchange = (e) => {
+        const audioCantUnmute = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'audio_cant_unmute', status: audioCantUnmute });
+        rc.roomMessage('audio_cant_unmute', audioCantUnmute);
+        localStorageSettings.moderator_audio_cant_unmute = audioCantUnmute;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantUnhide.onchange = (e) => {
+        const videoCantUnhide = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'video_cant_unhide', status: videoCantUnhide });
+        rc.roomMessage('video_cant_unhide', videoCantUnhide);
+        localStorageSettings.moderator_video_cant_unhide = videoCantUnhide;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantShareScreen.onchange = (e) => {
+        const screenCantShare = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'screen_cant_share', status: screenCantShare });
+        rc.roomMessage('screen_cant_share', screenCantShare);
+        localStorageSettings.moderator_screen_cant_share = screenCantShare;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantDrawScreenAnnotations.onchange = (e) => {
+        const screenAnnotationsCantDraw = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'screen_annotations_cant_draw', status: screenAnnotationsCantDraw });
+        rc.roomMessage('screen_annotations_cant_draw', screenAnnotationsCantDraw);
+        localStorageSettings.moderator_screen_annotations_cant_draw = screenAnnotationsCantDraw;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantChatPrivately.onchange = (e) => {
+        const chatCantPrivately = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'chat_cant_privately', status: chatCantPrivately });
+        rc.roomMessage('chat_cant_privately', chatCantPrivately);
+        localStorageSettings.moderator_chat_cant_privately = chatCantPrivately;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantChatPublicly.onchange = (e) => {
+        const chatCantPublicly = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'chat_cant_publicly', status: chatCantPublicly });
+        rc.roomMessage('chat_cant_publicly', chatCantPublicly);
+        localStorageSettings.moderator_chat_cant_publicly = chatCantPublicly;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantChatChatGPT.onchange = (e) => {
+        const chatCantChatGPT = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'chat_cant_chatgpt', status: chatCantChatGPT });
+        rc.roomMessage('chat_cant_chatgpt', chatCantChatGPT);
+        localStorageSettings.moderator_chat_cant_chatgpt = chatCantChatGPT;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantChatDeepSeek.onchange = (e) => {
+        const chatCantDeepSeek = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'chat_cant_deep_seek', status: chatCantDeepSeek });
+        rc.roomMessage('chat_cant_deep_seek', chatCantDeepSeek);
+        localStorageSettings.moderator_chat_cant_deep_seek = chatCantDeepSeek;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantMediaSharing.onchange = (e) => {
+        const mediaCantSharing = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'media_cant_sharing', status: mediaCantSharing });
+        rc.roomMessage('media_cant_sharing', mediaCantSharing);
+        localStorageSettings.moderator_media_cant_sharing = mediaCantSharing;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneCantPolls.onchange = (e) => {
+        const pollsCantCreate = e.currentTarget.checked;
+        rc.updateRoomModerator({ type: 'polls_cant_create', status: pollsCantCreate });
+        rc.roomMessage('polls_cant_create', pollsCantCreate);
+        localStorageSettings.moderator_polls_cant_create = pollsCantCreate;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchDisconnectAllOnLeave.onchange = (e) => {
+        const disconnectAll = e.currentTarget.checked;
+        rc.roomMessage('disconnect_all_on_leave', disconnectAll);
+        localStorageSettings.moderator_disconnect_all_on_leave = disconnectAll;
+        lS.setSettings(localStorageSettings);
+        e.target.blur();
+    };
+    switchEveryoneFollowMe.onchange = (e) => {
+        const followMe = e.currentTarget.checked;
+        rc.toggleFollowMe(followMe);
+        rc.roomMessage('everyone_follows_me', followMe);
+        e.target.blur();
+    };
+
+    // handle Shortcuts
+    handleKeyboardShortcuts();
+}
+
+// ####################################################
+// KEYBOARD SHORTCUTS
+// ####################################################
+
+function handleKeyboardShortcuts() {
+    if (!isDesktopDevice || !BUTTONS.settings.keyboardShortcuts) {
+        elemDisplay('tabShortcutsBtn', false);
+        setKeyboardShortcuts(false);
+    } else {
+        switchShortcuts.onchange = (e) => {
+            const status = setKeyboardShortcuts(e.currentTarget.checked);
+            userLog(e.currentTarget.checked ? 'success' : 'info', `Keyboard shortcuts ${status}`, 'top-end', 1800);
+            e.target.blur();
+        };
+
+        document.addEventListener('keydown', (event) => {
+            if (
+                !isShortcutsEnabled ||
+                rc.isChatOpen ||
+                wbIsOpen ||
+                rc.isEditorOpen ||
+                (!isPresenter && isBroadcastingEnabled)
+            )
+                return;
+
+            if (isTextEntryTarget(event.target)) return;
+
+            const key = event.key.toLowerCase(); // Convert to lowercase for simplicity
+            console.log(`Detected shortcut: ${key}`);
+
+            const { audio_cant_unmute, video_cant_unhide, screen_cant_share } = rc._moderator;
+            const notPresenter = isRulesActive && !isPresenter;
+
+            switch (key) {
+                case 'a':
+                    if (notPresenter && !audio && (audio_cant_unmute || !BUTTONS.main.startAudioButton)) {
+                        userLog('warning', 'The presenter has disabled your ability to enable audio', 'top-end');
+                        break;
+                    }
+                    audio ? stopAudioButton.click() : startAudioButton.click();
+                    break;
+                case 'v':
+                    if (notPresenter && !video && (video_cant_unhide || !BUTTONS.main.startVideoButton)) {
+                        userLog('warning', 'The presenter has disabled your ability to enable video', 'top-end');
+                        break;
+                    }
+                    video ? stopVideoButton.click() : startVideoButton.click();
+                    break;
+                case 's':
+                    if (notPresenter && !screen && (screen_cant_share || !BUTTONS.main.startScreenButton)) {
+                        userLog('warning', 'The presenter has disabled your ability to share the screen', 'top-end');
+                        break;
+                    }
+                    screen ? stopScreenButton.click() : startScreenButton.click();
+                    break;
+                case 'h':
+                    if (notPresenter && !BUTTONS.main.raiseHandButton) {
+                        userLog('warning', 'The presenter has disabled your ability to raise your hand', 'top-end');
+                        break;
+                    }
+                    hand ? lowerHandButton.click() : raiseHandButton.click();
+                    break;
+                case 'c':
+                    if (notPresenter && !BUTTONS.main.chatButton) {
+                        userLog('warning', 'The presenter has disabled your ability to open the chat', 'top-end');
+                        break;
+                    }
+                    chatButton.click();
+                    break;
+                case 'o':
+                    if (notPresenter && !BUTTONS.main.settingsButton) {
+                        userLog('warning', 'The presenter has disabled your ability to open the settings', 'top-end');
+                        break;
+                    }
+                    settingsButton.click();
+                    break;
+                case 'x':
+                    if (notPresenter && !BUTTONS.main.hideMeButton) {
+                        userLog('warning', 'The presenter has disabled your ability to hide yourself', 'top-end');
+                        break;
+                    }
+                    hideMeButton.click();
+                    break;
+                case 'r':
+                    if (notPresenter && (hostOnlyRecording || !BUTTONS.settings.tabRecording)) {
+                        userLog('warning', 'The presenter has disabled your ability to start recording', 'top-end');
+                        break;
+                    }
+                    isRecording ? stopRecButton.click() : startRecButton.click();
+                    break;
+                case 'j':
+                    if (notPresenter && !BUTTONS.main.emojiRoomButton) {
+                        userLog(
+                            'warning',
+                            'The presenter has disabled your ability to open the room reactions',
+                            'top-end'
+                        );
+                        break;
+                    }
+                    emojiRoomButton.click();
+                    break;
+                case 'k':
+                    if (notPresenter && !BUTTONS.main.transcriptionButton) {
+                        userLog('warning', 'The presenter has disabled your ability to start transcription', 'top-end');
+                        break;
+                    }
+                    transcriptionButton.click();
+                    break;
+                case 'p':
+                    if (notPresenter && !BUTTONS.main.pollButton) {
+                        userLog('warning', 'The presenter has disabled your ability to start a poll', 'top-end');
+                        break;
+                    }
+                    pollButton.click();
+                    break;
+                case 'e':
+                    if (notPresenter && !BUTTONS.main.editorButton) {
+                        userLog('warning', 'The presenter has disabled your ability to open the editor', 'top-end');
+                        break;
+                    }
+                    editorButton.click();
+                    break;
+                case 'w':
+                    if (notPresenter && !BUTTONS.main.whiteboardButton) {
+                        userLog('warning', 'The presenter has disabled your ability to open the whiteboard', 'top-end');
+                        break;
+                    }
+                    whiteboardButton.click();
+                    break;
+                case 'd':
+                    if (!showDocumentPipBtn) {
+                        userLog('warning', 'The document PIP is not supported in this browser', 'top-end');
+                        break;
+                    }
+                    if (notPresenter && !BUTTONS.main.documentPiPButton) {
+                        userLog(
+                            'warning',
+                            'The presenter has disabled your ability to open the document PIP',
+                            'top-end'
+                        );
+                        break;
+                    }
+                    documentPiPButton.click();
+                    break;
+                case 't':
+                    if (notPresenter && !BUTTONS.main.snapshotRoomButton) {
+                        userLog('warning', 'The presenter has disabled your ability to take a snapshot', 'top-end');
+                        break;
+                    }
+                    snapshotRoomButton.click();
+                    break;
+                case 'f':
+                    if (notPresenter && !BUTTONS.settings.fileSharing) {
+                        userLog('warning', 'The presenter has disabled your ability to share files', 'top-end');
+                        break;
+                    }
+                    fileShareButton.click();
+                    break;
+                //...
+                default:
+                    console.log(`Unhandled shortcut key: ${key}`);
+            }
+        });
+    }
+}
+
+function setKeyboardShortcuts(enabled) {
+    isShortcutsEnabled = enabled;
+    localStorageSettings.keyboard_shortcuts = isShortcutsEnabled;
+    lS.setSettings(localStorageSettings);
+    return isShortcutsEnabled ? 'enabled' : 'disabled';
+}
+
+// ####################################################
+// HTML INPUTS
+// ####################################################
+
+function handleInputs() {
+    chatMessage.onkeydown = (e) => {
+        if (e.key === 'Enter' && (isMobileDevice || !e.shiftKey)) {
+            e.preventDefault();
+            chatSendButton.click();
+        }
+    };
+    chatMessage.oninput = function () {
+        rc.emitChatTyping();
+        if (isChatPasteTxt) return;
+        const chatInputEmoji = {
+            '<3': '❤️',
+            '</3': '💔',
+            ':D': '😀',
+            ':)': '😃',
+            ';)': '😉',
+            ':(': '😒',
+            ':p': '😛',
+            ';p': '😜',
+            ":'(": '😢',
+            ':+1:': '👍',
+            ':*': '😘',
+            ':O': '😲',
+            ':|': '😐',
+            ':*(': '😭',
+            XD: '😆',
+            ':B': '😎',
+            ':P': '😜',
+            '<(': '👎',
+            '>:(': '😡',
+            ':S': '😟',
+            ':X': '🤐',
+            ';(': '😥',
+            ':T': '😖',
+            ':@': '😠',
+            ':$': '🤑',
+            ':&': '🤗',
+            ':#': '🤔',
+            ':!': '😵',
+            ':W': '😷',
+            ':%': '🤒',
+            ':*!': '🤩',
+            ':G': '😬',
+            ':R': '😋',
+            ':M': '🤮',
+            ':L': '🥴',
+            ':C': '🥺',
+            ':F': '🥳',
+            ':Z': '🤢',
+            ':^': '🤓',
+            ':K': '🤫',
+            ':D!': '🤯',
+            ':H': '🧐',
+            ':U': '🤥',
+            ':V': '🤪',
+            ':N': '🥶',
+            ':J': '🥴',
+        };
+        // Create a regular expression pattern for all keys in chatInputEmoji
+        const regexPattern = new RegExp(
+            Object.keys(chatInputEmoji)
+                .map((key) => key.replace(/([()[{*+.$^\\|?])/g, '\\$1'))
+                .join('|'),
+            'gim'
+        );
+        // Replace matching patterns with corresponding emojis
+        this.value = this.value.replace(regexPattern, (match) => chatInputEmoji[match]);
+        rc.checkLineBreaks();
+        updateChatCharCount();
+    };
+
+    chatMessage.onpaste = () => {
+        isChatPasteTxt = true;
+        rc.checkLineBreaks();
+    };
+}
+
+// ####################################################
+// EMOJI PIKER
+// ####################################################
+
+function toggleUsernameEmoji() {
+    getId('usernameEmoji').classList.toggle('hidden');
+}
+
+function handleUsernameEmojiPicker() {
+    const pickerOptions = {
+        theme: 'dark',
+        onEmojiSelect: addEmojiToUsername,
+    };
+    const emojiUsernamePicker = new EmojiMart.Picker(pickerOptions);
+    getId('usernameEmoji').appendChild(emojiUsernamePicker);
+
+    function addEmojiToUsername(data) {
+        getId('usernameInput').value += data.native;
+        updateInitVideoOffAvatar();
+        toggleUsernameEmoji();
+    }
+
+    const initUsernameEmojiButton = getId('initUsernameEmojiButton');
+    const usernameEmoji = getId('usernameEmoji');
+    handleClickOutside(emojiUsernamePicker, initUsernameEmojiButton, () => {
+        if (usernameEmoji && !usernameEmoji.classList.contains('hidden')) {
+            usernameEmoji.classList.add('hidden');
+        }
+    });
+}
+
+function handleChatEmojiPicker() {
+    const pickerOptions = {
+        theme: 'dark',
+        onEmojiSelect: addEmojiToMsg,
+    };
+    const emojiPicker = new EmojiMart.Picker(pickerOptions);
+    rc.getId('chatEmoji').appendChild(emojiPicker);
+
+    function addEmojiToMsg(data) {
+        chatMessage.value += data.native;
+        rc.setChatEmojiOpen(false);
+    }
+
+    const chatEmojiButton = getId('chatEmojiButton');
+    const chatEmoji = getId('chatEmoji');
+
+    if (!isMobileDevice) {
+        let closeTimer;
+        const cancelClose = () => clearTimeout(closeTimer);
+        const openPicker = () => {
+            cancelClose();
+            rc.setChatEmojiOpen(true);
+        };
+        const scheduleClose = () => {
+            cancelClose();
+            closeTimer = setTimeout(() => rc.setChatEmojiOpen(false), 300);
+        };
+
+        chatEmojiButton.addEventListener('mouseenter', openPicker);
+        chatEmojiButton.addEventListener('mouseleave', scheduleClose);
+        chatEmoji.addEventListener('mouseenter', cancelClose);
+        chatEmoji.addEventListener('mouseleave', scheduleClose);
+    }
+
+    handleClickOutside(emojiPicker, chatEmojiButton, () => {
+        if (chatEmoji && chatEmoji.classList.contains('show')) {
+            rc.setChatEmojiOpen(false);
+        }
+    });
+}
+
+function handleChatGifPicker() {
+    const chatGifButton = getId('chatGifButton');
+    const chatGif = getId('chatGif');
+    if (!chatGifButton || !chatGif) return;
+
+    chatGifButton.onclick = () => rc.toggleChatGif();
+    getId('chatGifSearchInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.stopPropagation();
+            rc.setChatGifOpen(false);
+            chatGifButton.focus();
+        }
+    });
+
+    handleClickOutside(chatGif, chatGifButton, () => {
+        if (rc.isChatGifOpen) rc.setChatGifOpen(false);
+    });
+
+    rc.initChatGif();
+}
+
+function handleChatTranslatePicker() {
+    const chatTranslateButton = getId('chatTranslateButton');
+    const chatTranslate = getId('chatTranslate');
+    if (!chatTranslateButton || !chatTranslate) return;
+
+    chatTranslateButton.onclick = () => rc.toggleChatTranslate();
+
+    chatTranslate.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.stopPropagation();
+            rc.setChatTranslateOpen(false);
+            chatTranslateButton.focus();
+        }
+    });
+
+    chatTranslate.addEventListener('click', (e) => {
+        const item = e.target.closest('.chat-translate-item');
+        if (!item) return;
+        rc.selectChatTranslateLang(item.dataset.lang || '');
+        rc.setChatTranslateOpen(false);
+        chatMessage.focus();
+    });
+
+    handleClickOutside(chatTranslate, chatTranslateButton, () => {
+        if (rc.isChatTranslateOpen) rc.setChatTranslateOpen(false);
+    });
+
+    rc.initChatTranslate();
+}
+
+function handleRoomEmojiPicker() {
+    const soundEmojis = [
+        { emoji: '👍', shortcodes: ':+1:' },
+        { emoji: '👎', shortcodes: ':-1:' },
+        { emoji: '👌', shortcodes: ':ok_hand:' },
+        { emoji: '😀', shortcodes: ':grinning:' },
+        { emoji: '😃', shortcodes: ':smiley:' },
+        { emoji: '😂', shortcodes: ':joy:' },
+        { emoji: '😘', shortcodes: ':kissing_heart:' },
+        { emoji: '❤️', shortcodes: ':heart:' },
+        { emoji: '🎺', shortcodes: ':trumpet:' },
+        { emoji: '🎉', shortcodes: ':tada:' },
+        { emoji: '😮', shortcodes: ':open_mouth:' },
+        { emoji: '👏', shortcodes: ':clap:' },
+        { emoji: '✨', shortcodes: ':sparkles:' },
+        { emoji: '⭐', shortcodes: ':star:' },
+        { emoji: '🌟', shortcodes: ':star2:' },
+        { emoji: '💫', shortcodes: ':dizzy:' },
+        { emoji: '🚀', shortcodes: ':rocket:' },
+    ];
+
+    const header = document.createElement('div');
+    header.className = 'room-emoji-header';
+
+    const title = document.createElement('div');
+    title.className = 'room-emoji-title';
+
+    const titleMark = document.createElement('span');
+    titleMark.className = 'room-emoji-title-mark';
+    titleMark.innerHTML = '<i class="fas fa-face-smile" aria-hidden="true"></i>';
+
+    const titleText = document.createElement('span');
+    titleText.className = 'room-emoji-title-text';
+    titleText.textContent = 'Room Reactions';
+
+    title.appendChild(titleMark);
+    title.appendChild(titleText);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'room-emoji-close-btn';
+    closeBtn.setAttribute('aria-label', 'Close room reactions');
+    closeBtn.innerHTML = '<i class="fa fa-times" aria-hidden="true"></i>';
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    const tabContainer = document.createElement('div');
+    tabContainer.className = 'room-emoji-tab-container';
+    tabContainer.setAttribute('role', 'tablist');
+    tabContainer.setAttribute('aria-label', 'Room reactions categories');
+
+    function createRoomEmojiTab(id, iconClass, label, panelId) {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.id = id;
+        tab.innerHTML = `<i class="${iconClass}" aria-hidden="true"></i><span>${label}</span>`;
+        tab.className = 'room-emoji-tab';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', 'false');
+        tab.setAttribute('aria-controls', panelId);
+        tabContainer.appendChild(tab);
+        return tab;
+    }
+
+    const allTab = createRoomEmojiTab('roomEmojiAllTab', 'fas fa-face-smile', 'All', 'roomEmojiMart');
+    const soundTab = createRoomEmojiTab('roomEmojiSoundsTab', 'fas fa-volume-high', 'Sounds', 'roomEmojiSounds');
+    const gifTab = createRoomEmojiTab('roomEmojiGifTab', 'fas fa-film', 'GIF', 'roomEmojiGif');
+    hide(gifTab); // shown by rc.initRoomGif() once KLIPY GIF search is available
+
+    const emojiMartDiv = document.createElement('div');
+    emojiMartDiv.id = 'roomEmojiMart';
+    emojiMartDiv.className = 'room-emoji-mart';
+    emojiMartDiv.setAttribute('role', 'tabpanel');
+    const pickerRoomOptions = {
+        theme: 'dark',
+        onEmojiSelect: sendEmojiToRoom,
+    };
+    const emojiRoomPicker = new EmojiMart.Picker(pickerRoomOptions);
+    emojiMartDiv.appendChild(emojiRoomPicker);
+
+    const emojiGrid = document.createElement('div');
+    emojiGrid.id = 'roomEmojiSounds';
+    emojiGrid.className = 'room-emoji-grid';
+    emojiGrid.setAttribute('role', 'tabpanel');
+
+    soundEmojis.forEach(({ emoji, shortcodes }) => {
+        const btn = document.createElement('button');
+        btn.textContent = emoji;
+        btn.className = 'room-emoji-btn';
+        btn.onclick = () => sendEmojiToRoom({ native: emoji, shortcodes });
+        emojiGrid.appendChild(btn);
+    });
+
+    // GIF tab: same KLIPY picker used in chat (GifSearch), wired up by rc.initRoomGif()
+    const gifPanel = document.createElement('div');
+    gifPanel.id = 'roomEmojiGif';
+    gifPanel.className = 'room-emoji-gif';
+    gifPanel.setAttribute('role', 'tabpanel');
+
+    const gifSearchInput = document.createElement('input');
+    gifSearchInput.id = 'roomGifSearchInput';
+    gifSearchInput.className = 'chat-gif-search';
+    gifSearchInput.type = 'search';
+    gifSearchInput.autocomplete = 'off';
+    gifSearchInput.setAttribute('aria-label', 'Search GIFs');
+
+    const gifResults = document.createElement('div');
+    gifResults.id = 'roomGifResults';
+    gifResults.className = 'chat-gif-results';
+
+    const gifStatus = document.createElement('div');
+    gifStatus.id = 'roomGifStatus';
+    gifStatus.className = 'chat-gif-status hidden';
+    gifStatus.setAttribute('aria-live', 'polite');
+
+    const gifAttribution = document.createElement('a');
+    gifAttribution.className = 'chat-gif-attribution';
+    gifAttribution.href = 'https://klipy.com';
+    gifAttribution.target = '_blank';
+    gifAttribution.rel = 'noopener noreferrer';
+    gifAttribution.setAttribute('translate', 'no');
+    gifAttribution.textContent = 'Powered by KLIPY';
+
+    gifPanel.appendChild(gifSearchInput);
+    gifPanel.appendChild(gifResults);
+    gifPanel.appendChild(gifStatus);
+    gifPanel.appendChild(gifAttribution);
+
+    gifSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.stopPropagation();
+            toggleEmojiPicker();
+            emojiRoomButton.focus();
+        }
+    });
+
+    const roomEmojiTabs = [
+        { tab: allTab, panel: emojiMartDiv },
+        { tab: soundTab, panel: emojiGrid },
+        { tab: gifTab, panel: gifPanel },
+    ];
+
+    function setActiveRoomEmojiTab(activeTab) {
+        roomEmojiTabs.forEach(({ tab, panel }) => {
+            const isActive = tab === activeTab;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+            panel.classList.toggle('visible', isActive);
+        });
+        if (activeTab === gifTab) rc.openRoomGif();
+    }
+
+    roomEmojiTabs.forEach(({ tab }) => {
+        tab.onclick = () => setActiveRoomEmojiTab(tab);
+    });
+    setActiveRoomEmojiTab(allTab);
+
+    emojiPickerContainer.innerHTML = '';
+    emojiPickerContainer.appendChild(header);
+    emojiPickerContainer.appendChild(tabContainer);
+    emojiPickerContainer.appendChild(emojiMartDiv);
+    emojiPickerContainer.appendChild(emojiGrid);
+    emojiPickerContainer.appendChild(gifPanel);
+    emojiPickerContainer.style.display = 'none';
+
+    rc.initRoomGif();
+
+    if (!isMobileDevice) {
+        rc.makeDraggable(emojiPickerContainer, header);
+    }
+
+    emojiRoomButton.onclick = () => {
+        toggleEmojiPicker();
+    };
+    closeBtn.addEventListener('click', (e) => {
+        toggleEmojiPicker();
+    });
+
+    function sendEmojiToRoom(data) {
+        console.log('Selected Emoji', data.native);
+        const cmd = {
+            type: 'roomEmoji',
+            peer_name: peer_name,
+            emoji: data.native,
+            shortcodes: data.shortcodes,
+            broadcast: true,
+        };
+        if (rc.thereAreParticipants()) {
+            rc.emitCmd(cmd);
+        }
+        rc.handleCmd(cmd);
+        // toggleEmojiPicker();
+    }
+
+    function toggleEmojiPicker() {
+        const emojiRoomIcon = emojiRoomButton.querySelector('i');
+        const isOpen = emojiPickerContainer.style.display !== 'block';
+        emojiPickerContainer.style.display = isOpen ? 'block' : 'none';
+        emojiRoomButton.classList.toggle('is-active', isOpen);
+        emojiRoomButton.setAttribute('aria-pressed', String(isOpen));
+        setColor(emojiRoomIcon, isOpen ? '#FFD600' : 'white');
+    }
+}
+
+// ####################################################
+// ROOM EDITOR
+// ####################################################
+
+function handleEditor() {
+    const toolbarOptions = [
+        [{ header: [1, 2, 3, false] }, { align: [] }, { background: [] }],
+        ['bold', 'italic', 'underline', 'strike', 'link', 'image', 'code-block'],
+        [{ list: 'ordered' }, { list: 'bullet' }, { list: 'check' }],
+        [{ indent: '+1' }, { indent: '-1' }],
+        ['clean'], // Custom button to clear formatting
+        //...
+    ];
+
+    quill = new Quill('#editor', {
+        modules: {
+            toolbar: {
+                container: toolbarOptions,
+            },
+            syntax: true,
+        },
+        theme: 'snow',
+    });
+
+    applySyntaxHighlighting();
+
+    // In Private Note mode strip media/embeds pasted from the clipboard so notes stay
+    // lightweight (text-only) and fit safely in localStorage.
+    const QuillDelta = Quill.import('delta');
+    const stripIfPrivate = (node, delta) => (rc && rc.isEditorPrivate ? new QuillDelta() : delta);
+    quill.clipboard.addMatcher('IMG', stripIfPrivate);
+    quill.clipboard.addMatcher('VIDEO', stripIfPrivate);
+    quill.clipboard.addMatcher('IFRAME', stripIfPrivate);
+
+    quill.on('text-change', (delta, oldDelta, source) => {
+        if (!isPresenter && rc.editorIsLocked() && !rc.isEditorPrivate) {
+            return;
+        }
+        // console.log('text-change', { delta, oldDelta, source });
+        applySyntaxHighlighting();
+        if (rc.isEditorPrivate) {
+            // Private mode: never broadcast, never persist
+            return;
+        }
+        if (rc.thereAreParticipants() && source === 'user') {
+            socket.emit('editorChange', delta);
+        }
+    });
+}
+
+function applySyntaxHighlighting() {
+    const codeBlocks = document.querySelectorAll('.ql-syntax');
+    codeBlocks.forEach((block) => {
+        hljs.highlightElement(block);
+    });
+}
+
+// ####################################################
+// LOAD SETTINGS FROM LOCAL STORAGE
+// ####################################################
+
+function loadSettingsFromLocalStorage() {
+    rc.showChatOnMessage = localStorageSettings.show_chat_on_msg;
+    transcription.showOnMessage = localStorageSettings.transcript_show_on_msg;
+    transcription.sendToAll =
+        localStorageSettings.transcript_send_to_all !== undefined ? localStorageSettings.transcript_send_to_all : true;
+    rc.speechInMessages = localStorageSettings.speech_in_msg;
+    rc.setChatTime12h(
+        typeof localStorageSettings.chat_time_12h === 'boolean'
+            ? localStorageSettings.chat_time_12h
+            : BUTTONS.chat?.chatTimeFormat === '12h'
+    );
+    isPitchBarEnabled = localStorageSettings.pitch_bar;
+    isSoundEnabled = localStorageSettings.sounds;
+    isKeepButtonsVisible = localStorageSettings.keep_buttons_visible;
+    isChatPinEnabled = localStorageSettings.chat_pin !== undefined ? localStorageSettings.chat_pin : true;
+    isShortcutsEnabled = localStorageSettings.keyboard_shortcuts;
+    isBroadcastingEnabled = localStorageSettings.broadcasting;
+    showChatOnMsg.checked = rc.showChatOnMessage;
+    transcriptShowOnMsg.checked = transcription.showOnMessage;
+    transcriptSendToAll.checked = transcription.sendToAll;
+    speechIncomingMsg.checked = rc.speechInMessages;
+    chatTime12h.checked = rc.chatTime12h;
+    switchPitchBar.checked = isPitchBarEnabled;
+    switchSounds.checked = isSoundEnabled;
+    switchShowCameraOffParticipants.checked = showCameraOffParticipants;
+    switchShare.checked = notify;
+    switchKeepButtonsVisible.checked = isKeepButtonsVisible;
+    syncKeepControlsVisibleButton();
+    switchChatPin.checked = isChatPinEnabled;
+    switchShortcuts.checked = isShortcutsEnabled;
+    switchBroadcasting.checked = isBroadcastingEnabled;
+
+    switchServerRecording.checked = localStorageSettings.rec_server;
+
+    keepCustomTheme.checked = themeCustom.keep;
+    selectTheme.disabled = themeCustom.keep;
+    updateThemeCardsDisabled();
+    themeCustom.input.value = themeCustom.color;
+
+    switchDominantSpeakerFocus.checked = localStorageSettings.dominant_speaker_focus;
+    switchNoiseSuppression.checked = localStorageSettings.mic_noise_suppression;
+
+    setSpeakerVolume(localStorageSettings.speaker_volume !== undefined ? localStorageSettings.speaker_volume : 100);
+
+    screenOptimization.selectedIndex = localStorageSettings.screen_optimization;
+    videoFps.selectedIndex = localStorageSettings.video_fps;
+    screenFps.selectedIndex = localStorageSettings.screen_fps;
+    BtnAspectRatio.selectedIndex = localStorageSettings.aspect_ratio;
+    BtnVideoObjectFit.selectedIndex = localStorageSettings.video_obj_fit;
+    BtnVideoControls.selectedIndex = localStorageSettings.video_controls;
+    BtnsBarPosition.selectedIndex = localStorageSettings.buttons_bar;
+    pinVideoPosition.selectedIndex = localStorageSettings.pin_grid;
+    participantViewMode.value = localStorageSettings.participant_view || 'grid';
+    if (isMobileDevice) screenCamLayoutSelect.querySelector('option[value="split"]')?.remove();
+    ScreenCameraLayout.setSnapToCorners(isMobileDevice);
+    updateScreenCameraLayoutUI(
+        ScreenCameraLayout.setMode(mobileScreenCameraLayout(localStorageSettings.screen_cam_layout))
+    );
+    rc.handleVideoObjectFit(BtnVideoObjectFit.value);
+    rc.handleVideoControls(BtnVideoControls.value);
+    rc.changeBtnsBarPosition(BtnsBarPosition.value);
+    setParticipantViewMode(participantViewMode.value, false, false);
+    refreshMainButtonsToolTipPlacement();
+}
+
+// ####################################################
+// ROOM CLIENT EVENT LISTNERS
+// ####################################################
+
+function handleRoomClientEvents() {
+    rc.on(RoomClient.EVENTS.startRec, () => {
+        console.log('Room event: Client start recoding');
+        hide(startRecButton);
+        show(stopRecButton);
+        show(pauseRecButton);
+        show(recordingTime);
+        recordingActionButton.querySelector('p').textContent = 'Stop recording';
+        recordingActionButton.classList.add('recording-active');
+        startRecordingTimer();
+        isRecording = true;
+        rc.updatePeerInfo(peer_name, socket.id, 'recording', true);
+        rc.showRecordingIndicator();
+    });
+    rc.on(RoomClient.EVENTS.pauseRec, () => {
+        console.log('Room event: Client pause recoding');
+        hide(pauseRecButton);
+        show(resumeRecButton);
+        rc.pauseRecordingIndicator();
+    });
+    rc.on(RoomClient.EVENTS.resumeRec, () => {
+        console.log('Room event: Client resume recoding');
+        hide(resumeRecButton);
+        show(pauseRecButton);
+        rc.resumeRecordingIndicator();
+    });
+    rc.on(RoomClient.EVENTS.stopRec, () => {
+        console.log('Room event: Client stop recoding');
+        hide(stopRecButton);
+        hide(pauseRecButton);
+        hide(resumeRecButton);
+        hide(recordingTime);
+        show(startRecButton);
+        recordingActionButton.querySelector('p').textContent = 'Start recording';
+        recordingActionButton.classList.remove('recording-active');
+        stopRecordingTimer();
+        isRecording = false;
+        rc.updatePeerInfo(peer_name, socket.id, 'recording', false);
+        rc.hideRecordingIndicator();
+    });
+    rc.on(RoomClient.EVENTS.raiseHand, () => {
+        console.log('Room event: Client raise hand');
+        hide(raiseHandButton);
+        show(lowerHandButton);
+        setColor(lowerHandIcon, '#FFD700');
+        hand = true;
+    });
+    rc.on(RoomClient.EVENTS.lowerHand, () => {
+        console.log('Room event: Client lower hand');
+        hide(lowerHandButton);
+        show(raiseHandButton);
+        setColor(lowerHandIcon, 'white');
+        hand = false;
+    });
+    rc.on(RoomClient.EVENTS.startAudio, () => {
+        console.log('Room event: Client start audio');
+        hide(startAudioButton);
+        show(stopAudioButton);
+        setColor(startAudioButton, 'red');
+        setAudioButtonsDisabled(false);
+        audio = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.pauseAudio, () => {
+        console.log('Room event: Client pause audio');
+        hide(stopAudioButton);
+        BUTTONS.main.startAudioButton && show(startAudioButton);
+        setColor(startAudioButton, 'red');
+        setAudioButtonsDisabled(false);
+        audio = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.resumeAudio, () => {
+        console.log('Room event: Client resume audio');
+        hide(startAudioButton);
+        BUTTONS.main.startAudioButton && show(stopAudioButton);
+        setAudioButtonsDisabled(false);
+        audio = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.stopAudio, () => {
+        console.log('Room event: Client stop audio');
+        hide(stopAudioButton);
+        show(startAudioButton);
+        setAudioButtonsDisabled(false);
+        stopMicrophoneProcessing();
+        audio = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.startVideo, () => {
+        console.log('Room event: Client start video');
+        hide(startVideoButton);
+        show(stopVideoButton);
+        setColor(startVideoButton, 'red');
+        setVideoButtonsDisabled(false);
+        hideClassElements('videoMenuBar');
+        // if (isParticipantsListOpen) getRoomParticipants();
+        video = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.pauseVideo, () => {
+        console.log('Room event: Client pause video');
+        hide(stopVideoButton);
+        BUTTONS.main.startVideoButton && show(startVideoButton);
+        setColor(startVideoButton, 'red');
+        setVideoButtonsDisabled(false);
+        hideClassElements('videoMenuBar');
+        video = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.resumeVideo, () => {
+        console.log('Room event: Client resume video');
+        hide(startVideoButton);
+        BUTTONS.main.startVideoButton && show(stopVideoButton);
+        setVideoButtonsDisabled(false);
+        isVideoPrivacyActive = false;
+        hideClassElements('videoMenuBar');
+        video = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.stopVideo, () => {
+        console.log('Room event: Client stop video');
+        hide(stopVideoButton);
+        show(startVideoButton);
+        setVideoButtonsDisabled(false);
+        isVideoPrivacyActive = false;
+        hideClassElements('videoMenuBar');
+        // if (isParticipantsListOpen) getRoomParticipants();
+        video = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.startScreen, () => {
+        console.log('Room event: Client start screen');
+        hide(startScreenButton);
+        show(stopScreenButton);
+        hideClassElements('videoMenuBar');
+        // if (isParticipantsListOpen) getRoomParticipants();
+        screen = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.pauseScreen, () => {
+        console.log('Room event: Client pause screen');
+        hide(startScreenButton);
+        show(stopScreenButton);
+        hideClassElements('videoMenuBar');
+        screen = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.resumeScreen, () => {
+        console.log('Room event: Client resume screen');
+        hide(stopScreenButton);
+        show(startScreenButton);
+        hideClassElements('videoMenuBar');
+        screen = true;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.stopScreen, () => {
+        console.log('Room event: Client stop screen');
+        hide(stopScreenButton);
+        show(startScreenButton);
+        hideClassElements('videoMenuBar');
+        // if (isParticipantsListOpen) getRoomParticipants();
+        screen = false;
+        syncWakeLockDebounced();
+    });
+    rc.on(RoomClient.EVENTS.roomLock, () => {
+        console.log('Room event: Client lock room');
+        hide(lockRoomButton);
+        show(unlockRoomButton);
+        isRoomLocked = true;
+    });
+    rc.on(RoomClient.EVENTS.roomUnlock, () => {
+        console.log('Room event: Client unlock room');
+        hide(unlockRoomButton);
+        show(lockRoomButton);
+        isRoomLocked = false;
+    });
+    rc.on(RoomClient.EVENTS.lobbyOn, () => {
+        console.log('Room event: Client room lobby enabled');
+        if (isRulesActive && !isPresenter) {
+            hide(lobbyButton);
+        }
+        sound('lobby');
+        isLobbyEnabled = true;
+    });
+    rc.on(RoomClient.EVENTS.lobbyOff, () => {
+        console.log('Room event: Client room lobby disabled');
+        isLobbyEnabled = false;
+    });
+    rc.on(RoomClient.EVENTS.joinLockOn, () => {
+        console.log('Room event: Client room locked for new participants');
+        isJoinLocked = true;
+        updateJoinLockButtons();
+    });
+    rc.on(RoomClient.EVENTS.joinLockOff, () => {
+        console.log('Room event: Client room unlocked for new participants');
+        isJoinLocked = false;
+        updateJoinLockButtons();
+    });
+    rc.on(RoomClient.EVENTS.hostOnlyRecordingOn, () => {
+        if (isRulesActive && !isPresenter) {
+            console.log('Room event: host only recording enabled');
+            // Stop recording ...
+            if (rc.isRecording() || rc.hasActiveRecorder()) {
+                rc.saveRecording('Room event: host only recording enabled, going to stop recording');
+            }
+            hide(startRecButton);
+            hide(recordingActionButton);
+            hide(recordingTypeField);
+            hide(roomHostOnlyRecording);
+            hide(roomRecordingOptions);
+            hide(roomRecordingServer);
+            show(recordingMessage);
+            hostOnlyRecording = true;
+            refreshServerRecordingButtons();
+        }
+    });
+    rc.on(RoomClient.EVENTS.hostOnlyRecordingOff, () => {
+        if (isRulesActive && !isPresenter) {
+            console.log('Room event: host only recording disabled');
+            show(startRecButton);
+            show(recordingActionButton);
+            if (!rc.recording?.recServerSide) show(recordingTypeField);
+            hide(roomHostOnlyRecording);
+            hide(recordingMessage);
+            hostOnlyRecording = false;
+            refreshServerRecordingButtons();
+        }
+    });
+    rc.on(RoomClient.EVENTS.startRTMP, () => {
+        console.log('Room event: RTMP started');
+        hide(startRtmpButton);
+        show(stopRtmpButton);
+        setRtmpLive('file');
+    });
+    rc.on(RoomClient.EVENTS.stopRTMP, () => {
+        console.log('Room event: RTMP stopped');
+        hide(stopRtmpButton);
+        show(startRtmpButton);
+        setRtmpLive(null);
+    });
+    rc.on(RoomClient.EVENTS.endRTMP, () => {
+        console.log('Room event: RTMP ended');
+        hide(stopRtmpButton);
+        show(startRtmpButton);
+        setRtmpLive(null);
+    });
+    rc.on(RoomClient.EVENTS.startRTMPfromURL, () => {
+        console.log('Room event: RTMP from URL started');
+        hide(startRtmpURLButton);
+        show(stopRtmpURLButton);
+        setRtmpLive('url');
+    });
+    rc.on(RoomClient.EVENTS.stopRTMPfromURL, () => {
+        console.log('Room event: RTMP from URL stopped');
+        hide(stopRtmpURLButton);
+        show(startRtmpURLButton);
+        setRtmpLive(null);
+    });
+    rc.on(RoomClient.EVENTS.endRTMPfromURL, () => {
+        console.log('Room event: RTMP from URL ended');
+        hide(stopRtmpURLButton);
+        show(startRtmpURLButton);
+        setRtmpLive(null);
+    });
+    rc.on(RoomClient.EVENTS.exitRoom, () => {
+        if (isExiting) return;
+
+        console.log('Room event: Client leave room');
+
+        leaveRoom(false); // Don't touch :)
+    });
+}
+
+// ####################################################
+// UTILITY
+// ####################################################
+
+function initLeaveMeeting() {
+    if (!rc) return openURL('/newroom');
+    return completeRoomExit(false, false, '/newroom');
+}
+
+async function leaveRoom(allowCancel = true, disconnectAll = false, ejectReason = '') {
+    if (isLeavingRoom || isExiting) return;
+    return survey && survey.enabled
+        ? leaveFeedback(allowCancel, disconnectAll, ejectReason)
+        : completeRoomExit(disconnectAll, false, null, ejectReason);
+}
+
+async function runRoomExit(onReady) {
+    if (isLeavingRoom || isExiting) return;
+    isLeavingRoom = true;
+    const previousRecShowInfo = recShowInfo;
+    const showProgress = rc.isRecording() || rc.hasActiveRecorder() || rc.hasPendingRecordingSave();
+    try {
+        recShowInfo = false;
+        if (showProgress && !rc.isAwaitingRecordingDownload()) rc.popupRecordingOnLeaveRoom();
+        try {
+            await rc.saveRecording('Saving recording before leaving the room');
+        } catch (error) {
+            console.error('Cannot leave before recording is saved:', error);
+            const result = await Swal.fire({
+                background: swalBackground,
+                icon: 'error',
+                title: 'Recording save failed',
+                text: 'Your recording could not be saved. Stay in the meeting or leave without saving?',
+                showDenyButton: true,
+                confirmButtonText: 'Stay in meeting',
+                denyButtonText: 'Leave without saving',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+            });
+            if (!result.isDenied) return;
+        }
+        if (showProgress) Swal.close();
+        return await onReady();
+    } finally {
+        recShowInfo = previousRecShowInfo;
+        isLeavingRoom = false;
+    }
+}
+
+function completeRoomExit(disconnectAll = false, rateExperience = false, exitUrl = null, ejectReason = '') {
+    return runRoomExit(() => {
+        if (rateExperience || exitUrl) {
+            isExiting = true;
+            endRoomSession();
+            rc.exitRoom(disconnectAll, ejectReason);
+            openURL(exitUrl || survey.url);
+        } else {
+            redirectOnLeave(disconnectAll, ejectReason);
+        }
+    });
+}
+
+function leaveFeedback(allowCancel, disconnectAll = false, ejectReason = '') {
+    return Swal.fire({
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showDenyButton: true,
+        showCancelButton: allowCancel,
+        reverseButtons: true,
+        focusConfirm: !allowCancel,
+        focusCancel: allowCancel,
+        background: swalBackground,
+        imageUrl: image.feedback,
+        position: 'center',
+        title: 'Leave the meeting?',
+        text: 'You can optionally rate your MiroTalk experience before you go.',
+        confirmButtonText: 'Leave without rating',
+        denyButtonText: 'Leave & rate',
+        cancelButtonText: 'Stay in meeting',
+        customClass: {
+            popup: 'mirotalk-leave-feedback-popup',
+        },
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            return completeRoomExit(disconnectAll, false, null, ejectReason);
+        } else if (result.isDenied) {
+            return completeRoomExit(disconnectAll, true, null, ejectReason);
+        }
+    });
+}
+
+function redirectOnLeave(disconnectAll = false, ejectReason = '') {
+    isExiting = true;
+    endRoomSession();
+    rc.exitRoom(disconnectAll, ejectReason);
+
+    const url = new URL(redirect && redirect.enabled ? redirect.url : '/newroom', window.location.href).href;
+    const target = isEmbedded
+        ? window.parent
+        : getQueryParam('mirotalk_widget') === '1' && window.opener && !window.opener.closed
+          ? window.opener
+          : null;
+
+    if (target) {
+        const requestId = `${Date.now()}-${Math.random()}`;
+        let acknowledged = false;
+        const handleAcknowledgment = (event) => {
+            if (event.source !== target || event.data?.type !== 'mirotalk:redirect-ack' || event.data.id !== requestId)
+                return;
+
+            acknowledged = true;
+            window.removeEventListener('message', handleAcknowledgment);
+            if (!isEmbedded) window.close();
+        };
+
+        window.addEventListener('message', handleAcknowledgment);
+        target.postMessage({ type: 'mirotalk:redirect', url, id: requestId }, '*');
+        setTimeout(() => {
+            window.removeEventListener('message', handleAcknowledgment);
+            // Host did not ack: stay inside the frame and load the destination there
+            if (!acknowledged) openURL(url);
+        }, 500);
+        return;
+    }
+
+    openURL(url);
+}
+
+function userLog(icon, message, position = 'top-end', timer = 3000) {
+    return showSwalToast({
+        background: swalBackground,
+        position: position,
+        timer: timer,
+        timerProgressBar: timer > 1800,
+        pauseOnHover: timer > 1800,
+        queue: timer > 1800,
+        icon: icon,
+        title: message,
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+}
+
+function saveDataToFile(dataURL, fileName) {
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = dataURL;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(dataURL);
+    }, 100);
+}
+
+function saveObjToJsonFile(dataObj, name) {
+    console.log('Save data', { dataObj: dataObj, name: name });
+    const dataTime = getDataTimeString();
+    let a = document.createElement('a');
+    a.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(dataObj, null, 1));
+    a.download = `${dataTime}-${name}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        document.body.removeChild(a);
+    }, 100);
+    sound('download');
+}
+
+function getDataTimeString() {
+    const d = new Date();
+    const date = d.toISOString().split('T')[0];
+    const time = d.toTimeString().split(' ')[0];
+    return `${date}-${time}`;
+}
+
+function getDataTimeStringFormat() {
+    const d = new Date();
+    const date = d.toISOString().split('T')[0].replace(/-/g, '_');
+    const time = d.toTimeString().split(' ')[0].replace(/:/g, '_');
+    return `${date}_${time}`;
+}
+
+function getUUID() {
+    const uuid4 = ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) =>
+        (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)
+    );
+    if (window.localStorage.uuid) {
+        return window.localStorage.uuid;
+    }
+    window.localStorage.uuid = uuid4;
+    return uuid4;
+}
+
+function handleButtonsBar() {
+    const showButtonsHandler = () => showButtons();
+    // Touch: show on tap, not on touchstart, so pinch/pan gestures (screen share zoom) never resize the grid mid-gesture
+    isDesktopDevice
+        ? document.body.addEventListener('mousemove', showButtonsHandler)
+        : document.body.addEventListener('click', showButtonsHandler);
+    // Show/hide, wrapping on small screens and position changes all resize the bar
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncButtonsBarReserve).observe(bottomButtons);
+}
+
+// Reserve room under the video grid only while the bottom bar is kept visible ("Buttons always visible"),
+// so tiles never sit behind it. When the bar auto-hides on mouse move, the grid stays still.
+let buttonsBarReserve = 0;
+
+function syncButtonsBarReserve() {
+    const isBottomBar = bottomButtons.dataset.position !== 'vertical';
+    const barHeight = isBottomBar && localStorageSettings.keep_buttons_visible ? bottomButtons.offsetHeight : 0;
+    const reserve = barHeight ? Math.ceil(barHeight + parseFloat(getComputedStyle(bottomButtons).marginBottom) + 6) : 0;
+    if (reserve === buttonsBarReserve) return;
+    buttonsBarReserve = reserve;
+    animateVideoLayout();
+    document.documentElement.style.setProperty('--buttons-bar-reserve', `${reserve}px`);
+    if (prefersReducedMotion()) resizeVideoMedia();
+}
+
+function handleDropdownHover(dropdownElement = null) {
+    const supportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!supportsHover) return;
+
+    const dropdowns = dropdownElement ? dropdownElement : document.querySelectorAll('.dropdown');
+    console.log(`Dropdown found: ${dropdowns.length}`);
+
+    dropdowns.forEach((dropdown) => {
+        const toggle = dropdown.querySelector('.dropdown-toggle');
+        const menu = dropdown.querySelector('.dropdown-menu');
+
+        if (!toggle || !menu) return;
+
+        let timeoutId;
+
+        // The menu may be portaled to <body> while open (participants list), so it is not always inside the dropdown.
+        // Only schedule a close when the pointer really leaves both, e.g. not when moving from the menu back onto the toggle (#282).
+        const isInside = (node) => !!node && (dropdown.contains(node) || menu.contains(node));
+
+        const hideDropdown = (e) => {
+            if (isInside(e.relatedTarget)) return;
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+                const bsDropdown = bootstrap.Dropdown.getInstance(toggle);
+                if (bsDropdown) {
+                    bsDropdown.hide();
+                }
+            }, 200);
+        };
+
+        dropdown.addEventListener('mouseenter', () => {
+            clearTimeout(timeoutId);
+            const bsDropdown = bootstrap.Dropdown.getInstance(toggle) || new bootstrap.Dropdown(toggle);
+            bsDropdown.show();
+        });
+
+        dropdown.addEventListener('mouseleave', hideDropdown);
+
+        menu.addEventListener('mouseenter', () => {
+            clearTimeout(timeoutId);
+        });
+
+        menu.addEventListener('mouseleave', hideDropdown);
+
+        toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+    });
+}
+
+function showButtons() {
+    if (
+        wbIsBgTransparent ||
+        isButtonsBarOver ||
+        isButtonsVisible ||
+        rc.isVideoBarDropDownOpen ||
+        (isMobileDevice && rc.isChatOpen) ||
+        (isMobileDevice && rc.isMySettingsOpen)
+    )
+        return;
+    bottomButtons.style.display = 'flex';
+    toggleClassElements('username', 'flex');
+    toggleVideoEffectsBadges(true);
+    isButtonsVisible = true;
+}
+
+function checkButtonsBar() {
+    if (localStorageSettings.keep_buttons_visible) {
+        bottomButtons.style.display = 'flex';
+        toggleClassElements('username', 'flex');
+        toggleVideoEffectsBadges(true);
+        isButtonsVisible = true;
+    } else {
+        if (!isButtonsBarOver) {
+            bottomButtons.style.display = 'none';
+            toggleClassElements('username', 'none');
+            toggleVideoEffectsBadges(false);
+            isButtonsVisible = false;
+        }
+    }
+    setTimeout(() => {
+        checkButtonsBar();
+    }, 10000);
+}
+
+function toggleClassElements(className, displayState) {
+    const elements = rc.getEcN(className);
+    for (let i = 0; i < elements.length; i++) {
+        elements[i].style.display = displayState;
+    }
+}
+
+// The "Effects on" badge sits above the peer name and follows its visibility
+function toggleVideoEffectsBadges(visible) {
+    document.querySelectorAll('.vfx-on-badge').forEach((badge) => {
+        badge.style.display = visible ? '' : 'none';
+    });
+}
+
+function hideClassElements(className) {
+    const elements = rc.getEcN(className);
+    for (let i = 0; i < elements.length; i++) {
+        hide(elements[i]);
+    }
+    setCamerasBorderNone();
+}
+
+function setCamerasBorderNone() {
+    const cameras = rc.getEcN('Camera');
+    for (let i = 0; i < cameras.length; i++) {
+        cameras[i].style.setProperty('border', 'none', 'important');
+    }
+}
+
+function hideVideoMenuBar(videoBarId) {
+    const videoMenuBar = rc.getEcN('videoMenuBar');
+    for (let i = 0; i < videoMenuBar.length; i++) {
+        const menuBar = videoMenuBar[i];
+        if (menuBar.id != videoBarId) {
+            hide(menuBar);
+        }
+    }
+}
+
+// https://animate.style
+
+function animateCSS(element, animation, prefix = 'animate__') {
+    return new Promise((resolve, reject) => {
+        const animationName = `${prefix}${animation}`;
+        element.classList.add(`${prefix}animated`, animationName);
+        function handleAnimationEnd(event) {
+            event.stopPropagation();
+            element.classList.remove(`${prefix}animated`, animationName);
+            resolve('Animation ended');
+        }
+        element.addEventListener('animationend', handleAnimationEnd, { once: true });
+    });
+}
+
+function setAudioButtonsDisabled(disabled) {
+    startAudioButton.disabled = disabled;
+    stopAudioButton.disabled = disabled;
+}
+
+function setVideoButtonsDisabled(disabled) {
+    startVideoButton.disabled = disabled;
+    stopVideoButton.disabled = disabled;
+}
+
+function setSpeakerVolume(value) {
+    const volume = Math.min(100, Math.max(0, Number(value) || 0));
+
+    if (speakerVolume) speakerVolume.value = volume;
+    if (speakerVolumeValue) speakerVolumeValue.textContent = `${volume}%`;
+
+    const menuSlider = getId('deviceMenuSpeakerVolume');
+    if (menuSlider) menuSlider.value = volume;
+    const menuValue = getId('deviceMenuSpeakerVolumeValue');
+    if (menuValue) menuValue.textContent = `${volume}%`;
+
+    if (rc) rc.setMasterOutputVolume(volume / 100);
+}
+
+async function playSpeaker(deviceId = null, name, path = '../sounds/') {
+    const selectedDeviceId = deviceId || audioOutputSelect?.value;
+    if (selectedDeviceId) {
+        const sound = path + name + '.wav';
+        const audioToPlay = new Audio(sound);
+        try {
+            if (typeof audioToPlay.setSinkId === 'function') {
+                await audioToPlay.setSinkId(selectedDeviceId);
+            }
+            audioToPlay.volume = 0.5 * (rc ? rc.masterOutputVolume : 1);
+            await audioToPlay.play();
+        } catch (err) {
+            console.error('Cannot play test sound:', err);
+        }
+    } else {
+        sound(name, true);
+    }
+}
+
+async function sound(name, force = false) {
+    if (!isSoundEnabled && !force) return;
+    const sound = '../sounds/' + name + '.wav';
+    if (window.NotificationSounds?.play(sound)) return;
+    const audio = new Audio(sound);
+    try {
+        audio.volume = 0.5;
+        await audio.play();
+    } catch (err) {
+        return false;
+    }
+}
+
+function isValidEmail(email) {
+    const emailRegex = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+    return emailRegex.test(email);
+}
+
+function isValidAvatarURL(url) {
+    if (!url || typeof url !== 'string') return false;
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
+async function isImageURL(url) {
+    if (!url) return false;
+    try {
+        const response = await fetch(url, { method: 'HEAD' });
+        const contentType = response.headers.get('content-type');
+        return contentType && contentType.startsWith('image/');
+    } catch {
+        return false;
+    }
+}
+
+function isMobile(userAgent) {
+    return !!/Android|webOS|iPhone|iPad|iPod|BB10|BlackBerry|IEMobile|Opera Mini|Mobile|mobile/i.test(userAgent || '');
+}
+
+function isTablet(userAgent) {
+    return /(ipad|tablet|(android(?!.*mobile))|(windows(?!.*phone)(.*touch))|kindle|playbook|silk|(puffin(?!.*(IP|AP|WP))))/.test(
+        userAgent
+    );
+}
+
+function isIpad(userAgent) {
+    return /macintosh/.test(userAgent) && 'ontouchend' in document;
+}
+
+function isDesktop() {
+    return !isMobileDevice && !isTabletDevice && !isIPadDevice;
+}
+
+function openURL(url, blank = false) {
+    blank ? window.open(url, '_blank') : (window.location.href = url);
+}
+
+function bytesToSize(bytes) {
+    let sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    if (bytes == 0) return '0 Byte';
+    let i = parseInt(Math.floor(Math.log(bytes) / Math.log(1024)));
+    return Math.round(bytes / Math.pow(1024, i), 2) + ' ' + sizes[i];
+}
+
+function setCookie(name, value, expDays) {
+    let date = new Date();
+    date.setTime(date.getTime() + expDays * 24 * 60 * 60 * 1000);
+    const expires = 'expires=' + date.toUTCString();
+    document.cookie = name + '=' + value + '; ' + expires + '; path=/';
+}
+
+function getCookie(cName) {
+    const name = cName + '=';
+    let cDecoded = document.cookie;
+    try {
+        cDecoded = decodeURIComponent(document.cookie);
+    } catch (error) {
+        console.warn('Malformed cookie encoding detected, using raw cookie string', error);
+    }
+    const cArr = cDecoded.split('; ');
+    let res;
+    cArr.forEach((val) => {
+        if (val.indexOf(name) === 0) res = val.substring(name.length);
+    });
+    return res;
+}
+
+function isHtml(str) {
+    var a = document.createElement('div');
+    a.innerHTML = str;
+    for (var c = a.childNodes, i = c.length; i--;) {
+        if (c[i].nodeType == 1) return true;
+    }
+    return false;
+}
+
+function handleClickOutside(targetElement, triggerElement, callback, minWidth = 0) {
+    document.addEventListener('click', (e) => {
+        if (minWidth && window.innerWidth > minWidth) return;
+        let el = e.target;
+        let shouldExclude = false;
+        while (el) {
+            if (el instanceof HTMLElement && (el === targetElement || el === triggerElement)) {
+                shouldExclude = true;
+                break;
+            }
+            el = el.parentElement;
+        }
+        if (!shouldExclude) callback();
+    });
+}
+
+function getId(id) {
+    return document.getElementById(id);
+}
+
+// ####################################################
+// SETTINGS EXTRA (buttons dropdown)
+// ####################################################
+
+function setupSettingsExtraDropdown() {
+    if (!settingsSplit || !settingsExtraDropdown || !settingsExtraToggle || !settingsExtraMenu) return;
+
+    // TODO improve me.....
+    if (BUTTONS.main.extraButton) {
+        show(settingsExtraDropdown);
+        show(settingsExtraMenu);
+    } else {
+        hide(settingsExtraDropdown);
+        hide(settingsExtraMenu);
+        elemDisplay(noExtraButtons, true);
+        settingsButton.style.borderRadius = '10px';
+    }
+
+    let showTimeout;
+    let hideTimeout;
+
+    function showMenu() {
+        clearTimeout(hideTimeout);
+        show(settingsExtraMenu);
+    }
+    function hideMenu() {
+        clearTimeout(showTimeout);
+        hide(settingsExtraMenu);
+    }
+
+    settingsExtraToggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        !settingsExtraMenu.classList.contains('hidden') ? hideMenu() : showMenu();
+    });
+
+    const supportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (supportsHover) {
+        let closeTimeout;
+        const cancelClose = () => {
+            if (!closeTimeout) return;
+            clearTimeout(closeTimeout);
+            closeTimeout = null;
+        };
+        const scheduleClose = () => {
+            cancelClose();
+            closeTimeout = setTimeout(() => hideMenu(), 180);
+        };
+        settingsExtraToggle.addEventListener('mouseenter', () => {
+            cancelClose();
+            showMenu();
+        });
+        settingsExtraToggle.addEventListener('mouseleave', scheduleClose);
+        settingsExtraMenu.addEventListener('mouseenter', cancelClose);
+        settingsExtraMenu.addEventListener('mouseleave', scheduleClose);
+    }
+
+    // Prevent closing when clicking inside the menu
+    settingsExtraMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!settingsExtraToggle.contains(e.target) && !settingsExtraMenu.contains(e.target)) {
+            hideMenu();
+        }
+    });
+
+    // Auto-hide group headers/dividers when all their buttons are hidden
+    updateSettingsExtraGroups();
+    const observer = new MutationObserver(updateSettingsExtraGroups);
+    settingsExtraMenu.querySelectorAll('button').forEach((btn) => {
+        observer.observe(btn, { attributes: true, attributeFilter: ['class', 'style'] });
+    });
+}
+
+function updateSettingsExtraGroups() {
+    settingsExtraMenu.querySelectorAll('.extra-menu-group').forEach((header) => {
+        const ids = (header.dataset.buttons || '').split(',');
+        const anyVisible = ids.some((id) => {
+            const btn = document.getElementById(id.trim());
+            return btn && !btn.classList.contains('hidden') && btn.style.display !== 'none';
+        });
+        header.style.display = anyVisible ? '' : 'none';
+    });
+    settingsExtraMenu.querySelectorAll('.extra-menu-divider').forEach((div) => {
+        let prev = div.previousElementSibling;
+        while (prev && !prev.classList.contains('extra-menu-group')) {
+            prev = prev.previousElementSibling;
+        }
+        let next = div.nextElementSibling;
+        while (next && !next.classList.contains('extra-menu-group')) {
+            next = next.nextElementSibling;
+        }
+        const prevVisible = prev && prev.style.display !== 'none';
+        const nextVisible = next && next.style.display !== 'none';
+        div.style.display = prevVisible && nextVisible ? '' : 'none';
+    });
+}
+
+// ####################################################
+// QUICK DEVICE SWITCH (Start Audio/Video dropdowns)
+// ####################################################
+
+function restoreSplitButtonsBorderRadius() {
+    document.querySelectorAll('#bottomButtons .split-btn').forEach((group) => {
+        group.querySelectorAll('button').forEach((button) => {
+            if (button.id != 'settingsExtraToggle' && button.id != 'settingsButton') {
+                button.style.setProperty('border-radius', '10px', 'important');
+            }
+        });
+        const toggle = group.querySelector('.device-dropdown-toggle');
+        if (toggle) toggle.style.setProperty('border-left', 'none', 'important');
+    });
+}
+
+function setupQuickDeviceSwitchDropdowns() {
+    // For now keep this feature only for desktop devices
+    if (!isDesktopDevice) {
+        restoreSplitButtonsBorderRadius();
+        return;
+    }
+
+    if (
+        !startVideoBtn ||
+        !startAudioBtn ||
+        !stopVideoBtn ||
+        !stopAudioBtn ||
+        !videoDropdown ||
+        !audioDropdown ||
+        !videoToggle ||
+        !audioToggle
+    ) {
+        return;
+    }
+
+    function syncVisibility() {
+        // Keep dropdown visible while either Start or Stop button is visible and the devices are usable
+        const showVideo =
+            isEnumerateVideoDevices &&
+            (!startVideoBtn.classList.contains('hidden') || !stopVideoBtn.classList.contains('hidden'));
+        const showAudio =
+            isEnumerateAudioDevices &&
+            (!startAudioBtn.classList.contains('hidden') || !stopAudioBtn.classList.contains('hidden'));
+        videoDropdown.classList.toggle('hidden', !showVideo);
+        audioDropdown.classList.toggle('hidden', !showAudio);
+    }
+
+    function createDeviceAudioMeter() {
+        const meter = document.createElement('span');
+        meter.className = 'device-menu-audio-meter';
+        const barEls = [];
+        for (let i = 0; i < 8; i++) {
+            const bar = document.createElement('span');
+            bar.className = 'device-meter-bar';
+            meter.appendChild(bar);
+            barEls.push(bar);
+        }
+        return { meter, barEls };
+    }
+
+    // Live audio input level meters shown next to each microphone in the audio device menu.
+    // Uses a single AudioContext and one analyser per device; runs only while the menu is open.
+    // The selected microphone is metered from the live mic track: Chrome (macOS) can't open a device
+    // that is already capturing with different audio processing (NotReadableError), and a second open
+    // capture would also pin the processing of the next mic re-capture.
+    const audioMeterManager = {
+        active: false,
+        rafId: null,
+        audioContext: null,
+        meters: new Map(), // deviceId -> { stream, track, shared, source, analyser, dataArray }
+        barTargets: new Map(), // deviceId -> [barEl, ...]
+        failed: new Set(), // devices that could not be opened, not retried until the menu reopens
+        pending: new Set(),
+        groupIds: new Map(),
+        holdSelected: false, // a mic switch is in progress: never open the selected device
+        lastRefresh: 0,
+
+        async ensureContext() {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            if (!this.audioContext || this.audioContext.state === 'closed') {
+                this.audioContext = new AC();
+            }
+            if (this.audioContext.state === 'suspended') {
+                try {
+                    await this.audioContext.resume();
+                } catch (err) {
+                    /* ignore */
+                }
+            }
+            return this.audioContext;
+        },
+
+        setBarTargets(entries) {
+            this.barTargets.clear();
+            entries.forEach(({ deviceId, barEls }) => {
+                if (deviceId) this.barTargets.set(deviceId, barEls);
+            });
+        },
+
+        async loadGroupIds() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                this.groupIds.clear();
+                devices
+                    .filter((d) => d.kind === 'audioinput' && d.deviceId)
+                    .forEach((d) => this.groupIds.set(d.deviceId, d.groupId));
+            } catch (err) {
+                /* ignore */
+            }
+        },
+
+        // The selected microphone, or the default/communications alias pointing to the same device
+        isSelectedMicrophone(deviceId) {
+            const selected = microphoneSelect?.value;
+            if (!selected) return false;
+            if (deviceId === selected) return true;
+            const aliases = ['default', 'communications'];
+            if (!aliases.includes(deviceId) && !aliases.includes(selected)) return false;
+            const groupId = this.groupIds.get(deviceId);
+            return !!groupId && groupId === this.groupIds.get(selected);
+        },
+
+        isMicrophoneOpen() {
+            return audio || this.holdSelected || rc.producerExist(RoomClient.mediaType.audio);
+        },
+
+        async start(entries) {
+            if (!isAudioContextSupported()) return;
+            this.active = true;
+            this.setBarTargets(entries);
+            await this.loadGroupIds();
+            await this.refresh();
+            if (this.active && !this.rafId) {
+                this.rafId = requestAnimationFrame(() => this.tick());
+            }
+        },
+
+        async refresh() {
+            this.lastRefresh = Date.now();
+            for (const deviceId of Array.from(this.barTargets.keys())) {
+                if (!this.active) return;
+                await this.syncMeter(deviceId);
+            }
+        },
+
+        async syncMeter(deviceId) {
+            if (this.pending.has(deviceId)) return;
+            const selected = this.isSelectedMicrophone(deviceId);
+            const liveTrack = selected ? rc.getMicrophoneInputTrack() : null;
+            const meter = this.meters.get(deviceId);
+            if (meter) {
+                const stale =
+                    meter.track.readyState === 'ended' ||
+                    (meter.shared ? meter.track !== liveTrack : selected && this.isMicrophoneOpen());
+                if (!stale) return;
+                this.release(deviceId);
+            }
+            if (selected && this.isMicrophoneOpen()) {
+                if (liveTrack) await this.addMeter(deviceId, new MediaStream([liveTrack]), liveTrack, true);
+                return;
+            }
+            if (this.failed.has(deviceId)) return;
+            this.pending.add(deviceId);
+            try {
+                await this.createMeter(deviceId);
+            } finally {
+                this.pending.delete(deviceId);
+            }
+        },
+
+        async createMeter(deviceId) {
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        deviceId: { exact: deviceId },
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false,
+                    },
+                });
+            } catch (err) {
+                this.failed.add(deviceId);
+                console.warn('Audio meter init failed for device', deviceId, err);
+                return;
+            }
+            // The menu closed, or this device became the open microphone, while the capture was starting
+            if (!this.active || (this.isSelectedMicrophone(deviceId) && this.isMicrophoneOpen())) {
+                stream.getTracks().forEach((t) => t.stop());
+                return;
+            }
+            const added = await this.addMeter(deviceId, stream, stream.getAudioTracks()[0], false);
+            if (!added) stream.getTracks().forEach((t) => t.stop());
+        },
+
+        async addMeter(deviceId, stream, track, shared) {
+            const ctx = await this.ensureContext();
+            if (!ctx || !this.active || !track || this.meters.has(deviceId)) return false;
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.6;
+            source.connect(analyser);
+            const dataArray = new Uint8Array(analyser.fftSize);
+            this.meters.set(deviceId, { stream, track, shared, source, analyser, dataArray });
+            return true;
+        },
+
+        // Shared meters only tap the live mic track: never stop it
+        release(deviceId) {
+            const meter = this.meters.get(deviceId);
+            if (!meter) return;
+            this.meters.delete(deviceId);
+            try {
+                meter.source.disconnect();
+            } catch (err) {
+                /* ignore */
+            }
+            if (!meter.shared) {
+                try {
+                    meter.stream.getTracks().forEach((t) => t.stop());
+                } catch (err) {
+                    /* ignore */
+                }
+            }
+        },
+
+        // Called before switching microphone from the menu, so the new mic is never already open for the meter
+        prepareMicrophoneSwitch(deviceId) {
+            if (audio || rc.producerExist(RoomClient.mediaType.audio)) this.holdSelected = true;
+            this.release(deviceId);
+        },
+
+        tick() {
+            if (!this.active) return;
+            // The live mic track changes on device switches and noise suppression re-captures
+            if (Date.now() - this.lastRefresh > 500) this.refresh();
+            this.barTargets.forEach((barEls, deviceId) => {
+                if (!this.meters.has(deviceId)) barEls.forEach((bar) => bar.classList.remove('active'));
+            });
+            this.meters.forEach((meter, deviceId) => {
+                const barEls = this.barTargets.get(deviceId);
+                if (!barEls || !barEls.length) return;
+                meter.analyser.getByteTimeDomainData(meter.dataArray);
+                let sum = 0;
+                for (let i = 0; i < meter.dataArray.length; i++) {
+                    const v = (meter.dataArray[i] - 128) / 128;
+                    sum += v * v;
+                }
+                const rms = Math.sqrt(sum / meter.dataArray.length);
+                const level = Math.min(1, rms * 3.5);
+                const activeBars = Math.round(level * barEls.length);
+                barEls.forEach((bar, i) => bar.classList.toggle('active', i < activeBars));
+            });
+            this.rafId = requestAnimationFrame(() => this.tick());
+        },
+
+        stop() {
+            this.active = false;
+            if (this.rafId) {
+                cancelAnimationFrame(this.rafId);
+                this.rafId = null;
+            }
+            Array.from(this.meters.keys()).forEach((deviceId) => this.release(deviceId));
+            this.barTargets.clear();
+            this.failed.clear();
+            this.holdSelected = false;
+            if (this.audioContext && this.audioContext.state !== 'closed') {
+                try {
+                    this.audioContext.close();
+                } catch (err) {
+                    /* ignore */
+                }
+            }
+            this.audioContext = null;
+        },
+    };
+
+    function appendMenuHeader(menuEl, iconClass, title) {
+        const header = document.createElement('div');
+        header.className = 'device-menu-header';
+
+        const icon = document.createElement('i');
+        icon.className = iconClass;
+
+        const text = document.createElement('span');
+        text.textContent = title;
+
+        header.appendChild(icon);
+        header.appendChild(text);
+        menuEl.appendChild(header);
+    }
+
+    function appendMenuDivider(menuEl) {
+        const divider = document.createElement('div');
+        divider.className = 'device-menu-divider';
+        menuEl.appendChild(divider);
+    }
+
+    function appendMenuToggle(menuEl, id, labelText, sourceControl, changeHandler = null, iconClass = null) {
+        const toggleRow = document.createElement('div');
+        toggleRow.className = 'device-menu-toggle-row';
+
+        const label = document.createElement('label');
+        label.className = 'title';
+        label.htmlFor = id;
+        if (iconClass) {
+            const icon = document.createElement('i');
+            icon.className = iconClass;
+            icon.setAttribute('aria-hidden', 'true');
+            label.appendChild(icon);
+        }
+        label.appendChild(document.createTextNode(labelText));
+
+        const switchDiv = document.createElement('div');
+        switchDiv.className = 'form-check form-switch form-switch-md title';
+
+        const checkbox = document.createElement('input');
+        checkbox.id = id;
+        checkbox.type = 'checkbox';
+        checkbox.className = 'form-check-input';
+        checkbox.checked = typeof sourceControl === 'boolean' ? sourceControl : sourceControl.checked;
+        checkbox.addEventListener('change', async () => {
+            if (changeHandler) {
+                await changeHandler(checkbox.checked);
+                return;
+            }
+            sourceControl.checked = checkbox.checked;
+            sourceControl.dispatchEvent(new Event('change'));
+        });
+
+        switchDiv.appendChild(checkbox);
+        toggleRow.appendChild(label);
+        toggleRow.appendChild(switchDiv);
+        menuEl.appendChild(toggleRow);
+    }
+
+    // The menus stay open after picking a device; actions that open another panel close them explicitly
+    function hideDeviceMenu(toggleEl) {
+        bootstrap.Dropdown.getInstance(toggleEl)?.hide();
+    }
+
+    // Quick "for all" moderation shortcut, same action and permission as the participants list
+    function appendMenuModerationAction(menuEl, toggleEl, action, iconClass, label) {
+        if (isRulesActive && !isPresenter) return;
+
+        appendMenuDivider(menuEl);
+        appendMenuHeader(menuEl, 'fas fa-user-shield', 'Moderation');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'device-menu-action-btn';
+        const icon = document.createElement('i');
+        icon.className = iconClass;
+        btn.appendChild(icon);
+        btn.appendChild(document.createTextNode(` ${label}`));
+        btn.addEventListener('click', () => {
+            hideDeviceMenu(toggleEl);
+            rc.peerAction('me', socket.id, action, true, true);
+        });
+        menuEl.appendChild(btn);
+    }
+
+    function appendSelectOptions(menuEl, selectEl, emptyLabel, rebuildFn, meterCollector) {
+        if (!selectEl) return;
+
+        const options = Array.from(selectEl.options || []).filter((o) => o && o.value);
+        if (options.length === 0) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.disabled = true;
+            btn.textContent = emptyLabel;
+            menuEl.appendChild(btn);
+            return;
+        }
+
+        options.forEach((opt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+
+            const isSelected = opt.value === selectEl.value;
+            const label = opt.textContent || opt.label || opt.value;
+
+            btn.replaceChildren();
+            if (isSelected) {
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-check';
+                btn.appendChild(icon);
+            } else {
+                const spacer = document.createElement('span');
+                spacer.style.display = 'inline-block';
+                spacer.style.width = '1.25em';
+                btn.appendChild(spacer);
+            }
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'device-menu-label';
+            labelSpan.textContent = isSelected ? ` ${label}` : label;
+            btn.appendChild(labelSpan);
+
+            // Live audio input level meter (microphones only)
+            if (meterCollector) {
+                const { meter, barEls } = createDeviceAudioMeter();
+                btn.appendChild(meter);
+                meterCollector.push({ deviceId: opt.value, barEls });
+            }
+
+            btn.addEventListener('click', () => {
+                if (selectEl.value === opt.value) return;
+                if (meterCollector) audioMeterManager.prepareMicrophoneSwitch(opt.value);
+                selectEl.value = opt.value;
+                selectEl.dispatchEvent(new Event('change'));
+            });
+
+            menuEl.appendChild(btn);
+        });
+    }
+
+    // Background picker in the video dropdown: Off / Blur / Image, plus a thumbnail grid while Image is active
+    let videoMenuBackgroundBusy = false;
+    let videoMenuBackgroundScrollTop = 0;
+    let videoMenuBackgroundFileInput = null;
+    // "Image" was chosen: show the image grid without applying any image until one is picked
+    let videoMenuBackgroundImagePicker = false;
+
+    function getVideoMenuBackgroundMode() {
+        if (videoMenuBackgroundImagePicker) return 'image';
+        if (virtualBackgroundBlurLevel) return 'blur';
+        if (virtualBackgroundSelectedImage) return 'image';
+        if (virtualBackgroundTransparent) return 'transparent';
+        return 'off';
+    }
+
+    async function setVideoMenuBackground(blurLevel = null, imageUrl = null) {
+        if (videoMenuBackgroundBusy) return;
+        videoMenuBackgroundBusy = true;
+        if (!imageUrl) videoMenuBackgroundImagePicker = false;
+        buildVideoMenu();
+        try {
+            await rc.applyVirtualBackground(blurLevel, imageUrl, null);
+        } catch (error) {
+            console.error('Unable to change camera background', error);
+        } finally {
+            videoMenuBackgroundBusy = false;
+            buildVideoMenu();
+        }
+    }
+
+    function getVideoMenuBackgroundFileInput() {
+        if (videoMenuBackgroundFileInput) return videoMenuBackgroundFileInput;
+        // Kept outside the menu so rebuilding the menu while the file picker is open does not drop the selection
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*,video/*';
+        fileInput.style.display = 'none';
+        fileInput.addEventListener('change', async () => {
+            const files = Array.from(fileInput.files || []);
+            fileInput.value = '';
+            await uploadVideoMenuBackground(files);
+        });
+        document.body.appendChild(fileInput);
+        videoMenuBackgroundFileInput = fileInput;
+        return fileInput;
+    }
+
+    async function uploadVideoMenuBackground(files) {
+        if (typeof rc.uploadVirtualBackgroundImages !== 'function') return;
+        const images = await rc.uploadVirtualBackgroundImages(files);
+        const lastImage = images?.[images.length - 1];
+        if (lastImage) await setVideoMenuBackground(null, lastImage);
+    }
+
+    function appendVideoMenuBackgroundOption(sectionEl, label, selected, clickHandler) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = videoMenuBackgroundBusy;
+
+        if (selected) {
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-check';
+            btn.appendChild(icon);
+        } else {
+            const spacer = document.createElement('span');
+            spacer.style.display = 'inline-block';
+            spacer.style.width = '1.25em';
+            btn.appendChild(spacer);
+        }
+
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'device-menu-label';
+        labelSpan.textContent = selected ? ` ${label}` : label;
+        btn.appendChild(labelSpan);
+
+        btn.addEventListener('click', () => {
+            if (!selected) clickHandler();
+        });
+        sectionEl.appendChild(btn);
+    }
+
+    function appendVideoMenuBackgroundGrid(sectionEl) {
+        const grid = document.createElement('div');
+        grid.className = 'device-menu-bg-grid';
+        grid.setAttribute('role', 'group');
+        grid.setAttribute('aria-label', 'Background image');
+
+        const createCard = (selected, clickHandler) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'device-menu-bg-card';
+            card.disabled = videoMenuBackgroundBusy;
+            card.classList.toggle('active', selected);
+            card.setAttribute('aria-pressed', String(selected));
+            card.addEventListener('click', () => {
+                if (!selected) clickHandler();
+            });
+            grid.appendChild(card);
+            return card;
+        };
+
+        const createIconCard = (iconClass, label, selected, clickHandler) => {
+            const card = createCard(selected, clickHandler);
+            const icon = document.createElement('i');
+            icon.className = iconClass;
+            icon.setAttribute('aria-hidden', 'true');
+            const span = document.createElement('span');
+            span.textContent = label;
+            card.append(icon, span);
+            return card;
+        };
+
+        const createImageCard = (imageUrl) => {
+            const card = createCard(imageUrl === virtualBackgroundSelectedImage, () =>
+                setVideoMenuBackground(null, imageUrl)
+            );
+            const isVideo = VirtualBackground.isVideoUrl(imageUrl);
+            card.setAttribute('aria-label', isVideo ? 'Background video' : 'Background image');
+            const img = document.createElement('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            VirtualBackground.setThumbnail(img, imageUrl);
+            card.appendChild(img);
+            if (isVideo) {
+                const play = document.createElement('i');
+                play.className = 'fas fa-play device-menu-bg-play';
+                play.setAttribute('aria-hidden', 'true');
+                card.appendChild(play);
+            }
+        };
+
+        createIconCard('fas fa-ban', 'None', false, () => setVideoMenuBackground());
+
+        if (typeof rc.uploadVirtualBackgroundImages === 'function') {
+            createIconCard('fas fa-upload', 'Upload', false, () => getVideoMenuBackgroundFileInput().click());
+        }
+
+        // Same images as Settings > Background: presets, then uploaded images
+        const customImages = rc.virtualBackgroundCustomImages || [];
+        const images = [...new Set([...getVirtualBackgroundPresets(), ...customImages])];
+        // The active image may be missing from both lists (e.g. restored from a previous session)
+        const currentImage = virtualBackgroundSelectedImage;
+        if (currentImage && !images.includes(currentImage)) images.unshift(currentImage);
+        images.forEach(createImageCard);
+
+        grid.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            grid.classList.add('drag-over');
+        });
+        grid.addEventListener('dragleave', () => grid.classList.remove('drag-over'));
+        grid.addEventListener('drop', (event) => {
+            event.preventDefault();
+            grid.classList.remove('drag-over');
+            if (!videoMenuBackgroundBusy) uploadVideoMenuBackground(Array.from(event.dataTransfer?.files || []));
+        });
+
+        sectionEl.appendChild(grid);
+    }
+
+    function appendVideoMenuBackground(menuEl) {
+        const section = document.createElement('div');
+        section.id = 'deviceMenuBackground';
+        section.setAttribute('aria-busy', String(videoMenuBackgroundBusy));
+        // Keep the dropdown open while picking a background
+        section.addEventListener('click', (event) => event.stopPropagation());
+
+        const mode = getVideoMenuBackgroundMode();
+
+        appendMenuHeader(section, 'fas fa-image', 'Background');
+        appendVideoMenuBackgroundOption(section, 'Off', mode === 'off', () => setVideoMenuBackground());
+        appendVideoMenuBackgroundOption(section, 'Blur', mode === 'blur', () => setVideoMenuBackground(20));
+        appendVideoMenuBackgroundOption(section, 'Image', mode === 'image', () => {
+            videoMenuBackgroundImagePicker = true;
+            buildVideoMenu();
+        });
+
+        if (mode === 'image') appendVideoMenuBackgroundGrid(section);
+
+        menuEl.appendChild(section);
+        restoreVideoMenuBackgroundScroll(section);
+    }
+
+    // Rebuilding the menu after each pick would otherwise jump the grid back to the top
+    function restoreVideoMenuBackgroundScroll(section) {
+        const grid = section.querySelector('.device-menu-bg-grid');
+        if (!grid) return;
+        grid.addEventListener('scroll', () => (videoMenuBackgroundScrollTop = grid.scrollTop), { passive: true });
+        // Menu built while closed: nothing to measure, keep the saved position for the next open
+        if (!grid.clientHeight) return;
+        grid.scrollTop = videoMenuBackgroundScrollTop;
+        const active = grid.querySelector('.device-menu-bg-card.active');
+        if (active) {
+            const gridRect = grid.getBoundingClientRect();
+            const activeRect = active.getBoundingClientRect();
+            if (activeRect.top < gridRect.top || activeRect.bottom > gridRect.bottom) {
+                grid.scrollTop += activeRect.top - gridRect.top - (gridRect.height - activeRect.height) / 2;
+            }
+        }
+        videoMenuBackgroundScrollTop = grid.scrollTop;
+    }
+
+    function buildVideoMenu() {
+        if (!videoMenu || !videoSelect) return;
+        videoMenu.innerHTML = '';
+
+        appendMenuHeader(videoMenu, 'fas fa-video', 'Cameras');
+        appendSelectOptions(videoMenu, videoSelect, 'No cameras found', buildVideoMenu);
+
+        if (isVideoEffectsAvailable() && !rc.getModerator().video_cant_unhide) {
+            appendMenuDivider(videoMenu);
+            // Quick switch, also in Settings > Visual effects
+            appendMenuToggle(
+                videoMenu,
+                'deviceMenuAutoFraming',
+                'Auto framing',
+                !!videoEffects.autoFraming,
+                async (enabled) => {
+                    await getVideoEffectsPanel()?.setAutoFraming(enabled);
+                    const menuSwitch = getId('deviceMenuAutoFraming');
+                    if (menuSwitch) menuSwitch.checked = !!videoEffects.autoFraming;
+                },
+                'fas fa-expand'
+            );
+            appendMenuDivider(videoMenu);
+        } else {
+            appendMenuDivider(videoMenu);
+        }
+
+        const visualEffectsMerged = isVisualEffectsMerged() && isVideoEffectsAvailable();
+
+        if (isVirtualBackgroundAvailable()) {
+            appendVideoMenuBackground(videoMenu);
+            appendMenuDivider(videoMenu);
+        }
+
+        // Full picker: low blur, transparent, image from URL and managing uploaded images
+        if (isVirtualBackgroundAvailable() && !visualEffectsMerged) {
+            const virtualBgBtn = document.createElement('button');
+            virtualBgBtn.type = 'button';
+            virtualBgBtn.className = 'device-menu-action-btn';
+            const virtualBgIcon = document.createElement('i');
+            virtualBgIcon.className = 'fas fa-image';
+            virtualBgBtn.appendChild(virtualBgIcon);
+            virtualBgBtn.appendChild(document.createTextNode(' Choose Background...'));
+            virtualBgBtn.addEventListener('click', () => {
+                hideDeviceMenu(videoToggle);
+                rc.toggleMySettings();
+                setTimeout(() => {
+                    tabVirtualBackgroundBtn.click();
+                }, 100);
+            });
+            videoMenu.appendChild(virtualBgBtn);
+        }
+
+        if (isVideoEffectsAvailable() && !rc.getModerator().video_cant_unhide) {
+            const effectsBtn = document.createElement('button');
+            effectsBtn.type = 'button';
+            effectsBtn.className = 'device-menu-action-btn';
+            const effectsIcon = document.createElement('i');
+            effectsIcon.className = 'fas fa-wand-magic-sparkles';
+            effectsBtn.appendChild(effectsIcon);
+            effectsBtn.appendChild(document.createTextNode(' Visual effects...'));
+            effectsBtn.addEventListener('click', () => {
+                hideDeviceMenu(videoToggle);
+                openVideoEffectsSettings();
+            });
+            videoMenu.appendChild(effectsBtn);
+        }
+
+        // Add settings button
+        const settingsBtn = document.createElement('button');
+        settingsBtn.type = 'button';
+        settingsBtn.className = 'device-menu-action-btn';
+        const settingsIcon = document.createElement('i');
+        settingsIcon.className = 'fas fa-cog';
+        settingsBtn.appendChild(settingsIcon);
+        settingsBtn.appendChild(document.createTextNode(' Open Video Settings'));
+        settingsBtn.addEventListener('click', () => {
+            hideDeviceMenu(videoToggle);
+            rc.toggleMySettings();
+            // Simulate tab click to open video devices tab
+            setTimeout(() => {
+                tabVideoDevicesBtn.click();
+            }, 100);
+        });
+        videoMenu.appendChild(settingsBtn);
+
+        // Video AI button (mirror the Video AI settings tab: show only when that tab is visible)
+        const videoAITabBtn = getId('tabVideoAIBtn');
+        const videoAITabVisible =
+            VideoAI.enabled &&
+            videoAITabBtn &&
+            !videoAITabBtn.classList.contains('hidden') &&
+            videoAITabBtn.style.display !== 'none';
+        if (videoAITabVisible) {
+            appendMenuDivider(videoMenu);
+            const videoAIBtn = document.createElement('button');
+            videoAIBtn.type = 'button';
+            videoAIBtn.className = 'device-menu-action-btn';
+            const videoAIIcon = document.createElement('i');
+            videoAIIcon.className = 'fas fa-robot';
+            videoAIBtn.appendChild(videoAIIcon);
+            videoAIBtn.appendChild(document.createTextNode(' Open Video AI'));
+            videoAIBtn.addEventListener('click', () => {
+                hideDeviceMenu(videoToggle);
+                rc.toggleMySettings();
+                // Simulate tab click to open video AI tab
+                setTimeout(() => {
+                    tabVideoAIBtn.click();
+                }, 100);
+            });
+            videoMenu.appendChild(videoAIBtn);
+        }
+
+        appendMenuModerationAction(videoMenu, videoToggle, 'hide', 'fas fa-video-slash', 'Hide all participants');
+    }
+
+    function buildAudioMenu() {
+        if (!audioMenu) return;
+
+        audioMenu.innerHTML = '';
+
+        appendMenuHeader(audioMenu, 'fas fa-microphone', 'Microphones');
+        const audioMeterEntries = [];
+        appendSelectOptions(audioMenu, microphoneSelect, 'No microphones found', buildAudioMenu, audioMeterEntries);
+        if (audioMeterManager.active) audioMeterManager.start(audioMeterEntries);
+
+        const showNoiseSuppression = BUTTONS.settings.customNoiseSuppression && rc.isRNNoiseSupported;
+        const showPushToTalk = BUTTONS.settings.pushToTalk;
+        const showDominantSpeakerFocus = rc.dominantSpeaker;
+
+        if (showNoiseSuppression || showPushToTalk || showDominantSpeakerFocus) {
+            appendMenuDivider(audioMenu);
+            appendMenuHeader(audioMenu, 'fas fa-ear-listen', 'Microphone Controls');
+
+            if (showNoiseSuppression) {
+                appendMenuToggle(audioMenu, 'deviceMenuNoiseSuppression', 'Noise cancellation', switchNoiseSuppression);
+            }
+            if (showPushToTalk) {
+                appendMenuToggle(audioMenu, 'deviceMenuPushToTalk', 'Push to talk', switchPushToTalk);
+            }
+            if (showDominantSpeakerFocus) {
+                appendMenuToggle(
+                    audioMenu,
+                    'deviceMenuDominantSpeakerFocus',
+                    'Speaker Focus',
+                    switchDominantSpeakerFocus
+                );
+            }
+        }
+
+        appendMenuDivider(audioMenu);
+
+        appendMenuHeader(audioMenu, 'fas fa-volume-high', 'Speakers');
+        if (!speakerSelect || speakerSelect.disabled) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.disabled = true;
+            btn.textContent = 'Speaker selection not supported';
+            audioMenu.appendChild(btn);
+        } else {
+            appendSelectOptions(audioMenu, speakerSelect, 'No speakers found', buildAudioMenu);
+        }
+
+        // Master output volume
+        const volumeRow = document.createElement('div');
+        volumeRow.className = 'device-menu-volume-row';
+
+        const volumeIcon = document.createElement('i');
+        volumeIcon.className = 'fas fa-volume-high';
+        volumeRow.appendChild(volumeIcon);
+
+        const volumeSlider = document.createElement('input');
+        volumeSlider.id = 'deviceMenuSpeakerVolume';
+        volumeSlider.className = 'output-volume-slider';
+        volumeSlider.type = 'range';
+        volumeSlider.min = '0';
+        volumeSlider.max = '100';
+        volumeSlider.step = '1';
+        volumeSlider.value = speakerVolume ? speakerVolume.value : 100;
+        volumeRow.appendChild(volumeSlider);
+
+        const volumeValue = document.createElement('span');
+        volumeValue.id = 'deviceMenuSpeakerVolumeValue';
+        volumeValue.className = 'output-volume-value';
+        volumeValue.textContent = `${volumeSlider.value}%`;
+        volumeRow.appendChild(volumeValue);
+
+        volumeSlider.addEventListener('input', () => {
+            setSpeakerVolume(volumeSlider.value);
+        });
+        volumeSlider.addEventListener('change', () => {
+            localStorageSettings.speaker_volume = Number(volumeSlider.value);
+            lS.setSettings(localStorageSettings);
+        });
+
+        audioMenu.appendChild(volumeRow);
+
+        // Add action buttons
+        appendMenuDivider(audioMenu);
+
+        // Test speaker button
+        const testBtn = document.createElement('button');
+        testBtn.type = 'button';
+        testBtn.className = 'device-menu-action-btn';
+        const testIcon = document.createElement('i');
+        testIcon.className = 'fa-solid fa-circle-play';
+        testBtn.appendChild(testIcon);
+        testBtn.appendChild(document.createTextNode(' Test Speaker'));
+        testBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            playSpeaker(speakerSelect?.value, 'speaker');
+        });
+        audioMenu.appendChild(testBtn);
+
+        // Settings button
+        const settingsBtn = document.createElement('button');
+        settingsBtn.type = 'button';
+        settingsBtn.className = 'device-menu-action-btn';
+        const settingsIcon = document.createElement('i');
+        settingsIcon.className = 'fas fa-cog';
+        settingsBtn.appendChild(settingsIcon);
+        settingsBtn.appendChild(document.createTextNode(' Open Audio Settings'));
+        settingsBtn.addEventListener('click', () => {
+            hideDeviceMenu(audioToggle);
+            rc.toggleMySettings();
+            // Simulate tab click to open audio devices tab
+            setTimeout(() => {
+                tabAudioDevicesBtn.click();
+            }, 100);
+        });
+        audioMenu.appendChild(settingsBtn);
+
+        appendMenuModerationAction(audioMenu, audioToggle, 'mute', 'fas fa-microphone-slash', 'Mute all participants');
+    }
+
+    function rebuildVideoMenu() {
+        // Debounce rebuilds to prevent interference with selection
+        clearTimeout(rebuildVideoMenu.timeoutId);
+        rebuildVideoMenu.timeoutId = setTimeout(() => {
+            buildVideoMenu();
+        }, 10);
+    }
+
+    function rebuildAudioMenu() {
+        // Debounce rebuilds to prevent interference with selection
+        clearTimeout(rebuildAudioMenu.timeoutId);
+        rebuildAudioMenu.timeoutId = setTimeout(() => {
+            buildAudioMenu();
+        }, 10);
+    }
+
+    // Build menus when opening (click or hover)
+    videoDropdown.addEventListener('click', rebuildVideoMenu);
+    audioDropdown.addEventListener('click', rebuildAudioMenu);
+    videoToggle.addEventListener('mouseenter', rebuildVideoMenu);
+    audioToggle.addEventListener('mouseenter', rebuildAudioMenu);
+
+    // Closing the menu without picking an image drops the pending "Image" choice
+    videoDropdown.addEventListener('hidden.bs.dropdown', () => {
+        if (!videoMenuBackgroundImagePicker) return;
+        videoMenuBackgroundImagePicker = false;
+        rebuildVideoMenu();
+    });
+
+    // Live audio input level meters: run only while the audio menu is open
+    audioDropdown.addEventListener('shown.bs.dropdown', () => {
+        audioMeterManager.active = true;
+        buildAudioMenu();
+    });
+    audioDropdown.addEventListener('hidden.bs.dropdown', () => {
+        audioMeterManager.stop();
+    });
+
+    // Keep UI synced when settings panel changes device
+    if (videoSelect) videoSelect.addEventListener('change', rebuildVideoMenu);
+    if (microphoneSelect) microphoneSelect.addEventListener('change', rebuildAudioMenu);
+    if (speakerSelect) speakerSelect.addEventListener('change', rebuildAudioMenu);
+    [
+        [switchNoiseSuppression, 'deviceMenuNoiseSuppression'],
+        [switchPushToTalk, 'deviceMenuPushToTalk'],
+        [switchDominantSpeakerFocus, 'deviceMenuDominantSpeakerFocus'],
+    ].forEach(([settingsSwitch, menuSwitchId]) => {
+        settingsSwitch.addEventListener('change', () => {
+            const menuSwitch = getId(menuSwitchId);
+            if (menuSwitch) menuSwitch.checked = settingsSwitch.checked;
+        });
+    });
+
+    // Keep arrow buttons visible only when Start buttons are visible
+    syncVisibility();
+    const observer = new MutationObserver(syncVisibility);
+    observer.observe(startVideoBtn, { attributes: true, attributeFilter: ['class', 'data-media-unavailable'] });
+    observer.observe(startAudioBtn, { attributes: true, attributeFilter: ['class', 'data-media-unavailable'] });
+    observer.observe(stopVideoBtn, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(stopAudioBtn, { attributes: true, attributeFilter: ['class'] });
+
+    // Re-enumerate & refresh lists on hardware changes
+    if (navigator.mediaDevices) {
+        let deviceChangeFrame;
+        let lastChangeTime = 0;
+
+        navigator.mediaDevices.addEventListener('devicechange', async () => {
+            const now = Date.now();
+
+            // Debounce: ignore rapid-fire changes
+            if (now - lastChangeTime < 1000) return;
+            lastChangeTime = now;
+
+            if (deviceChangeFrame) cancelAnimationFrame(deviceChangeFrame);
+
+            deviceChangeFrame = requestAnimationFrame(async () => {
+                console.log('🔄 Audio devices changed - refreshing...');
+                // Give OS time to finish routing (especially important on mobile)
+                await new Promise((resolve) => setTimeout(resolve, isMobileDevice ? 1500 : 500));
+                try {
+                    await refreshMyAudioVideoDevices();
+                } catch (err) {
+                    console.warn('Device refresh failed:', err);
+                }
+                setTimeout(() => {
+                    rebuildVideoMenu();
+                    rebuildAudioMenu();
+                }, 50);
+            });
+        });
+    }
+}
+
+// ####################################################
+// HANDLE WHITEBOARD
+// ####################################################
+
+function toggleWhiteboard() {
+    if (!wbIsOpen) rc.sound('open');
+    whiteboardCenter();
+    whiteboard.classList.toggle('show');
+    wbIsOpen = !wbIsOpen;
+}
+
+function whiteboardCenter() {
+    whiteboard.style.top = '50%';
+    whiteboard.style.left = '50%';
+    whiteboard.style.transform = 'translate(-50%, -50%)';
+}
+
+function setupWhiteboard() {
+    setupWhiteboardCanvas();
+    setupWhiteboardCanvasSize();
+    setupWhiteboardLocalListeners();
+    setupWhiteboardShortcuts();
+    setupWhiteboardDragAndDrop();
+    setupWhiteboardResizeListener();
+}
+
+function setupWhiteboardCanvas() {
+    wbCanvas = new fabric.Canvas('wbCanvas');
+    wbCanvas.freeDrawingBrush.color = '#FFFFFF';
+    wbCanvas.freeDrawingBrush.width = 3;
+    whiteboardIsPencilMode(true);
+}
+
+function setupWhiteboardCanvasSize() {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    const containerPadding = isMobileDevice ? 10 : 20;
+    const headerHeight = isMobileDevice ? 40 : 60;
+    const extraMargin = 20;
+
+    const availableWidth = viewportWidth - containerPadding - extraMargin;
+    const availableHeight = viewportHeight - containerPadding - headerHeight - extraMargin;
+
+    const scaleX = availableWidth / wbReferenceWidth;
+    const scaleY = availableHeight / wbReferenceHeight;
+    const scale = Math.min(scaleX, scaleY);
+
+    const canvasWidth = wbReferenceWidth * scale;
+    const canvasHeight = wbReferenceHeight * scale;
+
+    wbCanvas.setWidth(canvasWidth);
+    wbCanvas.setHeight(canvasHeight);
+    wbCanvas.setZoom(scale);
+
+    setWhiteboardSize(canvasWidth + containerPadding, canvasHeight + headerHeight + containerPadding);
+
+    whiteboardCenter();
+
+    wbCanvas.calcOffset();
+    wbCanvas.renderAll();
+    wbRepositionParticipantLabels();
+}
+
+function setWhiteboardSize(w, h) {
+    document.documentElement.style.setProperty('--wb-width', `${w}px`);
+    document.documentElement.style.setProperty('--wb-height', `${h}px`);
+}
+
+function setupWhiteboardResizeListener() {
+    let resizeFrame;
+    window.addEventListener('resize', () => {
+        if (resizeFrame) cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(() => {
+            if (wbCanvas && wbIsOpen) {
+                setupWhiteboardCanvasSize();
+            }
+        });
+    });
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+            if (wbCanvas && wbIsOpen) {
+                setupWhiteboardCanvasSize();
+            }
+        }, 300);
+    });
+}
+
+function drawCanvasGrid() {
+    // Use reference dimensions for grid, zoom will handle scaling
+    const width = wbReferenceWidth;
+    const height = wbReferenceHeight;
+
+    removeCanvasGrid();
+
+    // Draw vertical lines
+    for (let i = 0; i <= width; i += wbGridSize) {
+        wbGridLines.push(createGridLine(i, 0, i, height));
+    }
+    // Draw horizontal lines
+    for (let i = 0; i <= height; i += wbGridSize) {
+        wbGridLines.push(createGridLine(0, i, width, i));
+    }
+
+    // Create a group for grid lines and send it to the back
+    const gridGroup = new fabric.Group(wbGridLines, { selectable: false, evented: false });
+    wbCanvas.add(gridGroup);
+    gridGroup.sendToBack();
+    wbCanvas.renderAll();
+    setWhiteboardControlState(whiteboardGridBtn, true);
+}
+
+function createGridLine(x1, y1, x2, y2) {
+    return new fabric.Line([x1, y1, x2, y2], {
+        stroke: wbStroke,
+        selectable: false,
+        evented: false,
+    });
+}
+
+function removeCanvasGrid() {
+    const gridGroup = wbGridLines[0]?.group;
+    wbGridLines.forEach((line) => {
+        line.set({ stroke: wbGridVisible ? wbStroke : 'rgba(255, 255, 255, 0)' });
+        wbCanvas.remove(line);
+    });
+    if (gridGroup) wbEmitObjectUpsert(gridGroup);
+    wbGridLines = [];
+    wbCanvas.renderAll();
+    setWhiteboardControlState(whiteboardGridBtn, false);
+}
+
+function toggleCanvasGrid() {
+    wbGridVisible = !wbGridVisible;
+    wbGridVisible ? drawCanvasGrid() : removeCanvasGrid();
+}
+
+function setWhiteboardBgColor(color) {
+    let data = {
+        peer_name: peer_name,
+        action: 'bgcolor',
+        color: color,
+    };
+    whiteboardAction(data);
+}
+
+function whiteboardResetAllMode() {
+    whiteboardIsPencilMode(false);
+    whiteboardIsVanishingMode(false);
+    whiteboardIsObjectMode(false);
+    whiteboardIsEraserMode(false);
+}
+
+function setWhiteboardControlState(button, isActive) {
+    button.classList.toggle('is-active', isActive);
+    button.setAttribute('aria-pressed', String(isActive));
+}
+
+function whiteboardIsPencilMode(status) {
+    wbCanvas.isDrawingMode = status;
+    wbIsPencil = status;
+    setWhiteboardControlState(whiteboardPencilBtn, wbIsPencil);
+}
+
+function whiteboardIsVanishingMode(status) {
+    wbCanvas.isDrawingMode = status;
+    wbIsVanishing = status;
+    wbCanvas.freeDrawingBrush.color = wbIsVanishing ? 'yellow' : wbDrawingColorEl.value;
+    setWhiteboardControlState(whiteboardVanishingBtn, wbIsVanishing);
+}
+
+function whiteboardIsObjectMode(status) {
+    wbIsObject = status;
+    setWhiteboardControlState(whiteboardObjectBtn, status);
+}
+
+function whiteboardIsEraserMode(status) {
+    wbIsEraser = status;
+    setWhiteboardControlState(whiteboardEraserBtn, wbIsEraser);
+}
+
+function whiteboardAddObj(type) {
+    wbCanvas.freeDrawingBrush.color = wbDrawingColorEl.value;
+
+    switch (type) {
+        case 'imgUrl':
+            Swal.fire({
+                background: swalBackground,
+                title: 'Image URL',
+                input: 'text',
+                showCancelButton: true,
+                confirmButtonText: 'OK',
+                showClass: { popup: 'animate__animated animate__fadeInDown' },
+                hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    let wbCanvasImgURL = result.value;
+                    if (isImageURL(wbCanvasImgURL)) {
+                        fabric.Image.fromURL(wbCanvasImgURL, function (myImg) {
+                            addWbCanvasObj(myImg);
+                        });
+                    } else {
+                        userLog('error', 'The URL is not a valid image', 'top-end');
+                    }
+                }
+            });
+            break;
+        case 'imgFile':
+            setupFileSelection('Select the image', wbImageInput, renderImageToCanvas);
+            break;
+        case 'pdfFile':
+            setupFileSelection('Select the PDF', wbPdfInput, renderPdfToCanvas);
+            break;
+        case 'text':
+            const text = new fabric.IText('Lorem Ipsum', {
+                top: 0,
+                left: 0,
+                fontFamily: 'Montserrat',
+                fill: wbCanvas.freeDrawingBrush.color,
+                strokeWidth: wbCanvas.freeDrawingBrush.width,
+                stroke: wbCanvas.freeDrawingBrush.color,
+            });
+            addWbCanvasObj(text);
+            break;
+        case 'stickyNote':
+            createStickyNote();
+            break;
+        case 'line':
+            const line = new fabric.Line([50, 100, 200, 200], {
+                top: 0,
+                left: 0,
+                fill: wbCanvas.freeDrawingBrush.color,
+                strokeWidth: wbCanvas.freeDrawingBrush.width,
+                stroke: wbCanvas.freeDrawingBrush.color,
+            });
+            addWbCanvasObj(line);
+            break;
+        case 'arrow':
+            const arrowColor = wbCanvas.freeDrawingBrush.color;
+            const arrow = new fabric.Group(
+                [
+                    new fabric.Line([0, 30, 180, 30], {
+                        stroke: arrowColor,
+                        strokeWidth: wbCanvas.freeDrawingBrush.width,
+                    }),
+                    new fabric.Triangle({
+                        left: 180,
+                        top: 30,
+                        width: 24,
+                        height: 28,
+                        fill: arrowColor,
+                        originX: 'center',
+                        originY: 'center',
+                        angle: 90,
+                    }),
+                ],
+                { left: 100, top: 100 }
+            );
+            addWbCanvasObj(arrow);
+            break;
+        case 'circle':
+            const circle = new fabric.Circle({
+                radius: 50,
+                fill: 'transparent',
+                stroke: wbCanvas.freeDrawingBrush.color,
+                strokeWidth: wbCanvas.freeDrawingBrush.width,
+            });
+            addWbCanvasObj(circle);
+            break;
+        case 'rect':
+            const rect = new fabric.Rect({
+                top: 0,
+                left: 0,
+                width: 150,
+                height: 100,
+                fill: 'transparent',
+                stroke: wbCanvas.freeDrawingBrush.color,
+                strokeWidth: wbCanvas.freeDrawingBrush.width,
+            });
+            addWbCanvasObj(rect);
+            break;
+        case 'diamond':
+            const diamond = new fabric.Polygon(
+                [
+                    { x: 75, y: 0 },
+                    { x: 150, y: 55 },
+                    { x: 75, y: 110 },
+                    { x: 0, y: 55 },
+                ],
+                {
+                    left: 100,
+                    top: 100,
+                    fill: 'transparent',
+                    stroke: wbCanvas.freeDrawingBrush.color,
+                    strokeWidth: wbCanvas.freeDrawingBrush.width,
+                    strokeUniform: true,
+                }
+            );
+            addWbCanvasObj(diamond);
+            break;
+        case 'triangle':
+            const triangle = new fabric.Triangle({
+                top: 0,
+                left: 0,
+                width: 150,
+                height: 100,
+                fill: 'transparent',
+                stroke: wbCanvas.freeDrawingBrush.color,
+                strokeWidth: wbCanvas.freeDrawingBrush.width,
+            });
+            addWbCanvasObj(triangle);
+            break;
+        case 'frame':
+            const frameColor = wbCanvas.freeDrawingBrush.color;
+            const frame = new fabric.Group(
+                [
+                    new fabric.Rect({
+                        width: 360,
+                        height: 220,
+                        fill: 'transparent',
+                        stroke: frameColor,
+                        strokeWidth: 2,
+                        strokeDashArray: [10, 6],
+                        strokeUniform: true,
+                    }),
+                    new fabric.Textbox(window.i18n?.t('Frame title', 'labels') || 'Frame title', {
+                        left: 12,
+                        top: 10,
+                        width: 320,
+                        fontSize: 20,
+                        fontFamily: 'Montserrat',
+                        fill: frameColor,
+                    }),
+                ],
+                { left: 100, top: 100 }
+            );
+            addWbCanvasObj(frame);
+            break;
+        default:
+            break;
+    }
+}
+
+function whiteboardDeleteObject() {
+    const obj = wbCanvas?.getActiveObject?.();
+    if (!obj) return;
+    const tag = document.activeElement?.tagName;
+    if ((tag === 'INPUT' || tag === 'TEXTAREA') && !obj.isEditing) return;
+    if (obj.isEditing && obj.exitEditing) obj.exitEditing();
+    whiteboardEraseObject();
+    return;
+}
+
+function whiteboardEraseObject() {
+    if (wbCanvas && typeof wbCanvas.getActiveObjects === 'function') {
+        const activeObjects = wbCanvas.getActiveObjects();
+        if (activeObjects && activeObjects.length > 0) {
+            // Remove all selected objects
+            activeObjects.forEach((obj) => {
+                wbCanvas.remove(obj);
+            });
+            wbCanvas.discardActiveObject();
+            wbCanvas.requestRenderAll();
+        }
+    }
+}
+
+function whiteboardCloneObject() {
+    if (wbCanvas && typeof wbCanvas.getActiveObjects === 'function') {
+        const activeObjects = wbCanvas.getActiveObjects();
+        if (activeObjects && activeObjects.length > 0) {
+            activeObjects.forEach((obj, idx) => {
+                obj.clone((cloned) => {
+                    // Offset each clone for visibility
+                    cloned.set({
+                        left: obj.left + 30 + idx * 10,
+                        top: obj.top + 30 + idx * 10,
+                        evented: true,
+                    });
+                    wbCanvas.add(cloned);
+                    wbCanvas.setActiveObject(cloned);
+                });
+            });
+            wbCanvas.requestRenderAll();
+        }
+    }
+}
+
+function whiteboardGroupSelection() {
+    const selection = wbCanvas?.getActiveObject?.();
+    if (!selection || selection.type !== 'activeSelection' || selection.size() < 2) {
+        return userLog('info', 'Select two or more objects to group.', 'top-end');
+    }
+    const group = selection.toGroup();
+    wbCanvas.setActiveObject(group);
+    wbCanvas.requestRenderAll();
+}
+
+function whiteboardUngroupSelection() {
+    const group = wbCanvas?.getActiveObject?.();
+    if (!group || group.type !== 'group') {
+        return userLog('info', 'Select a grouped object to ungroup.', 'top-end');
+    }
+    group.toActiveSelection();
+    wbCanvas.requestRenderAll();
+}
+
+function wbHandleVanishingObjects() {
+    if (wbIsVanishing && wbCanvas._objects.length > 0) {
+        const obj = wbCanvas._objects[wbCanvas._objects.length - 1];
+        if (obj && obj.type === 'path') {
+            wbVanishingObjects.push(obj);
+            const fadeDuration = 1000,
+                vanishTimeout = 5000;
+            setTimeout(() => {
+                const start = performance.now();
+                function fade(ts) {
+                    const p = Math.min((ts - start) / fadeDuration, 1);
+                    obj.set('opacity', 1 - p);
+                    wbCanvas.requestRenderAll();
+                    if (p < 1) requestAnimationFrame(fade);
+                }
+                requestAnimationFrame(fade);
+            }, vanishTimeout - fadeDuration);
+            setTimeout(() => {
+                wbCanvas.remove(obj);
+                wbCanvas.renderAll();
+                wbVanishingObjects.splice(wbVanishingObjects.indexOf(obj), 1);
+            }, vanishTimeout);
+        }
+    }
+}
+
+function createStickyNote() {
+    Swal.fire({
+        background: swalBackground,
+        title: 'Create Sticky Note',
+        html: renderRoomTemplate('popupStickyNoteTemplate'),
+        showCancelButton: true,
+        confirmButtonText: 'Create',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        preConfirm: () => {
+            return {
+                text: getId('stickyNoteText').value,
+                color: getId('stickyNoteColor').value,
+                textColor: getId('stickyNoteTextColor').value,
+            };
+        },
+        didOpen: () => {
+            // Focus textarea for quick typing
+            setTimeout(() => {
+                getId('stickyNoteText').focus();
+            }, 100);
+        },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const noteData = result.value;
+
+            // Create sticky note background (rectangle)
+            const noteRect = new fabric.Rect({
+                left: 100,
+                top: 100,
+                width: 220,
+                height: 160,
+                fill: noteData.color,
+                shadow: 'rgba(0,0,0,0.18) 0px 4px 12px',
+                rx: 14,
+                ry: 14,
+            });
+
+            // Create text for sticky note
+            const noteText = new fabric.Textbox(noteData.text, {
+                left: 110,
+                top: 110,
+                width: 200,
+                fontSize: 18,
+                fontFamily: 'Segoe UI, Arial, sans-serif',
+                fill: noteData.textColor,
+                textAlign: 'left',
+                editable: true,
+                fontWeight: 'bold',
+                shadow: new fabric.Shadow({
+                    color: 'rgba(255,255,255,0.18)',
+                    blur: 2,
+                    offsetX: 1,
+                    offsetY: 1,
+                }),
+                padding: 8,
+                cornerSize: 8,
+            });
+
+            // Group rectangle and text together
+            const stickyNoteGroup = new fabric.Group([noteRect, noteText], {
+                left: 100,
+                top: 100,
+                selectable: true,
+                hasControls: true,
+                hoverCursor: 'pointer',
+            });
+
+            // Make the text editable by handling double-click events
+            stickyNoteGroup.on('mousedblclick', function () {
+                noteText.enterEditing();
+                noteText.hiddenTextarea && noteText.hiddenTextarea.focus();
+            });
+
+            // Exit editing when clicking outside the noteText
+            wbCanvas.on('mouse:down', function (e) {
+                if (noteText.isEditing && e.target !== noteText) {
+                    noteText.exitEditing();
+                }
+            });
+
+            addWbCanvasObj(stickyNoteGroup);
+        }
+    });
+}
+
+function setupFileSelection(title, accept, renderToCanvas) {
+    Swal.fire({
+        allowOutsideClick: false,
+        background: swalBackground,
+        position: 'center',
+        title: title,
+        input: 'file',
+        html: renderRoomTemplate('popupFileDropTemplate'),
+        inputAttributes: {
+            accept: accept,
+            'aria-label': title,
+        },
+        didOpen: () => {
+            const dropArea = document.getElementById('dropArea');
+            dropArea.addEventListener('dragenter', handleDragEnter);
+            dropArea.addEventListener('dragover', handleDragOver);
+            dropArea.addEventListener('dragleave', handleDragLeave);
+            dropArea.addEventListener('drop', handleDrop);
+        },
+        showCancelButton: true,
+        confirmButtonText: 'Add to board',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            renderToCanvas(result.value);
+        }
+    });
+
+    function handleDragEnter(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.target.style.background = 'var(--body-bg)';
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+    }
+
+    function handleDragLeave(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.target.style.background = '';
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        handleFiles(files);
+        e.target.style.background = '';
+    }
+
+    function handleFiles(files) {
+        if (files.length > 0) {
+            const file = files[0];
+            console.log('Selected file:', file);
+            Swal.close();
+            renderToCanvas(file);
+        }
+    }
+}
+
+function renderImageToCanvas(wbCanvasImg) {
+    if (wbCanvasImg && wbCanvasImg.size > 0) {
+        let reader = new FileReader();
+        reader.onload = function (event) {
+            let imgObj = new Image();
+            imgObj.src = event.target.result;
+            imgObj.onload = function () {
+                let image = new fabric.Image(imgObj);
+                image.set({ top: 0, left: 0 }).scale(0.3);
+                addWbCanvasObj(image);
+            };
+        };
+        reader.readAsDataURL(wbCanvasImg);
+    }
+}
+
+async function renderPdfToCanvas(wbCanvasPdf) {
+    if (wbCanvasPdf && wbCanvasPdf.size > 0) {
+        let reader = new FileReader();
+        reader.onload = async function (event) {
+            wbCanvas.requestRenderAll();
+            await pdfToImage(event.target.result, wbCanvas);
+            whiteboardResetAllMode();
+            whiteboardIsObjectMode(true);
+        };
+        reader.readAsDataURL(wbCanvasPdf);
+    }
+}
+
+function readBlob(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener('load', () => resolve(reader.result));
+        reader.addEventListener('error', reject);
+        reader.readAsDataURL(blob);
+    });
+}
+
+async function loadPDF(pdfData, pages) {
+    const pdfjsLib = window['pdfjs-dist/build/pdf'];
+    pdfData = pdfData instanceof Blob ? await readBlob(pdfData) : pdfData;
+    const data = atob(pdfData.startsWith(Base64Prefix) ? pdfData.substring(Base64Prefix.length) : pdfData);
+    try {
+        const pdf = await pdfjsLib.getDocument({ data }).promise;
+        const numPages = pdf.numPages;
+        const canvases = await Promise.all(
+            Array.from({ length: numPages }, (_, i) => {
+                const pageNumber = i + 1;
+                if (pages && pages.indexOf(pageNumber) === -1) return null;
+                return pdf.getPage(pageNumber).then(async (page) => {
+                    const viewport = page.getViewport({ scale: window.devicePixelRatio });
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    const renderContext = {
+                        canvasContext: context,
+                        viewport: viewport,
+                    };
+                    await page.render(renderContext).promise;
+                    return canvas;
+                });
+            })
+        );
+        return canvases.filter((canvas) => canvas !== null);
+    } catch (error) {
+        console.error('Error loading PDF', error.message);
+        throw error.message;
+    }
+}
+
+async function pdfToImage(pdfData, canvas) {
+    const scale = 1 / window.devicePixelRatio;
+    try {
+        const canvases = await loadPDF(pdfData);
+        canvases.forEach(async (c) => {
+            canvas.add(
+                new fabric.Image(await c, {
+                    scaleX: scale,
+                    scaleY: scale,
+                })
+            );
+        });
+    } catch (error) {
+        console.error('Error converting PDF to images', error.message);
+        throw error.message;
+    }
+}
+
+function addWbCanvasObj(obj) {
+    if (obj) {
+        wbCanvas.add(obj).setActiveObject(obj);
+        whiteboardResetAllMode();
+        whiteboardIsObjectMode(true);
+    } else {
+        console.error('Invalid input. Expected an obj of canvas elements');
+    }
+}
+
+function setupWhiteboardLocalListeners() {
+    let lastTapTarget = null;
+    let lastTapAt = 0;
+
+    wbCanvas.on('mouse:down', function (e) {
+        mouseDown(e);
+
+        if (isMobileDevice) {
+            const tappedAt = Date.now();
+            const isDoubleTap = e.target && e.target === lastTapTarget && tappedAt - lastTapAt < 500;
+
+            lastTapTarget = e.target;
+            lastTapAt = tappedAt;
+
+            if (isDoubleTap) {
+                lastTapTarget = null;
+                lastTapAt = 0;
+                editWhiteboardGroupedText(e);
+            }
+        }
+    });
+    wbCanvas.on('mouse:dblclick', function (e) {
+        if (!isMobileDevice) editWhiteboardGroupedText(e);
+    });
+    wbCanvas.on('mouse:up', function (event) {
+        mouseUp(event);
+    });
+    wbCanvas.on('mouse:move', function (event) {
+        mouseMove(event);
+    });
+    wbCanvas.on('object:added', function (event) {
+        objectAdded(event.target);
+    });
+    wbCanvas.on('object:modified', function (event) {
+        wbEmitObjectUpsert(event.target);
+    });
+    wbCanvas.on('object:removed', function (event) {
+        wbEmitObjectRemove(event.target);
+    });
+    wbCanvas.on('text:changed', function (event) {
+        wbScheduleTextSync(event.target);
+    });
+    wbCanvas.on('mouse:over', function (event) {
+        wbShowAuthorLabel(event.target);
+    });
+    wbCanvas.on('mouse:out', function () {
+        if (!wbCanvas.getActiveObject()) wbHideAuthorLabel();
+    });
+    wbCanvas.on('selection:created', function (event) {
+        wbShowAuthorLabel(event.selected?.[0]);
+    });
+    wbCanvas.on('selection:updated', function (event) {
+        wbShowAuthorLabel(event.selected?.[0]);
+    });
+    wbCanvas.on('selection:cleared', wbHideAuthorLabel);
+    wbCanvas.on('object:moving', function (event) {
+        wbShowAuthorLabel(event.target);
+    });
+    wbCanvas.on('object:scaling', function (event) {
+        wbShowAuthorLabel(event.target);
+    });
+    wbCanvas.on('object:rotating', function (event) {
+        wbShowAuthorLabel(event.target);
+    });
+}
+
+async function editWhiteboardGroupedText(e) {
+    const group = e.target;
+    if (!group || group.type !== 'group' || typeof group.getObjects !== 'function') return;
+
+    const objects = group.getObjects();
+    const frameBorder = objects.find((obj) => obj.type === 'rect' && obj.strokeDashArray?.length);
+    const frameTitle = objects.find((obj) => obj.type === 'textbox');
+    if (!frameBorder || !frameTitle) return;
+
+    const result = await Swal.fire({
+        background: swalBackground,
+        title: 'Edit frame title',
+        input: 'text',
+        inputValue: frameTitle.text,
+        inputAttributes: { maxlength: 120 },
+        showCancelButton: true,
+        confirmButtonText: 'Save',
+        inputValidator: (value) =>
+            !value.trim() ? window.i18n?.t('Enter a frame title', 'dialogs') || 'Enter a frame title' : undefined,
+    });
+    if (!result.isConfirmed) return;
+
+    frameTitle.set('text', result.value.trim());
+    group.addWithUpdate();
+    group.setCoords();
+    wbCanvas.requestRenderAll();
+    wbEmitObjectUpsert(group);
+}
+
+function mouseDown(e) {
+    wbIsDrawing = true;
+    wbSyncParticipantPointer(e, true);
+    if (wbIsEraser && e.target) {
+        if (!wbVanishingObjects.includes(e.target)) {
+            wbPop.push(e.target); // To allow redo
+        }
+        wbCanvas.remove(e.target);
+        return;
+    }
+}
+
+function mouseUp(e) {
+    wbSyncParticipantPointer(e, false, true);
+    wbIsDrawing = false;
+}
+
+function mouseMove(e) {
+    if (wbIsEraser) {
+        wbCanvas.hoverCursor = 'not-allowed';
+    } else {
+        wbCanvas.hoverCursor = 'move';
+    }
+    if (!wbIsDrawing) return;
+    wbSyncParticipantPointer(e, true);
+}
+
+function objectAdded(obj) {
+    if (wbIsApplyingRemote) return;
+    if (!wbIsRedoing) wbPop = [];
+    wbIsRedoing = false;
+    wbHandleVanishingObjects();
+    const duplicateId =
+        obj?.wbId && wbCanvas.getObjects().some((candidate) => candidate !== obj && candidate.wbId === obj.wbId);
+    if (duplicateId) obj.set({ wbId: null, wbAuthor: null, wbAuthorId: null });
+    wbEmitObjectUpsert(obj);
+}
+
+function wbGetObjectId(obj) {
+    if (!obj) return null;
+    if (!obj.wbId) {
+        const randomId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${++wbObjectIdCounter}`;
+        obj.set('wbId', `${rc.peer_id}-${randomId}`);
+    }
+    return obj.wbId;
+}
+
+function wbCanSyncObjects() {
+    return !wbIsApplyingRemote && (!wbIsLock || isPresenter) && rc.thereAreParticipants();
+}
+
+function wbGetEventPointer(event) {
+    const pointer = event?.absolutePointer || event?.pointer;
+    if (!pointer || !Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return null;
+    return {
+        x: Math.max(0, Math.min(wbReferenceWidth, pointer.x)),
+        y: Math.max(0, Math.min(wbReferenceHeight, pointer.y)),
+    };
+}
+
+function wbSyncParticipantPointer(event, active, force = false) {
+    const pointer = wbGetEventPointer(event);
+    if (!pointer || !wbShowParticipantNames || wbIsApplyingRemote || (wbIsLock && !isPresenter)) return;
+
+    const now = Date.now();
+    if (!force && now - wbLastPointerEmitAt < 50) return;
+    wbLastPointerEmitAt = now;
+
+    const data = {
+        peer_id: rc.peer_id,
+        peer_name,
+        x: pointer.x,
+        y: pointer.y,
+        active,
+    };
+    wbUpdateParticipantLabel(data);
+    if (rc.thereAreParticipants()) rc.socket.emit('whiteboardPointer', data);
+}
+
+function wbUpdateParticipantLabel(data) {
+    const labelsContainer = getId('whiteboardParticipantLabels');
+    if (
+        !wbShowParticipantNames ||
+        !labelsContainer ||
+        !data?.peer_id ||
+        !Number.isFinite(data.x) ||
+        !Number.isFinite(data.y)
+    )
+        return;
+
+    let entry = wbParticipantLabels.get(data.peer_id);
+    if (!entry) {
+        const element = document.createElement('div');
+        element.className = 'whiteboard-participant-label';
+        labelsContainer.appendChild(element);
+        entry = { element, x: data.x, y: data.y, hideTimer: null, fadeTimer: null };
+        wbParticipantLabels.set(data.peer_id, entry);
+    }
+
+    clearTimeout(entry.hideTimer);
+    clearTimeout(entry.fadeTimer);
+    entry.x = data.x;
+    entry.y = data.y;
+    entry.element.textContent = String(data.peer_name || 'Participant')
+        .trim()
+        .slice(0, 40);
+    entry.element.classList.remove('hidden', 'is-hiding');
+    entry.element.classList.toggle('is-active', Boolean(data.active));
+    wbPositionParticipantLabel(entry);
+
+    if (!data.active) {
+        entry.hideTimer = setTimeout(() => {
+            entry.element.classList.add('is-hiding');
+            entry.fadeTimer = setTimeout(() => entry.element.classList.add('hidden'), 180);
+        }, 2000);
+    }
+}
+
+function wbPositionParticipantLabel(entry) {
+    if (!entry?.element || !wbCanvas?.upperCanvasEl) return;
+    const labelsContainer = getId('whiteboardParticipantLabels');
+    const canvasRect = wbCanvas.upperCanvasEl.getBoundingClientRect();
+    const containerRect = labelsContainer.getBoundingClientRect();
+    const left = canvasRect.left - containerRect.left + (entry.x / wbReferenceWidth) * canvasRect.width;
+    const top = canvasRect.top - containerRect.top + (entry.y / wbReferenceHeight) * canvasRect.height;
+
+    entry.element.style.left = `${Math.max(12, Math.min(labelsContainer.clientWidth - 12, left))}px`;
+    entry.element.style.top = `${Math.max(24, Math.min(labelsContainer.clientHeight, top))}px`;
+}
+
+function wbRepositionParticipantLabels() {
+    wbParticipantLabels.forEach(wbPositionParticipantLabel);
+}
+
+function wbUpdateParticipantLabelFromObject(obj) {
+    if (!obj?.wbAuthorId || !obj.wbAuthor) return;
+    const bounds = obj.getBoundingRect(true, true);
+    wbUpdateParticipantLabel({
+        peer_id: obj.wbAuthorId,
+        peer_name: obj.wbAuthor,
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height,
+        active: false,
+    });
+}
+
+function wbClearParticipantLabels() {
+    wbParticipantLabels.forEach(({ element, hideTimer, fadeTimer }) => {
+        clearTimeout(hideTimer);
+        clearTimeout(fadeTimer);
+        element.remove();
+    });
+    wbParticipantLabels.clear();
+    wbHideAuthorLabel();
+}
+
+function setWhiteboardParticipantNames(status) {
+    wbShowParticipantNames = Boolean(status);
+    const toggle = getId('whiteboardParticipantNamesSwitch');
+    if (toggle) {
+        toggle.checked = wbShowParticipantNames;
+        toggle.setAttribute('aria-checked', String(wbShowParticipantNames));
+    }
+    if (!wbShowParticipantNames) wbClearParticipantLabels();
+}
+
+function handleWhiteboardPointer(data) {
+    if (!data || !wbCanvas) return;
+    if (!wbIsOpen) toggleWhiteboard();
+    wbUpdateParticipantLabel(data);
+}
+
+function wbShowAuthorLabel(obj) {
+    const label = getId('whiteboardAuthorLabel');
+    if (!wbShowParticipantNames || !label || !obj?.wbAuthor || obj.type === 'activeSelection')
+        return wbHideAuthorLabel();
+
+    const canvasArea = label.parentElement;
+    const canvasRect = wbCanvas.upperCanvasEl.getBoundingClientRect();
+    const areaRect = canvasArea.getBoundingClientRect();
+    const bounds = obj.getBoundingRect(true, true);
+    const left = canvasRect.left - areaRect.left + bounds.left + bounds.width / 2;
+    const top = canvasRect.top - areaRect.top + bounds.top;
+
+    label.textContent = String(obj.wbAuthor).trim().slice(0, 40);
+    label.style.left = `${Math.max(12, Math.min(canvasRect.width - 12, left))}px`;
+    label.style.top = `${Math.max(24, top)}px`;
+    label.classList.remove('hidden');
+}
+
+function wbHideAuthorLabel() {
+    getId('whiteboardAuthorLabel')?.classList.add('hidden');
+}
+
+function wbEmitObjectUpsert(obj) {
+    if (!obj || !wbCanSyncObjects()) return;
+    obj.set({ wbAuthor: peer_name, wbAuthorId: rc.peer_id });
+    wbUpdateParticipantLabelFromObject(obj);
+    rc.socket.emit('whiteboardObject', {
+        action: 'upsert',
+        object_id: wbGetObjectId(obj),
+        object: obj.toObject(['wbId', 'wbAuthor', 'wbAuthorId']),
+    });
+}
+
+function wbEmitObjectRemove(obj) {
+    if (!obj || !wbCanSyncObjects()) return;
+    rc.socket.emit('whiteboardObject', {
+        action: 'remove',
+        object_id: wbGetObjectId(obj),
+    });
+}
+
+function wbScheduleTextSync(obj) {
+    if (!obj || wbIsApplyingRemote) return;
+    const objectId = wbGetObjectId(obj);
+    clearTimeout(wbTextSyncTimers.get(objectId));
+    wbTextSyncTimers.set(
+        objectId,
+        setTimeout(() => {
+            wbTextSyncTimers.delete(objectId);
+            wbEmitObjectUpsert(obj);
+        }, 100)
+    );
+}
+
+function handleWhiteboardObject(data) {
+    if (!data || !wbCanvas) return;
+    if (!wbIsOpen) toggleWhiteboard();
+
+    if (data.action === 'remove') {
+        const existing = wbCanvas.getObjects().find((obj) => obj.wbId === data.object_id);
+        wbIsApplyingRemote = true;
+        if (existing) wbCanvas.remove(existing);
+        wbCanvas.requestRenderAll();
+        wbIsApplyingRemote = false;
+        return;
+    }
+
+    if (data.action !== 'upsert' || !data.object) {
+        return;
+    }
+
+    fabric.util.enlivenObjects([data.object], (objects) => {
+        const updated = objects[0];
+        if (updated) {
+            const existing = wbCanvas.getObjects().find((obj) => obj.wbId === data.object_id);
+            wbIsApplyingRemote = true;
+            updated.set({
+                wbId: data.object_id,
+                wbAuthor: data.object.wbAuthor,
+                wbAuthorId: data.object.wbAuthorId,
+            });
+            if (existing) {
+                const index = wbCanvas.getObjects().indexOf(existing);
+                wbCanvas.remove(existing);
+                wbCanvas.insertAt(updated, index, false);
+            } else {
+                wbCanvas.add(updated);
+            }
+            wbCanvas.requestRenderAll();
+            wbIsApplyingRemote = false;
+            wbUpdateParticipantLabelFromObject(updated);
+        }
+    });
+}
+
+function wbCanvasBackgroundColor(color) {
+    document.documentElement.style.setProperty('--wb-bg', color);
+    wbBackgroundColorEl.value = color;
+    wbCanvas.setBackgroundColor(color);
+    wbCanvas.renderAll();
+}
+
+function wbCanvasUndo() {
+    if (wbCanvas._objects.length > 0) {
+        const obj = wbCanvas._objects.pop();
+        if (!wbVanishingObjects.includes(obj)) {
+            wbPop.push(obj);
+        }
+        wbCanvas.renderAll();
+    }
+}
+
+function wbCanvasRedo() {
+    if (wbPop.length > 0) {
+        wbIsRedoing = true;
+        wbCanvas.add(wbPop.pop());
+    }
+}
+
+function wbCanvasClear() {
+    wbCanvas.clear();
+    wbClearParticipantLabels();
+    wbCanvas.renderAll();
+}
+
+function wbCanvasSaveImg() {
+    const dataURL = wbCanvas.toDataURL({
+        width: wbCanvas.getWidth(),
+        height: wbCanvas.getHeight(),
+        left: 0,
+        top: 0,
+        format: 'png',
+    });
+    const dataNow = getDataTimeString();
+    const fileName = `whiteboard-${dataNow}.png`;
+    saveDataToFile(dataURL, fileName);
+}
+
+function wbUpdate() {
+    if (wbIsOpen && (!isRulesActive || isPresenter)) {
+        console.log('IsPresenter: update whiteboard canvas to the participants in the room');
+        wbCanvasToJson();
+        whiteboardAction(getWhiteboardAction(wbIsLock ? 'lock' : 'unlock'));
+        whiteboardAction({ ...getWhiteboardAction('participantNames'), status: wbShowParticipantNames });
+    }
+}
+
+function wbCanvasToJson() {
+    console.log('wbCanvasToJson called');
+    if (!isPresenter && wbIsLock) {
+        console.log('Not presenter and whiteboard is locked. Exiting');
+        return;
+    }
+    if (!rc.thereAreParticipants()) {
+        console.log('No participants. Exiting');
+        return;
+    }
+    wbCanvas.getObjects().forEach((obj) => {
+        wbGetObjectId(obj);
+        if (!obj.wbAuthor) obj.set('wbAuthor', peer_name);
+        if (!obj.wbAuthorId) obj.set('wbAuthorId', rc.peer_id);
+    });
+    let wbCanvasJson = JSON.stringify(wbCanvas.toJSON(['wbId', 'wbAuthor', 'wbAuthorId']));
+    console.log('Emitting wbCanvasToJson');
+    rc.socket.emit('wbCanvasToJson', wbCanvasJson);
+}
+
+function JsonToWbCanvas(json) {
+    if (!wbIsOpen) toggleWhiteboard();
+    wbIsRedoing = true;
+    wbIsApplyingRemote = true;
+    wbCanvas.loadFromJSON(json, function () {
+        setupWhiteboardCanvasSize();
+        wbIsRedoing = false;
+        wbIsApplyingRemote = false;
+    });
+    if (!isPresenter && !wbCanvas.isDrawingMode && wbIsLock) {
+        wbDrawing(false);
+    }
+}
+
+function getWhiteboardAction(action) {
+    return {
+        peer_name: peer_name,
+        action: action,
+    };
+}
+
+function confirmClearBoard() {
+    Swal.fire({
+        background: swalBackground,
+        imageUrl: image.delete,
+        position: 'center',
+        title: 'Clean the board',
+        text: 'Are you sure you want to clean the board?',
+        ...swalDestructiveOptions(),
+        confirmButtonText: 'Clear board',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            whiteboardAction(getWhiteboardAction('clear'));
+            sound('delete');
+        }
+    });
+}
+
+function showWhiteboardShortcuts() {
+    const whiteboardShortcutsContent = getId('whiteboardShortcutsContent');
+    if (!whiteboardShortcutsContent) {
+        console.error('Whiteboard shortcuts content not found');
+        return;
+    }
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'Whiteboard Shortcuts',
+        html: whiteboardShortcutsContent.innerHTML,
+        confirmButtonText: 'Got it!',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+}
+
+function toggleLockUnlockWhiteboard() {
+    wbIsLock = !wbIsLock;
+
+    const btnToShow = wbIsLock ? whiteboardLockBtn : whiteboardUnlockBtn;
+    const btnToHide = wbIsLock ? whiteboardUnlockBtn : whiteboardLockBtn;
+    const btnColor = wbIsLock ? 'red' : 'white';
+    const action = wbIsLock ? 'lock' : 'unlock';
+
+    show(btnToShow);
+    hide(btnToHide);
+    setColor(whiteboardLockBtn, btnColor);
+
+    whiteboardAction(getWhiteboardAction(action));
+
+    if (wbIsLock) {
+        userLog('success', 'The whiteboard is locked. \n The participants cannot interact with it.', 'top-end', 1800);
+        sound('locked');
+    } else {
+        userLog('info', 'The whiteboard is unlocked. \n The participants can interact with it.', 'top-end', 1800);
+    }
+}
+
+function whiteboardAction(data, emit = true) {
+    if (emit) {
+        if (rc.thereAreParticipants()) {
+            rc.socket.emit('whiteboardAction', data);
+        }
+    } else {
+        // Security: peer_name is attacker-controllable in upstream payloads and the
+        // Swal toast renders the title as HTML. Escape angle brackets / quotes so a
+        // crafted name like `<img src=//attacker/track>` can't trigger outbound
+        // requests in every recipient's browser.
+        const safePeerName = String(data.peer_name || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        const safeAction = String(data.action || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+        if (data.action !== 'participantNames') {
+            userLog(
+                'info',
+                `${safePeerName} <i class="fas fa-chalkboard-teacher"></i> whiteboard action: ${safeAction}`,
+                'top-end'
+            );
+        }
+    }
+
+    switch (data.action) {
+        case 'bgcolor':
+            wbCanvasBackgroundColor(data.color);
+            break;
+        case 'undo':
+            wbCanvasUndo();
+            break;
+        case 'redo':
+            wbCanvasRedo();
+            break;
+        case 'clear':
+            wbCanvasClear();
+            removeCanvasGrid();
+            break;
+        case 'participantNames':
+            setWhiteboardParticipantNames(data.status);
+            break;
+        case 'lock':
+            if (!isPresenter) {
+                elemDisplay('whiteboardTitle', false);
+                elemDisplay('whiteboardOptions', false);
+                elemDisplay('whiteboardButton', false);
+                wbDrawing(false);
+                wbIsLock = true;
+            }
+            break;
+        case 'unlock':
+            if (!isPresenter) {
+                elemDisplay('whiteboardTitle', true, 'flex');
+                elemDisplay('whiteboardOptions', true, 'flex');
+                elemDisplay('whiteboardButton', true);
+                wbDrawing(true);
+                wbIsLock = false;
+            }
+            break;
+        case 'close':
+            if (wbIsOpen) toggleWhiteboard();
+            if (wbIsBgTransparent) setTheme();
+            break;
+        default:
+            break;
+        //...
+    }
+}
+
+function wbDrawing(status) {
+    wbCanvas.isDrawingMode = status; // Disable free drawing
+    wbCanvas.selection = status; // Disable object selection
+    wbCanvas.forEachObject(function (obj) {
+        obj.selectable = status; // Make all objects unselectable
+    });
+}
+
+// ####################################################
+// HANDLE WHITEBOARD DRAG AND DROP
+// ####################################################
+
+function setupWhiteboardDragAndDrop() {
+    if (!wbCanvas) return;
+
+    // Prevent default drag behaviors
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
+        wbCanvas.upperCanvasEl.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    // Highlight drop area
+    ['dragenter', 'dragover'].forEach((eventName) => {
+        wbCanvas.upperCanvasEl.addEventListener(
+            eventName,
+            () => {
+                wbCanvas.upperCanvasEl.style.border = '1px dashed #fff';
+            },
+            false
+        );
+    });
+
+    ['dragleave', 'drop'].forEach((eventName) => {
+        wbCanvas.upperCanvasEl.addEventListener(
+            eventName,
+            () => {
+                wbCanvas.upperCanvasEl.style.border = '';
+            },
+            false
+        );
+    });
+
+    // Handle dropped files
+    wbCanvas.upperCanvasEl.addEventListener('drop', handleWhiteboardDrop, false);
+}
+
+function handleWhiteboardDrop(e) {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+
+    if (files.length === 0) return;
+
+    const file = files[0];
+    const fileType = file.type;
+
+    switch (true) {
+        case fileType.startsWith('image/'):
+            renderImageToCanvas(file);
+            break;
+        case fileType === 'application/pdf':
+            renderPdfToCanvas(file);
+            break;
+        default:
+            userLog('warning', `Unsupported file type: ${fileType}. Please drop an image or PDF file.`, 'top-end');
+            break;
+    }
+}
+
+// ####################################################
+// HANDLE WHITEBOARD SHORTCUTS
+// ####################################################
+
+function setupWhiteboardShortcuts() {
+    document.addEventListener('keydown', (event) => {
+        if (!wbIsOpen) return;
+
+        // Whiteboard clone shortcut: Cmd+C/Ctrl+C
+        if ((event.key === 'c' || event.key === 'C') && (event.ctrlKey || event.metaKey)) {
+            whiteboardCloneObject();
+            event.preventDefault();
+            return;
+        }
+        // Whiteboard erase shortcut: Cmd+X/Ctrl+X
+        if ((event.key === 'x' || event.key === 'X') && (event.ctrlKey || event.metaKey)) {
+            whiteboardEraseObject();
+            event.preventDefault();
+            return;
+        }
+
+        // Whiteboard undo shortcuts: Cmd+Z/Ctrl+Z
+        if ((event.key === 'z' || event.key === 'Z') && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+            whiteboardAction(getWhiteboardAction('undo'));
+            event.preventDefault();
+            return;
+        }
+        // Whiteboard Redo shortcuts: Cmd+Shift+Z/Ctrl+Shift+Z or Cmd+Y/Ctrl+Y
+        if (
+            ((event.key === 'z' || event.key === 'Z') && (event.ctrlKey || event.metaKey) && event.shiftKey) ||
+            ((event.key === 'y' || event.key === 'Y') && (event.ctrlKey || event.metaKey))
+        ) {
+            whiteboardAction(getWhiteboardAction('redo'));
+            event.preventDefault();
+            return;
+        }
+        // Whiteboard delete shortcut: Delete / Backspace
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+            whiteboardDeleteObject();
+            event.preventDefault();
+            return;
+        }
+
+        // Use event.code and check for Alt+Meta (Mac) or Alt+Ctrl (Windows/Linux)
+        if (event.code && event.altKey && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+            switch (event.code) {
+                case 'KeyT': // Text
+                    whiteboardAddObj('text');
+                    event.preventDefault();
+                    break;
+                case 'KeyL': // Line
+                    whiteboardAddObj('line');
+                    event.preventDefault();
+                    break;
+                case 'KeyA': // Arrow
+                    whiteboardAddObj('arrow');
+                    event.preventDefault();
+                    break;
+                case 'KeyC': // Circle
+                    whiteboardAddObj('circle');
+                    event.preventDefault();
+                    break;
+                case 'KeyR': // Rectangle
+                    whiteboardAddObj('rect');
+                    event.preventDefault();
+                    break;
+                case 'KeyG': // Triangle (G for Geometry)
+                    whiteboardAddObj('triangle');
+                    event.preventDefault();
+                    break;
+                case 'KeyD': // Diamond
+                    whiteboardAddObj('diamond');
+                    event.preventDefault();
+                    break;
+                case 'KeyF': // Frame
+                    whiteboardAddObj('frame');
+                    event.preventDefault();
+                    break;
+                case 'KeyN': // Sticky Note
+                    whiteboardAddObj('stickyNote');
+                    event.preventDefault();
+                    break;
+                case 'KeyU': // Image (from URL)
+                    whiteboardAddObj('imgUrl');
+                    event.preventDefault();
+                    break;
+                case 'KeyV': // Vanishing Pen
+                    whiteboardResetAllMode();
+                    whiteboardIsVanishingMode(!wbIsVanishing);
+                    event.preventDefault();
+                    break;
+                case 'KeyI': // Image (from file)
+                    whiteboardAddObj('imgFile');
+                    event.preventDefault();
+                    break;
+                case 'KeyP': // PDF (from file)
+                    whiteboardAddObj('pdfFile');
+                    event.preventDefault();
+                    break;
+                case 'KeyQ': // Clear Board
+                    confirmClearBoard();
+                    event.preventDefault();
+                    break;
+                default:
+                    break;
+            }
+        }
+    });
+}
+
+// ####################################################
+// HANDLE PARTICIPANTS
+// ####################################################
+
+async function getRemotePeerInfo(peer_id) {
+    const peers = await getRoomPeers();
+    for (let peer of Array.from(peers.keys()).filter((id) => id === peer_id)) {
+        return peers.get(peer).peer_info;
+    }
+    return false;
+}
+
+async function getRoomPeers() {
+    let room_info = await rc.getRoomInfo();
+    return new Map(JSON.parse(room_info.peers));
+}
+
+async function saveRoomPeers() {
+    const peers = await getRoomPeers();
+    let peersToSave = [];
+    for (let peer of Array.from(peers.keys())) {
+        peersToSave.push(peers.get(peer).peer_info);
+    }
+    saveObjToJsonFile(peersToSave, 'PARTICIPANTS');
+}
+
+async function getRoomParticipants() {
+    const peers = await getRoomPeers();
+    prunePeersLeftFromHiddenIds(peers);
+    const lists = getParticipantsList(peers);
+    participantsCount = peers.size;
+    dropParticipantMenuPortals();
+    participantsList.innerHTML = lists;
+    const dropdowns = participantsList.querySelectorAll('.dropdown');
+    handleParticipantDropdownPortal(dropdowns);
+    handleDropdownHover(dropdowns);
+    refreshParticipantsCount(participantsCount, false);
+    setParticipantsTippy(peers);
+    updateChatConversationsCount();
+    refreshHiddenParticipantsButton();
+    if (isHiddenParticipantsFilterActive) applyHiddenParticipantsFilter();
+    if (isBreakoutPanelOpen) refreshBreakoutPanel();
+    console.log('*** Refresh Chat participant lists ***');
+}
+
+function dropParticipantMenuPortals() {
+    document.querySelectorAll('body > .participant-list-dropdown-menu').forEach((menu) => menu.remove());
+}
+
+/**
+ * The participants list scrolls (overflow) and the chat panel is transformed when centered,
+ * which clips the absolutely positioned menu. Move it to <body> while open so it can overflow.
+ * @param {NodeList} dropdowns
+ */
+function handleParticipantDropdownPortal(dropdowns) {
+    dropdowns.forEach((dropdown) => {
+        const toggle = dropdown.querySelector('.dropdown-toggle');
+        const menu = dropdown.querySelector('.dropdown-menu');
+
+        if (!toggle || !menu) return;
+
+        let placeholder = null;
+
+        toggle.addEventListener('show.bs.dropdown', () => {
+            if (placeholder) return;
+            placeholder = document.createComment('participant-menu');
+            menu.replaceWith(placeholder);
+            document.body.appendChild(menu);
+        });
+
+        toggle.addEventListener('shown.bs.dropdown', () => fitParticipantMenuToViewport(toggle, menu));
+
+        toggle.addEventListener('hidden.bs.dropdown', () => {
+            menu.style.removeProperty('max-height');
+            if (!placeholder) return;
+            placeholder.replaceWith(menu);
+            placeholder = null;
+        });
+    });
+}
+
+/**
+ * Cap the menu height to the free space above/below the toggle, so it is never taller than
+ * the viewport (otherwise its bottom is unreachable even when scrolling) and Popper can flip it.
+ * @param {HTMLElement} toggle
+ * @param {HTMLElement} menu
+ */
+function fitParticipantMenuToViewport(toggle, menu) {
+    const margin = 12;
+    const maxMenuHeight = 520;
+    menu.style.removeProperty('max-height');
+    const naturalHeight = Math.min(menu.scrollHeight + 2, maxMenuHeight);
+    const toggleRect = toggle.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - toggleRect.bottom - margin;
+    const spaceAbove = toggleRect.top - margin;
+    const available = Math.max(spaceBelow, spaceAbove);
+    const height = Math.max(Math.min(naturalHeight, available), 120);
+    menu.style.setProperty('max-height', `${Math.floor(height)}px`, 'important');
+    const dropdown = bootstrap.Dropdown.getInstance(toggle);
+    if (dropdown) dropdown.update();
+}
+
+function getParticipantsList(peers) {
+    let li = '';
+
+    function renderParticipantStatus(statusText) {
+        return renderRoomTemplate('participantListStatusTemplate', {
+            text: { statusText },
+        });
+    }
+
+    function renderParticipantActionButton({ buttonClass = 'ml5', buttonId, onClick, iconHtml, label = '' }) {
+        return renderRoomTemplate('participantListActionButtonTemplate', {
+            text: { label },
+            html: { iconHtml },
+            attrs: {
+                buttonClass,
+                buttonId,
+                onClick,
+            },
+        });
+    }
+
+    function renderParticipantMenuItem(buttonHtml) {
+        return renderRoomTemplate('participantListMenuItemTemplate', {
+            html: { buttonHtml },
+        });
+    }
+
+    function renderParticipantMenuHeader(title, avatarSrc) {
+        return renderRoomTemplate('participantListMenuHeaderTemplate', {
+            text: { title },
+            attrs: { avatarSrc },
+        });
+    }
+
+    function renderParticipantMenuGroup(label) {
+        return renderRoomTemplate('participantListMenuGroupTemplate', {
+            text: { label },
+        });
+    }
+
+    function renderParticipantDropdown(menuId, menuItems, ariaLabel = 'Participant actions') {
+        return renderRoomTemplate('participantListDropdownTemplate', {
+            html: { menuItems },
+            attrs: { menuId, ariaLabel },
+        });
+    }
+
+    function renderParticipantButtons(buttons) {
+        return renderRoomTemplate('participantListActionButtonsTemplate', {
+            html: { buttons },
+        });
+    }
+
+    function renderParticipantItem({
+        itemId,
+        toId,
+        toName,
+        itemClass,
+        onClick,
+        avatarSrc,
+        name,
+        nameSuffix = '',
+        statusHtml,
+        dropdownHtml = '',
+        buttonsHtml = '',
+    }) {
+        return renderRoomTemplate('participantListItemTemplate', {
+            text: { name },
+            html: { nameSuffix, statusHtml, dropdownHtml, buttonsHtml },
+            attrs: {
+                itemId,
+                toId,
+                toName,
+                itemClass,
+                onClick,
+                avatarSrc,
+            },
+        });
+    }
+
+    const chatGPT = BUTTONS.chat.chatGPT !== undefined ? BUTTONS.chat.chatGPT : true;
+
+    // CHAT-GPT
+    if (chatGPT) {
+        const chatgpt_active = rc.chatPeerName === 'ChatGPT' ? ' active' : '';
+
+        li = renderParticipantItem({
+            itemId: 'ChatGPT',
+            toId: 'ChatGPT',
+            toName: 'ChatGPT',
+            itemClass: `clearfix${chatgpt_active}`,
+            onClick: "rc.showPeerAboutAndMessages(this.id, 'ChatGPT', '', event)",
+            avatarSrc: image.chatgpt,
+            name: 'ChatGPT',
+            nameSuffix: ' <span class="chat-peer-badge assistant-green">Assistant</span>',
+            statusHtml: renderParticipantStatus('Private assistant replies'),
+        });
+    }
+
+    const deepSeek = BUTTONS.chat.deepSeek !== undefined ? BUTTONS.chat.deepSeek : true;
+
+    // DEEP-SEEK
+    if (deepSeek) {
+        const deepSeek_active = rc.chatPeerName === 'DeepSeek' ? ' active' : '';
+
+        li += renderParticipantItem({
+            itemId: 'DeepSeek',
+            toId: 'DeepSeek',
+            toName: 'DeepSeek',
+            itemClass: `clearfix${deepSeek_active}`,
+            onClick: "rc.showPeerAboutAndMessages(this.id, 'DeepSeek', '', event)",
+            avatarSrc: image.deepSeek,
+            name: 'DeepSeek',
+            nameSuffix: ' <span class="chat-peer-badge assistant">Assistant</span>',
+            statusHtml: renderParticipantStatus('Private assistant replies'),
+        });
+    }
+
+    const public_chat_active = rc.chatPeerName === 'all' ? ' active' : '';
+
+    // ALL
+    let publicDropdownHtml = '';
+    let publicButtonsHtml = '';
+    let publicMenuItems = '';
+
+    // ONLY PRESENTER CAN EXECUTE THIS CMD
+    if (!isRulesActive || isPresenter) {
+        publicMenuItems += renderParticipantMenuGroup('Moderation');
+
+        publicMenuItems += renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonId: 'muteAllParticipantsButton',
+                onClick: `rc.peerAction('me','${socket.id}','mute',true,true)`,
+                iconHtml: _PEER.audioOff,
+                label: 'Mute all participants',
+            })
+        );
+        publicMenuItems += renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonId: 'hideAllParticipantsButton',
+                onClick: `rc.peerAction('me','${socket.id}','hide',true,true)`,
+                iconHtml: _PEER.videoOff,
+                label: 'Hide all participants',
+            })
+        );
+        publicMenuItems += renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonId: 'stopAllParticipantsButton',
+                onClick: `rc.peerAction('me','${socket.id}','stop',true,true)`,
+                iconHtml: _PEER.screenOff,
+                label: 'Stop all screens sharing',
+            })
+        );
+
+        if (BUTTONS.settings.customNoiseSuppression) {
+            publicMenuItems += renderParticipantMenuItem(
+                renderParticipantActionButton({
+                    buttonId: 'noiseOnAllParticipantsButton',
+                    onClick: `rc.peerAction('me','${socket.id}','noiseOn',true,true)`,
+                    iconHtml: _PEER.noiseSuppressionOn,
+                    label: 'Enable noise suppression for all',
+                })
+            );
+            publicMenuItems += renderParticipantMenuItem(
+                renderParticipantActionButton({
+                    buttonId: 'noiseOffAllParticipantsButton',
+                    onClick: `rc.peerAction('me','${socket.id}','noiseOff',true,true)`,
+                    iconHtml: _PEER.noiseSuppressionOff,
+                    label: 'Disable noise suppression for all',
+                })
+            );
+        }
+
+        publicMenuItems += renderParticipantMenuGroup('Share');
+
+        if (BUTTONS.participantsList.sendFileAllButton) {
+            publicMenuItems += renderParticipantMenuItem(
+                renderParticipantActionButton({
+                    buttonClass: 'btn-sm ml5',
+                    buttonId: 'sendAllButton',
+                    onClick: `rc.selectFileToShare('${socket.id}', true)`,
+                    iconHtml: _PEER.sendFile,
+                    label: 'Share file to all',
+                })
+            );
+        }
+
+        publicMenuItems += renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonClass: 'btn-sm ml5',
+                buttonId: 'sendVideoToAll',
+                onClick: `rc.shareVideo('all');`,
+                iconHtml: _PEER.sendVideo,
+                label: 'Share audio/video to all',
+            })
+        );
+
+        if (BUTTONS.participantsList.ejectAllButton) {
+            publicMenuItems += renderParticipantMenuGroup('Danger zone');
+            publicMenuItems += renderParticipantMenuItem(
+                renderParticipantActionButton({
+                    buttonClass: 'btn-sm ml5 participant-action-danger',
+                    buttonId: 'ejectAllButton',
+                    onClick: `rc.peerAction('me','${socket.id}','eject',true,true)`,
+                    iconHtml: _PEER.ejectPeer,
+                    label: 'Eject all participants',
+                })
+            );
+        }
+
+        publicButtonsHtml = renderParticipantButtons(
+            renderParticipantActionButton({
+                buttonId: 'muteAllButton',
+                onClick: `rc.peerAction('me','${socket.id}','mute',true,true)`,
+                iconHtml: _PEER.audioOff,
+            }) +
+                renderParticipantActionButton({
+                    buttonId: 'hideAllButton',
+                    onClick: `rc.peerAction('me','${socket.id}','hide',true,true)`,
+                    iconHtml: _PEER.videoOff,
+                }) +
+                renderParticipantActionButton({
+                    buttonId: 'stopAllButton',
+                    onClick: `rc.peerAction('me','${socket.id}','stop',true,true)`,
+                    iconHtml: _PEER.screenOff,
+                })
+        );
+    }
+
+    if (publicMenuItems) {
+        publicDropdownHtml = renderParticipantDropdown(
+            `${socket.id}-chatDropDownMenu`,
+            renderParticipantMenuHeader('Public chat', image.all) + publicMenuItems,
+            'Actions for all participants'
+        );
+    }
+
+    li += renderParticipantItem({
+        itemId: 'all',
+        toId: 'all',
+        toName: 'all',
+        itemClass: `clearfix${public_chat_active}`,
+        onClick: "rc.showPeerAboutAndMessages(this.id, 'all', '', event)",
+        avatarSrc: image.all,
+        name: 'Public chat',
+        nameSuffix: ' <span id="all-unread-count" class="unread-count hidden"></span>',
+        statusHtml: renderParticipantStatus(`Everyone in room ${participantsCount}`),
+        dropdownHtml: publicDropdownHtml,
+        buttonsHtml: publicButtonsHtml,
+    });
+
+    // Peer currently pinned in the video grid (if any)
+    const pinnedPeerId =
+        rc.isVideoPinned && rc.pinnedVideoPlayerId
+            ? rc.getId(rc.pinnedVideoPlayerId)?.getAttribute('name') || null
+            : null;
+
+    // PEERS IN THE CURRENT ROOM
+    for (const peer of Array.from(peers.keys())) {
+        const peer_info = peers.get(peer).peer_info;
+        // peer_id is concatenated into ids and inline handlers below: only accept server-style ids
+        if (!/^[\w-]+$/.test(peer_info?.peer_id || '')) continue;
+        console.log('PEER-INFO------->', peer_info);
+        const peer_name = peer_info.peer_name;
+        const peer_avatar = peer_info.peer_avatar;
+        const peer_name_limited = peer_name.length > 15 ? peer_name.substring(0, 10) + '*****' : peer_name;
+        //const peer_presenter = peer_info.peer_presenter ? _PEER.presenter : _PEER.guest;
+        const peer_audio = peer_info.peer_audio ? _PEER.audioOn : _PEER.audioOff;
+        const peer_video = peer_info.peer_video ? _PEER.videoOn : _PEER.videoOff;
+        const peer_screen = peer_info.peer_screen ? _PEER.screenOn : _PEER.screenOff;
+        const peer_hand = peer_info.peer_hand ? _PEER.raiseHand : _PEER.lowerHand;
+        const peer_ban = _PEER.banPeer;
+        const peer_eject = _PEER.ejectPeer;
+        const peer_geoLocation = _PEER.geoLocation;
+        const peer_sendFile = _PEER.sendFile;
+        const peer_id = peer_info.peer_id;
+        const avatarImg = getParticipantAvatar(peer_name, peer_avatar);
+
+        const peer_chat_active = rc.chatPeerId === peer_id ? ' active' : '';
+
+        const peer_pinned = pinnedPeerId === peer_id;
+        const peer_is_presenter = !!peer_info.peer_presenter;
+        const peer_hidden = locallyHiddenPeerIds.has(peer_id);
+        const peer_hidden_badge = peer_hidden
+            ? ` <span id="${peer_id}___pHiddenBadge" class="hidden-peer-badge" role="button" tabindex="0" onclick="event.stopPropagation(); toggleParticipantGridVisibility('${peer_id}')"><i class="fas fa-eye-slash"></i></span>`
+            : '';
+        // Presenter status badge; clickable to remove the role when the viewer is a presenter
+        const peer_presenter_badge = peer_is_presenter
+            ? ` <span id="${peer_id}___pPresenterBadge" class="presenter-peer-badge"${
+                  isPresenter
+                      ? ` role="button" tabindex="0" onclick="event.stopPropagation(); rc.setPresenterRole('${peer_id}', false)"`
+                      : ''
+              }>${_PEER.presenter}</span>`
+            : '';
+
+        const pinMenuItem = renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonClass: 'btn-sm ml5',
+                buttonId: `${peer_id}___pPin`,
+                onClick: `rc.togglePinPeer('${peer_id}')`,
+                iconHtml: _PEER.pinPeer,
+                label: peer_pinned ? 'Unpin video' : 'Pin video',
+            })
+        );
+        const hideFromGridMenuItem = renderParticipantMenuItem(
+            renderParticipantActionButton({
+                buttonClass: 'btn-sm ml5',
+                buttonId: `${peer_id}___pGridVisibility`,
+                onClick: `toggleParticipantGridVisibility('${peer_id}')`,
+                iconHtml: peer_hidden ? _PEER.gridShow : _PEER.gridHide,
+                label: peer_hidden ? 'Show in grid' : 'Hide from grid',
+            })
+        );
+        const roleMenuItem = BUTTONS.participantsList.presenterRoleButton
+            ? renderParticipantMenuItem(
+                  renderParticipantActionButton({
+                      buttonClass: 'btn-sm ml5',
+                      buttonId: `${peer_id}___pRole`,
+                      onClick: `rc.setPresenterRole('${peer_id}', ${!peer_is_presenter})`,
+                      iconHtml: peer_is_presenter ? _PEER.presenterActive : _PEER.presenter,
+                      label: peer_is_presenter ? 'Remove presenter role' : 'Set as presenter',
+                  })
+              )
+            : '';
+
+        // NOT ME
+        if (socket.id !== peer_id && peer_info.peer_whip) {
+            // WHIP INGEST (OBS, FFmpeg...): media only, no chat, files or remote peer actions
+            let menuItems = renderParticipantMenuHeader(peer_name_limited, avatarImg);
+
+            menuItems += renderParticipantMenuGroup('View');
+            menuItems += pinMenuItem;
+            menuItems += hideFromGridMenuItem;
+
+            const canModerate = isRulesActive && isPresenter;
+            if (canModerate && (BUTTONS.participantsList.banButton || BUTTONS.participantsList.ejectButton)) {
+                menuItems += renderParticipantMenuGroup('Danger zone');
+            }
+            if (canModerate && BUTTONS.participantsList.ejectButton) {
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonClass: 'btn-sm ml5 participant-action-danger',
+                        buttonId: `${peer_id}___pEject`,
+                        onClick: `rc.peerAction('me','${peer_id}','eject')`,
+                        iconHtml: peer_eject,
+                        label: 'Eject participant',
+                    })
+                );
+            }
+            if (canModerate && BUTTONS.participantsList.banButton) {
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonClass: 'btn-sm ml5 participant-action-danger',
+                        buttonId: `${peer_id}___pBan`,
+                        onClick: `rc.peerAction('me','${peer_id}','ban')`,
+                        iconHtml: peer_ban,
+                        label: 'Ban participant',
+                    })
+                );
+            }
+
+            li += renderParticipantItem({
+                itemId: peer_id,
+                toId: peer_id,
+                toName: peer_name,
+                itemClass: 'clearfix participant-whip',
+                avatarSrc: avatarImg,
+                name: peer_name_limited,
+                nameSuffix: ' <span class="chat-peer-badge whip">WHIP</span>',
+                statusHtml: renderParticipantStatus('Live stream'),
+                dropdownHtml: renderParticipantDropdown(
+                    `${peer_id}-chatDropDownMenu`,
+                    menuItems,
+                    `Actions for ${peer_name_limited}`
+                ),
+                buttonsHtml: renderParticipantButtons(peer_hidden_badge),
+            });
+        } else if (socket.id !== peer_id) {
+            // PRESENTER HAS MORE OPTIONS
+            if (isRulesActive && isPresenter) {
+                let menuItems = renderParticipantMenuHeader(peer_name_limited, avatarImg);
+
+                if (roleMenuItem) {
+                    menuItems += renderParticipantMenuGroup('Role');
+                    menuItems += roleMenuItem;
+                }
+
+                menuItems += renderParticipantMenuGroup('View');
+                menuItems += pinMenuItem;
+                menuItems += hideFromGridMenuItem;
+
+                menuItems += renderParticipantMenuGroup('Moderation');
+
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pAudioMute`,
+                        onClick: `rc.peerAction('me','${peer_id}','mute')`,
+                        iconHtml: _PEER.audioOn,
+                        label: 'Toggle audio',
+                    })
+                );
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pVideoHide`,
+                        onClick: `rc.peerAction('me','${peer_id}','hide')`,
+                        iconHtml: _PEER.videoOn,
+                        label: 'Toggle video',
+                    })
+                );
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pScreenStop`,
+                        onClick: `rc.peerAction('me','${peer_id}','stop')`,
+                        iconHtml: _PEER.screenOn,
+                        label: 'Toggle screen',
+                    })
+                );
+                if (BUTTONS.settings.customNoiseSuppression) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonId: `${peer_id}___pNoiseToggle`,
+                            onClick: `rc.peerAction('me','${peer_id}','noiseToggle')`,
+                            iconHtml: _PEER.noiseSuppressionOn,
+                            label: 'Toggle noise suppression',
+                        })
+                    );
+                }
+
+                menuItems += renderParticipantMenuGroup('Share');
+
+                if (BUTTONS.participantsList.sendFileButton) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5',
+                            buttonId: `${peer_id}___shareFile`,
+                            onClick: `rc.selectFileToShare('${peer_id}', false, ${JSON.stringify(peer_name)})`,
+                            iconHtml: peer_sendFile,
+                            label: 'Share file',
+                        })
+                    );
+                }
+
+                menuItems += renderParticipantMenuItem(
+                    renderParticipantActionButton({
+                        buttonClass: 'btn-sm ml5',
+                        buttonId: `${peer_id}___sendVideoTo`,
+                        onClick: `rc.shareVideo('${peer_id}', ${JSON.stringify(peer_name)});`,
+                        iconHtml: _PEER.sendVideo,
+                        label: 'Share audio/video',
+                    })
+                );
+
+                if (BUTTONS.participantsList.geoLocationButton) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5',
+                            buttonId: `${peer_id}___geoLocation`,
+                            onClick: `rc.askPeerGeoLocation('${peer_id}')`,
+                            iconHtml: peer_geoLocation,
+                            label: 'Get geolocation',
+                        })
+                    );
+                }
+                if (rc.remoteControlEnabled) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5',
+                            buttonId: `${peer_id}___remoteControl`,
+                            onClick: `rc.askPeerRemoteControl('${peer_id}')`,
+                            iconHtml: _PEER.remoteControl,
+                            label: 'Remote control',
+                        })
+                    );
+                }
+                if (BUTTONS.participantsList.banButton || BUTTONS.participantsList.ejectButton) {
+                    menuItems += renderParticipantMenuGroup('Danger zone');
+                }
+                if (BUTTONS.participantsList.ejectButton) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5 participant-action-danger',
+                            buttonId: `${peer_id}___pEject`,
+                            onClick: `rc.peerAction('me','${peer_id}','eject')`,
+                            iconHtml: peer_eject,
+                            label: 'Eject participant',
+                        })
+                    );
+                }
+                if (BUTTONS.participantsList.banButton) {
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5 participant-action-danger',
+                            buttonId: `${peer_id}___pBan`,
+                            onClick: `rc.peerAction('me','${peer_id}','ban')`,
+                            iconHtml: peer_ban,
+                            label: 'Ban participant',
+                        })
+                    );
+                }
+                const dropdownHtml = renderParticipantDropdown(
+                    `${peer_id}-chatDropDownMenu`,
+                    menuItems,
+                    `Actions for ${peer_name_limited}`
+                );
+
+                let buttons =
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pAudio`,
+                        onClick: `rc.peerAction('me','${peer_id}','mute')`,
+                        iconHtml: peer_audio,
+                    }) +
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pVideo`,
+                        onClick: `rc.peerAction('me','${peer_id}','hide')`,
+                        iconHtml: peer_video,
+                    }) +
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pScreen`,
+                        onClick: `rc.peerAction('me','${peer_id}','stop')`,
+                        iconHtml: peer_screen,
+                    });
+
+                if (peer_info.peer_hand) {
+                    buttons += renderParticipantActionButton({ iconHtml: peer_hand });
+                }
+
+                buttons += peer_hidden_badge;
+                buttons += peer_presenter_badge;
+
+                li += renderParticipantItem({
+                    itemId: peer_id,
+                    toId: peer_id,
+                    toName: peer_name,
+                    itemClass: `clearfix${peer_chat_active}`,
+                    onClick: `rc.showPeerAboutAndMessages(this.id, ${JSON.stringify(peer_name)}, ${JSON.stringify(peer_avatar || '')}, event)`,
+                    avatarSrc: avatarImg,
+                    name: peer_name_limited,
+                    nameSuffix: ` <span id="${peer_id}-unread-count" class="unread-count hidden"></span>`,
+                    statusHtml: renderParticipantStatus('Private messages'),
+                    dropdownHtml,
+                    buttonsHtml: renderParticipantButtons(buttons),
+                });
+            } else {
+                // GUEST USER
+                let menuItems = renderParticipantMenuHeader(peer_name_limited, avatarImg);
+
+                menuItems += renderParticipantMenuGroup('View');
+                menuItems += pinMenuItem;
+                menuItems += hideFromGridMenuItem;
+
+                // NO ROOM BROADCASTING
+                if (!isBroadcastingEnabled) {
+                    menuItems += renderParticipantMenuGroup('Share');
+
+                    if (BUTTONS.participantsList.sendFileButton) {
+                        menuItems += renderParticipantMenuItem(
+                            renderParticipantActionButton({
+                                buttonClass: 'btn-sm ml5',
+                                buttonId: `${peer_id}___shareFile`,
+                                onClick: `rc.selectFileToShare('${peer_id}', false, ${JSON.stringify(peer_name)})`,
+                                iconHtml: peer_sendFile,
+                                label: 'Share file',
+                            })
+                        );
+                    }
+
+                    menuItems += renderParticipantMenuItem(
+                        renderParticipantActionButton({
+                            buttonClass: 'btn-sm ml5',
+                            buttonId: `${peer_id}___sendVideoTo`,
+                            onClick: `rc.shareVideo('${peer_id}', ${JSON.stringify(peer_name)});`,
+                            iconHtml: _PEER.sendVideo,
+                            label: 'Share Audio/Video',
+                        })
+                    );
+                }
+
+                const dropdownHtml = renderParticipantDropdown(
+                    `${peer_id}-chatDropDownMenu`,
+                    menuItems,
+                    `Actions for ${peer_name_limited}`
+                );
+
+                let buttons =
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pAudio`,
+                        onClick: `rc.peerGuestNotAllowed('audio')`,
+                        iconHtml: peer_audio,
+                    }) +
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pVideo`,
+                        onClick: `rc.peerGuestNotAllowed('video')`,
+                        iconHtml: peer_video,
+                    }) +
+                    renderParticipantActionButton({
+                        buttonId: `${peer_id}___pScreen`,
+                        onClick: `rc.peerGuestNotAllowed('screen')`,
+                        iconHtml: peer_screen,
+                    });
+
+                if (peer_info.peer_hand) {
+                    buttons += renderParticipantActionButton({ iconHtml: peer_hand });
+                }
+
+                buttons += peer_hidden_badge;
+                buttons += peer_presenter_badge;
+
+                li += renderParticipantItem({
+                    itemId: peer_id,
+                    toId: peer_id,
+                    toName: peer_name,
+                    itemClass: `clearfix${peer_chat_active}`,
+                    onClick: `rc.showPeerAboutAndMessages(this.id, ${JSON.stringify(peer_name)}, ${JSON.stringify(peer_avatar || '')}, event)`,
+                    avatarSrc: avatarImg,
+                    name: peer_name_limited,
+                    nameSuffix: ` <span id="${peer_id}-unread-count" class="unread-count hidden"></span>`,
+                    statusHtml: renderParticipantStatus('Private messages'),
+                    dropdownHtml,
+                    buttonsHtml: renderParticipantButtons(buttons),
+                });
+            }
+        }
+    }
+    return li;
+}
+
+function setParticipantsTippy(peers) {
+    //
+    if (!isMobileDevice) {
+        setTippy('muteAllButton', 'Mute all participants', 'top');
+        setTippy('hideAllButton', 'Hide all participants', 'top');
+        setTippy('stopAllButton', 'Stop screen share to all participants', 'top');
+        //
+        for (let peer of Array.from(peers.keys())) {
+            const peer_info = peers.get(peer).peer_info;
+            const peer_id = peer_info.peer_id;
+
+            const peerAudioBtn = rc.getId(peer_id + '___pAudio');
+            const peerVideoBtn = rc.getId(peer_id + '___pVideo');
+            const peerScreenBtn = rc.getId(peer_id + '___pScreen');
+
+            if (peerAudioBtn) setTippy(peerAudioBtn.id, 'Mute', 'top');
+            if (peerVideoBtn) setTippy(peerVideoBtn.id, 'Hide', 'top');
+            if (peerScreenBtn) setTippy(peerScreenBtn.id, 'Stop', 'top');
+
+            const peerHiddenBadge = rc.getId(peer_id + '___pHiddenBadge');
+            if (peerHiddenBadge) setTippy(peerHiddenBadge.id, 'Show in grid', 'top');
+
+            const peerPresenterBadge = rc.getId(peer_id + '___pPresenterBadge');
+            if (peerPresenterBadge) {
+                setTippy(peerPresenterBadge.id, isPresenter ? 'Remove presenter role' : 'Presenter', 'top');
+            }
+        }
+    }
+}
+
+function refreshParticipantsCount(count, adapt = true) {
+    if (adapt) adaptAspectRatio(count);
+    refreshExitButtonTooltip();
+}
+
+function toggleParticipantGridVisibility(peerId) {
+    const shouldHide = !locallyHiddenPeerIds.has(peerId);
+
+    if (shouldHide) {
+        const focusedTile = Array.from(videoMediaContainer.querySelectorAll('.Camera[focus-mode]')).find(
+            (camera) => camera.dataset.peerId === peerId
+        );
+        if (focusedTile) rc.toggleFocusMode(focusedTile.id);
+
+        const pinnedVideo = rc.isVideoPinned && rc.pinnedVideoPlayerId ? rc.getId(rc.pinnedVideoPlayerId) : null;
+        if (pinnedVideo?.getAttribute('name') === peerId) {
+            rc.getId(`${pinnedVideo.id}__pin`)?.click();
+        }
+
+        locallyHiddenPeerIds.add(peerId);
+    } else {
+        locallyHiddenPeerIds.delete(peerId);
+    }
+
+    applyParticipantGridVisibility();
+    getRoomParticipants();
+}
+
+function toggleHiddenParticipantsFilter() {
+    if (!isHiddenParticipantsFilterActive && locallyHiddenPeerIds.size === 0) {
+        return userLog('info', 'No hidden participants', 'top-end');
+    }
+
+    setHiddenParticipantsFilter(!isHiddenParticipantsFilterActive);
+}
+
+// Peers that left keep their id in the set, which would leave the filter showing an empty list.
+function prunePeersLeftFromHiddenIds(peers) {
+    for (const peerId of locallyHiddenPeerIds) {
+        if (!peers.has(peerId)) locallyHiddenPeerIds.delete(peerId);
+    }
+    if (isHiddenParticipantsFilterActive && locallyHiddenPeerIds.size === 0) {
+        setHiddenParticipantsFilter(false);
+    }
+}
+
+function setHiddenParticipantsFilter(active) {
+    isHiddenParticipantsFilterActive = active;
+    applyHiddenParticipantsFilter();
+    refreshHiddenParticipantsButton();
+}
+
+// White like the other header buttons; turns yellow (badge color) only while filtering.
+function refreshHiddenParticipantsButton() {
+    participantsHiddenBtn.classList.toggle('is-filtering', isHiddenParticipantsFilterActive);
+}
+
+function applyHiddenParticipantsFilter() {
+    for (const li of participantsList.children) {
+        if (li.tagName !== 'LI') continue;
+        const showItem = !isHiddenParticipantsFilterActive || locallyHiddenPeerIds.has(li.id);
+        li.style.display = showItem ? '' : 'none';
+    }
+    updateChatConversationsCount();
+}
+
+function showAllHiddenParticipants() {
+    if (locallyHiddenPeerIds.size === 0) {
+        return userLog('info', 'No hidden participants', 'top-end');
+    }
+
+    locallyHiddenPeerIds.clear();
+    applyParticipantGridVisibility();
+    setHiddenParticipantsFilter(false);
+    getRoomParticipants();
+}
+
+function toggleCameraOffParticipantsVisibility(showCameraOff) {
+    showCameraOffParticipants = showCameraOff;
+    applyParticipantGridVisibility();
+}
+
+// Saved across rooms; on join, remind the user their grid hides camera-off participants.
+function advisePersistedCameraOffSetting() {
+    if (showCameraOffParticipants) return;
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        imageUrl: image.hide,
+        title: 'Hide camera-off participants?',
+        html: 'Your saved preference keeps participants with their camera off hidden from the grid in every room. Keep it here?',
+        showDenyButton: true,
+        confirmButtonText: 'Keep hidden',
+        denyButtonText: 'Show them',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isDenied) {
+            switchShowCameraOffParticipants.checked = true;
+            toggleCameraOffParticipantsVisibility(true);
+            localStorageSettings.show_camera_off_participants = true;
+            lS.setSettings(localStorageSettings);
+        }
+    });
+}
+
+function applyParticipantGridVisibility() {
+    const focusModeTile = isHideALLVideosActive ? videoMediaContainer.querySelector('[focus-mode]') : null;
+    // Cameras shown inside a screen share tile (ScreenCameraLayout) follow the same visibility rules
+    const tiles = [
+        ...videoMediaContainer.querySelectorAll('.Camera'),
+        ...document.querySelectorAll('.screen-cam-overlay[data-peer-id]'),
+    ];
+
+    tiles.forEach((camera) => {
+        const peerId = camera.dataset.peerId;
+        const isCameraOff = camera.dataset.cameraOff === 'true';
+        const hiddenBySelfView = isHideMeActive && peerId === rc.peer_id;
+        const hiddenByPreference = locallyHiddenPeerIds.has(peerId) || (!showCameraOffParticipants && isCameraOff);
+        const gridTile = camera.closest('#videoMediaContainer > *');
+        const hiddenByFocusMode = focusModeTile && gridTile && gridTile !== focusModeTile;
+        camera.style.display = hiddenBySelfView || hiddenByPreference || hiddenByFocusMode ? 'none' : 'block';
+    });
+
+    handleAspectRatio();
+}
+
+function getParticipantAvatar(peerName, peerAvatar = false) {
+    if (peerAvatar && isValidAvatarURL(peerAvatar)) {
+        return peerAvatar;
+    }
+    if (rc.isValidEmail(peerName)) {
+        return rc.genGravatar(peerName);
+    }
+    return rc.genAvatarSvg(peerName, 32);
+}
+
+// ####################################################
+// SET THEME
+// ####################################################
+
+/**
+ * Get Themes config from server side and merge with built-in defaults
+ */
+async function getThemes() {
+    try {
+        const response = await axios.get('/themes', {
+            timeout: 5000,
+        });
+        const serverThemes = response.data.message;
+        if (serverThemes) {
+            // Deep merge each theme: server overrides take precedence
+            for (const [name, vars] of Object.entries(serverThemes)) {
+                themeMap[name] = themeMap[name] ? { ...themeMap[name], ...vars } : vars;
+            }
+            renderDynamicThemeCards();
+            console.log('AXIOS ROOM THEMES SETTINGS', {
+                serverThemes: serverThemes,
+                clientThemes: Object.keys(themeMap),
+            });
+        }
+    } catch (error) {
+        console.error('AXIOS GET THEMES ERROR', error.message);
+    }
+}
+
+/**
+ * Dynamically add theme cards & dropdown options for server-defined themes
+ * that are not part of the built-in defaults.
+ */
+function renderDynamicThemeCards() {
+    const grid = getId('themeCardsGrid');
+    if (!grid) return;
+
+    const builtInThemes = new Set(Array.from(selectTheme.options).map((opt) => opt.value));
+
+    const iconPool = [
+        'fa-solid fa-wand-magic-sparkles',
+        'fa-solid fa-palette',
+        'fa-solid fa-paint-roller',
+        'fa-solid fa-swatchbook',
+        'fa-solid fa-brush',
+        'fa-solid fa-eye-dropper',
+        'fa-solid fa-fill-drip',
+        'fa-solid fa-circle-half-stroke',
+    ];
+    let iconIndex = 0;
+
+    for (const [name, vars] of Object.entries(themeMap)) {
+        if (builtInThemes.has(name)) continue;
+
+        // Add <option> to the hidden select
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name.charAt(0).toUpperCase() + name.slice(1);
+        selectTheme.appendChild(option);
+
+        const index = selectTheme.options.length - 1;
+
+        // Pick an icon and a color from the theme's --dd-color
+        const iconClass = iconPool[iconIndex % iconPool.length];
+        iconIndex++;
+        const iconColor = vars['--dd-color'] || '#c0c0c0';
+
+        // Create the card
+        const card = document.createElement('div');
+        card.className = 'theme-card';
+        card.dataset.theme = name;
+        card.dataset.index = index;
+        card.innerHTML = renderRoomTemplate('themeCardTemplate', {
+            text: { label: option.textContent },
+            attrs: { iconClass },
+        });
+
+        // Apply dynamic icon color via inline style
+        const icon = card.querySelector('i');
+        icon.style.color = iconColor;
+
+        // Set dynamic active border color
+        card.style.setProperty('--dynamic-theme-color', iconColor);
+
+        // Click handler (same logic as built-in cards)
+        card.onclick = () => {
+            if (card.classList.contains('disabled')) return;
+            selectTheme.selectedIndex = index;
+            selectTheme.onchange();
+        };
+
+        grid.appendChild(card);
+    }
+}
+
+let themeMap = {
+    default: {
+        '--body-bg': 'linear-gradient(135deg, #0e0e14, #1e1e28)',
+        '--trx-bg': 'linear-gradient(135deg, #0e0e14, #1e1e28)',
+        '--msger-bg': 'linear-gradient(135deg, #0e0e14, #1e1e28)',
+        '--left-msg-bg': '#141420',
+        '--right-msg-bg': '#1a1a26',
+        '--select-bg': '#161622',
+        '--select-focus-color': 'rgba(102, 190, 255, 0.5)',
+        '--tab-btn-active': '#1e1e28',
+        '--settings-bg': 'linear-gradient(135deg, #0e0e14, #1e1e28)',
+        '--wb-bg': 'linear-gradient(135deg, #0e0e14, #1e1e28)',
+        '--btns-bg-color': 'rgba(10, 10, 16, 0.8)',
+        '--dd-color': '#E8E8EC',
+        '--room-switch-accent': '#4678F9',
+        '--room-switch-ink': '#FFFFFF',
+    },
+    dark: {
+        '--body-bg': 'linear-gradient(135deg, #0d0d12, #181820)',
+        '--trx-bg': 'linear-gradient(135deg, #0d0d12, #181820)',
+        '--msger-bg': 'linear-gradient(135deg, #0d0d12, #181820)',
+        '--left-msg-bg': '#111118',
+        '--right-msg-bg': '#1a1a22',
+        '--select-bg': '#14141c',
+        '--select-focus-color': 'rgba(154, 186, 255, 0.42)',
+        '--tab-btn-active': '#181820',
+        '--settings-bg': 'linear-gradient(135deg, #0d0d12, #181820)',
+        '--wb-bg': 'linear-gradient(135deg, #0d0d12, #181820)',
+        '--btns-bg-color': 'rgba(10, 10, 16, 0.85)',
+        '--dd-color': '#E0E0E6',
+        '--room-switch-accent': '#4678F9',
+        '--room-switch-ink': '#FFFFFF',
+    },
+    grey: {
+        '--body-bg': 'linear-gradient(135deg, #1c1c24, #3a3a46)',
+        '--trx-bg': 'linear-gradient(135deg, #1c1c24, #3a3a46)',
+        '--msger-bg': 'linear-gradient(135deg, #1c1c24, #3a3a46)',
+        '--left-msg-bg': '#24242e',
+        '--right-msg-bg': '#32323e',
+        '--select-bg': '#222230',
+        '--select-focus-color': 'rgba(196, 204, 224, 0.38)',
+        '--tab-btn-active': '#3a3a46',
+        '--settings-bg': 'linear-gradient(135deg, #1c1c24, #3a3a46)',
+        '--wb-bg': 'linear-gradient(135deg, #1c1c24, #3a3a46)',
+        '--btns-bg-color': 'rgba(22, 22, 30, 0.75)',
+        '--dd-color': '#E4E4EA',
+        '--room-switch-accent': '#4678F9',
+        '--room-switch-ink': '#FFFFFF',
+    },
+    green: {
+        '--body-bg': 'linear-gradient(135deg, #0f1d1a, #1a3830)',
+        '--trx-bg': 'linear-gradient(135deg, #0f1d1a, #1a3830)',
+        '--msger-bg': 'linear-gradient(135deg, #0f1d1a, #1a3830)',
+        '--left-msg-bg': '#0d1816',
+        '--right-msg-bg': '#1e2e2a',
+        '--select-bg': '#122420',
+        '--select-focus-color': 'rgba(111, 207, 151, 0.42)',
+        '--tab-btn-active': '#1a3830',
+        '--settings-bg': 'linear-gradient(135deg, #0f1d1a, #1a3830)',
+        '--wb-bg': 'linear-gradient(135deg, #0f1d1a, #1a3830)',
+        '--btns-bg-color': 'rgba(12, 24, 20, 0.75)',
+        '--dd-color': '#6FCF97',
+    },
+    blue: {
+        '--body-bg': 'linear-gradient(135deg, #111827, #1e3050)',
+        '--trx-bg': 'linear-gradient(135deg, #111827, #1e3050)',
+        '--msger-bg': 'linear-gradient(135deg, #111827, #1e3050)',
+        '--left-msg-bg': '#0e1420',
+        '--right-msg-bg': '#1a2840',
+        '--select-bg': '#131c30',
+        '--select-focus-color': 'rgba(107, 163, 214, 0.45)',
+        '--tab-btn-active': '#1e3050',
+        '--settings-bg': 'linear-gradient(135deg, #111827, #1e3050)',
+        '--wb-bg': 'linear-gradient(135deg, #111827, #1e3050)',
+        '--btns-bg-color': 'rgba(14, 20, 34, 0.75)',
+        '--dd-color': '#6BA3D6',
+    },
+    red: {
+        '--body-bg': 'linear-gradient(135deg, #1c1015, #332028)',
+        '--trx-bg': 'linear-gradient(135deg, #1c1015, #332028)',
+        '--msger-bg': 'linear-gradient(135deg, #1c1015, #332028)',
+        '--left-msg-bg': '#180e12',
+        '--right-msg-bg': '#2a1c22',
+        '--select-bg': '#20141a',
+        '--select-focus-color': 'rgba(224, 112, 112, 0.42)',
+        '--tab-btn-active': '#332028',
+        '--settings-bg': 'linear-gradient(135deg, #1c1015, #332028)',
+        '--wb-bg': 'linear-gradient(135deg, #1c1015, #332028)',
+        '--btns-bg-color': 'rgba(22, 12, 16, 0.75)',
+        '--dd-color': '#E07070',
+    },
+    purple: {
+        '--body-bg': 'linear-gradient(135deg, #18102a, #2e2045)',
+        '--trx-bg': 'linear-gradient(135deg, #18102a, #2e2045)',
+        '--msger-bg': 'linear-gradient(135deg, #18102a, #2e2045)',
+        '--left-msg-bg': '#140e22',
+        '--right-msg-bg': '#261c3a',
+        '--select-bg': '#1c1430',
+        '--select-focus-color': 'rgba(176, 124, 200, 0.42)',
+        '--tab-btn-active': '#2e2045',
+        '--settings-bg': 'linear-gradient(135deg, #18102a, #2e2045)',
+        '--wb-bg': 'linear-gradient(135deg, #18102a, #2e2045)',
+        '--btns-bg-color': 'rgba(18, 12, 34, 0.75)',
+        '--dd-color': '#B07CC8',
+    },
+    orange: {
+        '--body-bg': 'linear-gradient(135deg, #1c1510, #3a2a1a)',
+        '--trx-bg': 'linear-gradient(135deg, #1c1510, #3a2a1a)',
+        '--msger-bg': 'linear-gradient(135deg, #1c1510, #3a2a1a)',
+        '--left-msg-bg': '#18120e',
+        '--right-msg-bg': '#302218',
+        '--select-bg': '#221a12',
+        '--select-focus-color': 'rgba(232, 165, 96, 0.45)',
+        '--tab-btn-active': '#3a2a1a',
+        '--settings-bg': 'linear-gradient(135deg, #1c1510, #3a2a1a)',
+        '--wb-bg': 'linear-gradient(135deg, #1c1510, #3a2a1a)',
+        '--btns-bg-color': 'rgba(22, 16, 12, 0.75)',
+        '--dd-color': '#E8A560',
+    },
+    pink: {
+        '--body-bg': 'linear-gradient(135deg, #1c1018, #382030)',
+        '--trx-bg': 'linear-gradient(135deg, #1c1018, #382030)',
+        '--msger-bg': 'linear-gradient(135deg, #1c1018, #382030)',
+        '--left-msg-bg': '#180e14',
+        '--right-msg-bg': '#2e1c28',
+        '--select-bg': '#201420',
+        '--select-focus-color': 'rgba(216, 139, 160, 0.42)',
+        '--tab-btn-active': '#382030',
+        '--settings-bg': 'linear-gradient(135deg, #1c1018, #382030)',
+        '--wb-bg': 'linear-gradient(135deg, #1c1018, #382030)',
+        '--btns-bg-color': 'rgba(22, 12, 18, 0.75)',
+        '--dd-color': '#D88BA0',
+    },
+    yellow: {
+        '--body-bg': 'linear-gradient(135deg, #1a1810, #36321a)',
+        '--trx-bg': 'linear-gradient(135deg, #1a1810, #36321a)',
+        '--msger-bg': 'linear-gradient(135deg, #1a1810, #36321a)',
+        '--left-msg-bg': '#16140e',
+        '--right-msg-bg': '#2c2a18',
+        '--select-bg': '#201e12',
+        '--select-focus-color': 'rgba(212, 184, 92, 0.44)',
+        '--tab-btn-active': '#36321a',
+        '--settings-bg': 'linear-gradient(135deg, #1a1810, #36321a)',
+        '--wb-bg': 'linear-gradient(135deg, #1a1810, #36321a)',
+        '--btns-bg-color': 'rgba(20, 18, 12, 0.75)',
+        '--dd-color': '#D4B85C',
+    },
+};
+
+function applyTheme(props) {
+    const root = document.documentElement.style;
+    for (const [key, value] of Object.entries(props)) {
+        root.setProperty(key, value);
+    }
+    root.setProperty('--room-switch-accent', props['--room-switch-accent'] || props['--dd-color']);
+    root.setProperty('--room-switch-ink', props['--room-switch-ink'] || '#101314');
+    setSwalTheme(props);
+    swalBackground = props['--body-bg'];
+    document.body.style.background = props['--body-bg'];
+}
+
+function setCustomTheme() {
+    const color = themeCustom.color;
+    const grad = `radial-gradient(${color}, ${color})`;
+    applyTheme({
+        '--body-bg': grad,
+        '--trx-bg': grad,
+        '--msger-bg': grad,
+        '--left-msg-bg': color,
+        '--right-msg-bg': color,
+        '--select-bg': color,
+        '--select-focus-color': `color-mix(in srgb, ${color} 58%, white)`,
+        '--tab-btn-active': color,
+        '--settings-bg': grad,
+        '--wb-bg': grad,
+        '--btns-bg-color': 'rgba(0, 0, 0, 0.7)',
+        '--dd-color': '#FFFFFF',
+        '--room-switch-accent': `color-mix(in srgb, ${color} 45%, white)`,
+        '--room-switch-ink': '#101314',
+        '--swal-neutral-bg': `color-mix(in srgb, ${color} 55%, black)`,
+        '--swal-focus-bg': color,
+    });
+}
+
+function setTheme() {
+    if (themeCustom.keep) return setCustomTheme();
+
+    selectTheme.selectedIndex = localStorageSettings.theme;
+    const theme = selectTheme.value;
+    const themeNames = Object.keys(themeMap);
+    const themeIndex = themeNames.indexOf(theme);
+
+    if (themeIndex !== -1) {
+        applyTheme(themeMap[theme]);
+        selectTheme.selectedIndex = themeIndex;
+    }
+
+    wbIsBgTransparent = false;
+    if (rc) rc.isChatBgTransparent = false;
+    updateThemeCardsActive();
+}
+
+function updateThemeCardsActive() {
+    const cards = document.querySelectorAll('.theme-card');
+    cards.forEach((card) => {
+        const isActive = parseInt(card.dataset.index) === selectTheme.selectedIndex;
+        card.classList.toggle('active', isActive);
+        // For dynamic (server-added) cards, apply active border/shadow via inline style
+        const dynamicColor = card.style.getPropertyValue('--dynamic-theme-color');
+        if (dynamicColor) {
+            card.style.borderColor = isActive ? dynamicColor : '';
+            card.style.boxShadow = isActive ? `0 0 12px ${dynamicColor}33` : '';
+        }
+    });
+}
+
+function updateThemeCardsDisabled() {
+    const cards = document.querySelectorAll('.theme-card');
+    cards.forEach((card) => {
+        card.classList.toggle('disabled', selectTheme.disabled);
+    });
+}
+
+// ####################################################
+// ROOM BACKGROUND (browser-only, see RoomBackground.js)
+// ####################################################
+
+let roomBackground = null;
+
+function initRoomBackground() {
+    if (roomBackground || BUTTONS.settings.roomBackground === false || typeof RoomBackground === 'undefined') return;
+    roomBackground = new RoomBackground({
+        roomId: room_id,
+        getPresets: () => virtualBackgrounds,
+        userLog: (icon, message) => userLog(icon, message),
+    });
+    show(getId('roomBackgroundSection'));
+    roomBackground.init();
+}
+
+// ####################################################
+// HANDLE ASPECT RATIO
+// ####################################################
+
+/**
+ * Get every camera (or camera-off avatar) tile paired with the screen share tile of the same participant
+ * @returns {Array<{cameraWrap: HTMLElement|null, screenWrap: HTMLElement|null}>}
+ */
+function getScreenCameraPairs() {
+    const screens = new Map();
+    const cameras = [];
+    document
+        .querySelectorAll('div[data-peer-id][data-media-type], div[data-peer-id][data-camera-off="true"]')
+        .forEach((tile) => {
+            tile.dataset.mediaType === mediaType.screen ? screens.set(tile.dataset.peerId, tile) : cameras.push(tile);
+        });
+    // One camera per screen tile: keep the one already shown inside it, any other goes back to the grid
+    cameras.sort((a, b) => ScreenCameraLayout.isOverlaid(b) - ScreenCameraLayout.isOverlaid(a));
+    const paired = new Set();
+    const pairs = cameras.map((cameraWrap) => {
+        const screenWrap = screens.get(cameraWrap.dataset.peerId);
+        if (!screenWrap || paired.has(screenWrap)) return { cameraWrap, screenWrap: null };
+        paired.add(screenWrap);
+        return { cameraWrap, screenWrap };
+    });
+    screens.forEach((screenWrap) => {
+        if (!paired.has(screenWrap)) pairs.push({ cameraWrap: null, screenWrap });
+    });
+    return pairs;
+}
+
+/**
+ * Show cameras inside screen share tiles (picture-in-picture / split) or as separate tiles
+ */
+function syncScreenCameraLayout() {
+    if (typeof ScreenCameraLayout === 'undefined' || !videoMediaContainer) return;
+    const changed = ScreenCameraLayout.sync(getScreenCameraPairs(), videoMediaContainer);
+    // Split mode resizes the screen video inside an unchanged tile, so realign the drawing canvas
+    if (changed && typeof VideoDrawingOverlay !== 'undefined') VideoDrawingOverlay.resizeAll();
+}
+
+/**
+ * Reflect the screen share + camera layout in settings and the participant view menu
+ * @param {string} mode separate | pip | split
+ */
+function updateScreenCameraLayoutUI(mode) {
+    if (screenCamLayoutSelect) screenCamLayoutSelect.value = mode;
+    document.querySelectorAll('#participantViewMenu [data-screen-cam-layout]').forEach((button) => {
+        const active = button.dataset.screenCamLayout === mode;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', active);
+    });
+}
+
+/**
+ * Split screen needs a wide tile: mobile viewers get picture in picture instead
+ * @param {string} mode separate | pip | split
+ * @returns {string}
+ */
+function mobileScreenCameraLayout(mode) {
+    return isMobileDevice && mode === 'split' ? 'pip' : mode;
+}
+
+/**
+ * Set the screen share + camera layout
+ * @param {string} requestedMode separate | pip | split
+ * @param {boolean} persist save to local storage
+ * @returns {string} applied mode
+ */
+function setScreenCameraLayout(requestedMode, persist = true) {
+    const mode = ScreenCameraLayout.setMode(mobileScreenCameraLayout(requestedMode));
+    updateScreenCameraLayoutUI(mode);
+    if (persist) {
+        localStorageSettings.screen_cam_layout = mode;
+        lS.setSettings(localStorageSettings);
+    }
+    handleAspectRatio();
+    return mode;
+}
+
+function handleAspectRatio() {
+    syncScreenCameraLayout();
+    const visibleTileCount = getVisibleCameraElements().length;
+    if (visibleTileCount > 1) {
+        adaptAspectRatio(visibleTileCount);
+    } else {
+        resizeVideoMedia();
+    }
+}
+
+function adaptAspectRatio(participantsCount) {
+    if (BtnAspectRatio.selectedIndex !== 0) {
+        // User preferred aspect ratio
+        setAspectRatio(BtnAspectRatio.selectedIndex);
+        return;
+    }
+
+    // Update the participants count badge
+    if (participantsCountBadge) {
+        participantsCountBadge.textContent = participantsCount;
+        participantsCount > 1
+            ? elemDisplay('participantsCountBadge', true, 'flex')
+            : elemDisplay('participantsCountBadge', false);
+    }
+
+    /* 
+        ['0:0', '4:3', '16:9', '1:1', '1:2'];
+    */
+    let desktop,
+        mobile = 1;
+    // desktop aspect ratio
+    switch (participantsCount) {
+        case 1:
+        //case 2:
+        case 3:
+        case 4:
+        case 7:
+        case 9:
+            desktop = 2; // (16:9)
+            break;
+        case 5:
+        case 6:
+        case 10:
+        case 11:
+            desktop = 1; // (4:3)
+            break;
+        case 2:
+        case 8:
+            desktop = 3; // (1:1)
+            break;
+        default:
+            desktop = 0; // (0:0)
+    }
+    // mobile aspect ratio
+    switch (participantsCount) {
+        case 3:
+        case 9:
+        case 10:
+            mobile = 2; // (16:9)
+            break;
+        case 2:
+        case 7:
+        case 8:
+        case 11:
+            mobile = 1; // (4:3)
+            break;
+        case 1:
+        case 4:
+        case 5:
+        case 6:
+            mobile = 3; // (1:1)
+            break;
+        default:
+            mobile = 3; // (1:1)
+    }
+    if (participantsCount > 11) {
+        desktop = 1; // (4:3)
+        mobile = 3; // (1:1)
+    }
+
+    const aspectRatio = isMobileDevice ? mobile : desktop;
+    setAspectRatio(aspectRatio);
+}
+
+// ####################################################
+// HANDLE INIT VIRTUAL BACKGROUND AND BLUR
+// ####################################################
+
+// Desktop: action buttons stay under the video (left), background images move next to the devices (right)
+const initImageGridDesktopQuery = window.matchMedia('(min-width: 1025px)');
+
+function placeInitImageGrid() {
+    const imageGrid = getId('imageGrid');
+    const controlsGrid = getId('initImageGridControls');
+    const devices = initUser.querySelector('.initComands');
+    if (!imageGrid || !controlsGrid || !devices) return;
+    if (initImageGridDesktopQuery.matches) {
+        if (imageGrid.parentElement !== devices) devices.appendChild(imageGrid);
+    } else if (imageGrid.previousElementSibling !== controlsGrid) {
+        controlsGrid.after(imageGrid);
+    }
+}
+
+initImageGridDesktopQuery.addEventListener('change', placeInitImageGrid);
+placeInitImageGrid();
+
+function hideInitImageGrids() {
+    elemDisplay('initImageGridControls', false);
+    elemDisplay('imageGrid', false);
+}
+
+function showImageSelector() {
+    elemDisplay('initImageGridControls', true, 'grid');
+    elemDisplay('imageGrid', true, 'grid');
+    if (imageGrid.innerHTML !== '') return;
+
+    imageGrid.innerHTML = ''; // Clear previous images
+    initImageGridControls.innerHTML = '';
+
+    function createImage(id, src, tooltip, index, clickHandler, target = imageGrid) {
+        const img = document.createElement('img');
+        img.id = id;
+        VirtualBackground.setThumbnail(img, src);
+        img.dataset.index = index;
+        img.addEventListener('click', clickHandler);
+        target.appendChild(img);
+        if (tooltip) {
+            setTippy(img.id, tooltip, 'top');
+        }
+    }
+
+    // Common function to handle virtual background changes
+    async function handleVirtualBackground(blurLevel = null, imgSrc = null, bgTransparent = null) {
+        if (!blurLevel && !imgSrc && !bgTransparent) {
+            virtualBackgroundBlurLevel = null;
+            virtualBackgroundSelectedImage = null;
+            virtualBackgroundTransparent = null;
+            hideInitImageGrids();
+        }
+        await applyVirtualBackground(initVideo, initStream, blurLevel, imgSrc, bgTransparent);
+    }
+
+    // Create clean virtual bg Image
+    createImage(
+        'initCleanVbImg',
+        image.user,
+        'Original video (no virtual background)',
+        'cleanVb',
+        () => handleVirtualBackground(null, null),
+        initImageGridControls
+    );
+
+    // Create High Blur Image
+    createImage(
+        'initHighBlurImg',
+        image.blurHigh,
+        'High Blur',
+        'high',
+        () => handleVirtualBackground(20),
+        initImageGridControls
+    );
+
+    // Create Low Blur Image
+    createImage(
+        'initLowBlurImg',
+        image.blurLow,
+        'Low Blur',
+        'low',
+        () => handleVirtualBackground(10),
+        initImageGridControls
+    );
+
+    // Create transparent virtual bg Image
+    createImage(
+        'initTransparentBg',
+        image.transparentBg,
+        'Transparent Virtual background',
+        'transparentVb',
+        () => handleVirtualBackground(null, null, true),
+        initImageGridControls
+    );
+
+    // Handle file upload (common logic for file selection)
+    function setupFileUploadButton(buttonId, sourceImg, tooltip, handler) {
+        const imgButton = document.createElement('img');
+        imgButton.id = buttonId;
+        imgButton.src = sourceImg;
+        imgButton.addEventListener('click', handler);
+        initImageGridControls.appendChild(imgButton);
+        setTippy(imgButton.id, tooltip, 'top');
+    }
+
+    async function handleFileUpload(files) {
+        const backgrounds = await saveVirtualBackgroundFiles(files);
+        backgrounds.forEach(addImageToUI);
+    }
+
+    function createUploadImageButton() {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*,video/*';
+        fileInput.multiple = true;
+        fileInput.style.display = 'none';
+        fileInput.addEventListener('change', async (event) => {
+            await handleFileUpload(event.target.files);
+        });
+
+        setupFileUploadButton('initUploadImg', image.upload, 'Upload your custom image or video', () =>
+            fileInput.click()
+        );
+
+        return fileInput;
+    }
+
+    // Function to add an image (or a video poster) to UI
+    function addImageToUI(imgData) {
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'image-wrapper';
+
+        const customImg = document.createElement('img');
+        VirtualBackground.setThumbnail(customImg, imgData);
+        customImg.addEventListener('click', () => handleVirtualBackground(null, imgData));
+
+        const deleteBtn = document.createElement('span');
+        deleteBtn.className = 'delete-icon fas fa-times';
+        deleteBtn.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            await indexedDBHelper.removeImage(imgData);
+            imageContainer.remove();
+        });
+
+        imageContainer.appendChild(customImg);
+        imageContainer.appendChild(deleteBtn);
+        imageGrid.appendChild(imageContainer);
+    }
+
+    // Function to fetch and store an image or video from URL
+    async function fetchAndStoreImage(url) {
+        try {
+            const response = await fetch(url);
+            const blob = await response.blob();
+            const [background] = await saveVirtualBackgroundFiles([typeBackgroundBlob(blob, url)]);
+            if (background) addImageToUI(background);
+        } catch (error) {
+            console.error('Error fetching image:', error);
+            // Detect CORS issue and provide a clearer error message
+            error.message.includes('Failed to fetch')
+                ? showError(initErrorMessage, 'Error: Unable to fetch image. CORS policy may be blocking the request.')
+                : showError(initErrorMessage, `Error fetching image: ${error.message}`);
+        }
+    }
+
+    // Paste image or video from URL
+    function askForImageURL() {
+        elemDisplay(initImageUrlModal.id, true);
+        navigator.clipboard
+            .readText()
+            .then((clipboardText) => {
+                if (isValidBackgroundURL(filterXSS(clipboardText))) {
+                    initImageUrlInput.value = clipboardText;
+                }
+            })
+            .catch(() => {});
+    }
+
+    initSaveImageUrlBtn.addEventListener('click', async () => {
+        elemDisplay(initImageUrlModal.id, false);
+        if (isValidBackgroundURL(initImageUrlInput.value)) {
+            await fetchAndStoreImage(initImageUrlInput.value);
+            initImageUrlInput.value = '';
+        }
+    });
+
+    initCancelImageUrlBtn.addEventListener('click', () => {
+        elemDisplay(initImageUrlModal.id, false);
+        initImageUrlInput.value = '';
+    });
+
+    // Upload from file button
+    createUploadImageButton();
+
+    // Upload from URL button
+    setupFileUploadButton('initLinkImage', image.link, 'Upload Image or Video from URL', askForImageURL);
+
+    // Load default virtual backgrounds
+    getVirtualBackgroundPresets().forEach((imageUrl, index) => {
+        createImage(`initVirtualBg${index}`, imageUrl, null, index + 1, () => handleVirtualBackground(null, imageUrl));
+    });
+
+    // Load stored images and add to image grid UI
+    indexedDBHelper.getAllImages().then((images) => images.forEach(addImageToUI));
+
+    // Upload image with drag and drop
+    [imageGrid, initImageGridControls].forEach((grid) => {
+        grid.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            grid.classList.add('drag-over');
+        });
+
+        grid.addEventListener('dragleave', () => {
+            grid.classList.remove('drag-over');
+        });
+
+        grid.addEventListener('drop', (event) => {
+            event.preventDefault();
+            grid.classList.remove('drag-over');
+            if (event.dataTransfer.files.length > 0) {
+                handleFileUpload(event.dataTransfer.files);
+            }
+        });
+    });
+}
+
+// ####################################################
+// VIRTUAL BACKGROUND HELPER
+// ####################################################
+
+async function applyVirtualBackground(videoElement, stream, blurLevel, backgroundImage, backgroundTransparent) {
+    const videoTrack = stream.getVideoTracks()[0];
+
+    if (blurLevel) {
+        setPreviewStream(videoElement, await virtualBackground.applyBlurToWebRTCStream(videoTrack, blurLevel));
+        virtualBackgroundBlurLevel = blurLevel;
+        virtualBackgroundSelectedImage = null;
+        virtualBackgroundTransparent = null;
+    } else if (backgroundImage) {
+        setPreviewStream(
+            videoElement,
+            await virtualBackground.applyVirtualBackgroundToWebRTCStream(videoTrack, backgroundImage)
+        );
+        virtualBackgroundSelectedImage = backgroundImage;
+        virtualBackgroundBlurLevel = null;
+        virtualBackgroundTransparent = null;
+    } else if (backgroundTransparent) {
+        setPreviewStream(
+            videoElement,
+            await virtualBackground.applyTransparentVirtualBackgroundToWebRTCStream(videoTrack)
+        );
+        virtualBackgroundBlurLevel = null;
+        virtualBackgroundSelectedImage = null;
+        virtualBackgroundTransparent = true;
+    } else {
+        await virtualBackground.stopCurrentProcessor();
+        setPreviewStream(videoElement, stream); // Default case, use original stream
+        virtualBackgroundBlurLevel = null;
+        virtualBackgroundSelectedImage = null;
+        virtualBackgroundTransparent = null;
+    }
+
+    saveVirtualBackgroundSettings(blurLevel, backgroundImage, backgroundTransparent);
+    refreshVisualEffectsUi();
+}
+
+function isValidImageURL(url) {
+    return (
+        url.match(/\.(jpeg|jpg|png|gif|webp|bmp|svg|apng|avif|heif|heic|tiff?|ico|cur|jfif|pjpeg|pjp|raw)$/i) !== null
+    );
+}
+
+function isValidVideoURL(url) {
+    return /\.(mp4|webm|ogv|mov|m4v)$/i.test(url);
+}
+
+function isValidBackgroundURL(url) {
+    return isValidImageURL(url) || isValidVideoURL(url);
+}
+
+function isVirtualBackgroundFile(file) {
+    return !!file?.type?.startsWith('image/') || VirtualBackground.isVideoFile(file);
+}
+
+function readFileAsDataURL(file) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
+}
+
+// Stores an uploaded background and resolves its URL: images as data URLs, videos as Blobs played
+// through object URLs (base64 copies of a video would be huge in memory, the DOM and localStorage)
+async function saveVirtualBackgroundFile(file) {
+    try {
+        if (VirtualBackground.isVideoFile(file)) return await indexedDBHelper.saveVideo(file);
+        if (!file?.type?.startsWith('image/')) return null;
+        const imgData = await readFileAsDataURL(file);
+        if (imgData) await indexedDBHelper.saveImage(imgData);
+        return imgData;
+    } catch (error) {
+        console.error('Unable to save the background', error);
+        return null;
+    }
+}
+
+async function saveVirtualBackgroundFiles(files) {
+    const saved = [];
+    for (const file of Array.from(files || []).filter(isVirtualBackgroundFile)) {
+        const url = await saveVirtualBackgroundFile(file);
+        if (url) saved.push(url);
+    }
+    return saved;
+}
+
+// A background fetched from a link: servers may not label it as an image or video
+function typeBackgroundBlob(blob, url) {
+    if (isVirtualBackgroundFile(blob)) return blob;
+    return new Blob([blob], { type: VirtualBackground.videoTypeFromUrl(url) || 'image/png' });
+}
+
+// ####################################################
+// VIRTUAL BACKGROUND INDEXDB HELPER
+// ####################################################
+
+// Images are stored as { imgData: dataURL }, videos as { video: Blob }; both are listed as URLs
+const indexedDBHelper = {
+    videoUrls: new Map(), // id -> object URL
+    videoIds: new Map(), // object URL -> id
+    async openDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open('customImageDB', 1);
+            request.onupgradeneeded = (event) => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains('images')) {
+                    db.createObjectStore('images', { keyPath: 'id', autoIncrement: true });
+                }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    },
+    async saveImage(imgData) {
+        const db = await this.openDB();
+        const transaction = db.transaction('images', 'readwrite');
+        transaction.objectStore('images').add({ imgData });
+    },
+    async saveVideo(blob) {
+        const db = await this.openDB();
+        const id = await new Promise((resolve, reject) => {
+            const transaction = db.transaction('images', 'readwrite');
+            const request = transaction.objectStore('images').add({ video: blob });
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+            transaction.onabort = () => reject(transaction.error || request.error);
+        });
+        return this.getVideoUrlFor(id, blob);
+    },
+    getVideoUrlFor(id, blob) {
+        let url = this.videoUrls.get(id);
+        if (!url) {
+            url = URL.createObjectURL(blob);
+            this.videoUrls.set(id, url);
+            this.videoIds.set(url, id);
+            VirtualBackground.registerVideoUrl(url);
+        }
+        return url;
+    },
+    getVideoId(url) {
+        return this.videoIds.get(url) ?? null;
+    },
+    async getVideoUrl(id) {
+        await this.getAllImages();
+        return this.videoUrls.get(id) || null;
+    },
+    async getAllImages() {
+        const db = await this.openDB();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction('images', 'readonly');
+            const store = transaction.objectStore('images');
+            const request = store.getAll();
+            request.onsuccess = () =>
+                resolve(
+                    request.result
+                        .map((item) => (item.video ? this.getVideoUrlFor(item.id, item.video) : item.imgData))
+                        .filter(Boolean)
+                );
+            request.onerror = () => reject(request.error);
+        });
+    },
+    async removeImage(imgData) {
+        const db = await this.openDB();
+        const transaction = db.transaction('images', 'readwrite');
+        const store = transaction.objectStore('images');
+
+        const videoId = this.getVideoId(imgData);
+        if (videoId !== null) {
+            // The object URL stays valid: it may still be playing until another background is chosen
+            store.delete(videoId);
+            return;
+        }
+
+        const request = store.getAll();
+        request.onsuccess = () => {
+            const item = request.result.find((item) => item.imgData === imgData);
+            if (item) store.delete(item.id);
+        };
+    },
+};
+
+// ####################################################
+// VIRTUAL BACKGROUND LOCAL STORAGE SETTINGS
+// ####################################################
+
+function saveVirtualBackgroundSettings(blurLevel, imageUrl, transparent) {
+    if (imageUrl) virtualBackgroundLastImage = imageUrl;
+    // Uploaded videos are object URLs that do not survive a reload: keep their IndexedDB id
+    const videoId = imageUrl ? indexedDBHelper.getVideoId(imageUrl) : null;
+    const settings = {
+        blurLevel: blurLevel || null,
+        imageUrl: videoId === null ? imageUrl || null : null,
+        videoId,
+        transparent: transparent || null,
+    };
+    try {
+        localStorage.setItem('virtualBackgroundSettings', JSON.stringify(settings));
+    } catch (error) {
+        console.warn('Unable to save the virtual background settings', error);
+    }
+}
+
+// The saved background URL: a stored video is looked up by its IndexedDB id
+async function resolveSavedVirtualBackgroundUrl(saved) {
+    if (!saved || saved.blurLevel) return null;
+    if (saved.videoId === null || saved.videoId === undefined) return saved.imageUrl || null;
+    try {
+        return await indexedDBHelper.getVideoUrl(saved.videoId);
+    } catch (error) {
+        console.warn('Unable to restore the background video', error);
+        return null;
+    }
+}
+
+// Requires browser support, config enabled, and a camera that was actually granted/enumerated
+function isVirtualBackgroundAvailable() {
+    return (
+        isMediaStreamTrackAndTransformerSupported &&
+        (BUTTONS.settings.virtualBackground !== undefined ? BUTTONS.settings.virtualBackground : true) &&
+        BUTTONS.main.startVideoButton &&
+        isEnumerateVideoDevices
+    );
+}
+
+function showVirtualBackgroundTab() {
+    if (!isVirtualBackgroundAvailable()) return;
+    show(tabVirtualBackgroundBtn);
+    rc.showVideoImageSelector();
+    updateDevicesNavLabel();
+}
+
+// ####################################################
+// VIDEO EFFECTS (face accessories, filters)
+// ####################################################
+
+// Requires browser support (canvas capture), config enabled, and a camera that was granted/enumerated
+function isVideoEffectsAvailable() {
+    return (
+        !!videoEffects &&
+        !videoEffects.destroyed &&
+        BUTTONS.settings.videoEffects !== false &&
+        BUTTONS.main.startVideoButton &&
+        isEnumerateVideoDevices
+    );
+}
+
+// Visual effects merge Background into the effects panel (one place for "how I look on camera")
+function isVisualEffectsMerged() {
+    return !!videoEffects && !videoEffects.destroyed && BUTTONS.settings.videoEffects !== false;
+}
+
+function applyVisualEffectsMerge() {
+    const merged = isVisualEffectsMerged();
+    [tabVirtualBackgroundBtn, initVirtualBackgroundButton].forEach((el) => el?.classList.toggle('vfx-merged', merged));
+    if (merged) hideInitImageGrids();
+    updateDevicesNavLabel();
+}
+
+// Background adapter for the effects panel: room (RoomClient) or pre-join lobby
+function createVisualBackgroundAdapter() {
+    let lobbyImages = null;
+    const posters = new Map();
+    const inRoom = () => !!rc;
+    return {
+        isAvailable: () => isVirtualBackgroundAvailable(),
+        supportsTransparent: () => true,
+        isValidImageUrl: (url) => isValidBackgroundURL(filterXSS(url)),
+        isVideo: (url) => VirtualBackground.isVideoUrl(url),
+        videoTypeFromUrl: (url) => VirtualBackground.videoTypeFromUrl(url),
+        // Video backgrounds show a poster: null until it is ready, then the panel is refreshed
+        getThumbnail(url) {
+            if (!VirtualBackground.isVideoUrl(url)) return url;
+            const preset = VirtualBackground.getPresetVideoPoster(url);
+            if (preset) return preset;
+            if (!posters.has(url)) {
+                posters.set(url, null);
+                VirtualBackground.getVideoPoster(url).then((poster) => {
+                    posters.set(url, poster);
+                    if (poster) refreshVisualEffectsUi();
+                });
+            }
+            return posters.get(url);
+        },
+        getSelection: () => ({
+            blurLevel: virtualBackgroundBlurLevel || null,
+            imageUrl: virtualBackgroundSelectedImage || null,
+            transparent: virtualBackgroundTransparent || null,
+        }),
+        getPresetImages: () => getVirtualBackgroundPresets(),
+        getCustomImages() {
+            if (inRoom()) return rc.virtualBackgroundCustomImages || [];
+            if (!lobbyImages) {
+                lobbyImages = [];
+                indexedDBHelper
+                    .getAllImages()
+                    .then((images) => {
+                        lobbyImages = [...new Set(images)];
+                        videoEffectsPanel?.sync();
+                    })
+                    .catch((error) => console.warn('Unable to load the uploaded backgrounds', error));
+            }
+            return lobbyImages;
+        },
+        async apply(blurLevel = null, imageUrl = null, transparent = null) {
+            if (inRoom()) return rc.applyVirtualBackground(blurLevel, imageUrl, transparent);
+            const track = initStream?.getVideoTracks()[0];
+            if (track && track.readyState === 'live' && !joinRoomWithScreen) {
+                return applyVirtualBackground(initVideo, initStream, blurLevel, imageUrl, transparent);
+            }
+            // Camera off: remember the choice, it is applied when the camera starts
+            virtualBackgroundBlurLevel = blurLevel || null;
+            virtualBackgroundSelectedImage = blurLevel ? null : imageUrl || null;
+            virtualBackgroundTransparent = !blurLevel && !imageUrl && transparent ? true : null;
+            saveVirtualBackgroundSettings(blurLevel, imageUrl, transparent);
+            refreshVisualEffectsUi();
+        },
+        async upload(files) {
+            if (inRoom() && typeof rc.uploadVirtualBackgroundImages === 'function') {
+                return rc.uploadVirtualBackgroundImages(files);
+            }
+            const images = await saveVirtualBackgroundFiles(files);
+            images.forEach((imageData) => {
+                if (lobbyImages && !lobbyImages.includes(imageData)) lobbyImages.push(imageData);
+            });
+            return images;
+        },
+        async removeCustom(imageData) {
+            await indexedDBHelper.removeImage(imageData);
+            if (inRoom()) {
+                const list = rc.virtualBackgroundCustomImages || [];
+                const index = list.indexOf(imageData);
+                if (index !== -1) list.splice(index, 1);
+                // Keep the legacy background grid (used by other pickers) in sync
+                document.querySelectorAll('#imageGridVideo .image-wrapper img').forEach((img) => {
+                    if ((img.dataset.background || img.getAttribute('src')) === imageData) {
+                        img.closest('.image-wrapper')?.remove();
+                    }
+                });
+            } else if (lobbyImages) {
+                lobbyImages = lobbyImages.filter((image) => image !== imageData);
+            }
+        },
+    };
+}
+
+function getVideoEffectsPanel() {
+    if (videoEffectsPanel || !videoEffects || typeof VideoEffectsPanel === 'undefined') return videoEffectsPanel;
+    videoEffectsPanel = new VideoEffectsPanel(videoEffects, {
+        onChange: () => refreshVideoEffectsOutput(),
+        onStateChange: (active) => updateVideoEffectsIndicators(active),
+        background: createVisualBackgroundAdapter(),
+        camera: {
+            isOn: () =>
+                rc ? rc.producerLabel.has(RoomClient.mediaType.video) : isVideoAllowed && !!initStream?.active,
+            turnOn: () => {
+                if (rc) return startVideoButton.click();
+                if (!isVideoAllowed) initVideoButton.click();
+            },
+        },
+        preview: {
+            getStream: () => (rc?.producerLabel.has(RoomClient.mediaType.video) ? rc.localVideoStream : null),
+            isMirrored: () => !!rc?.localVideoElement?.classList.contains('mirror'),
+            getAvatar: () => rc?.getMyAvatarUrl(176) || null,
+        },
+        snapshotSource: () => (rc ? rc.localVideoElement : initVideo),
+    });
+    // Camera unplugged or permission revoked while the effects were processing it
+    videoEffects.on('sourceended', () => rc?.handleVideoEffectsSourceEnded());
+    // Keep the camera menu switch in sync when auto framing changes elsewhere (panel, chips, turn off all)
+    videoEffects.on('state', ({ autoFraming }) => {
+        const menuSwitch = getId('deviceMenuAutoFraming');
+        if (menuSwitch && menuSwitch.checked !== autoFraming) menuSwitch.checked = autoFraming;
+    });
+    return videoEffectsPanel;
+}
+
+function refreshVisualEffectsUi() {
+    if (videoEffectsPanel) videoEffectsPanel.sync();
+    else updateVideoEffectsIndicators();
+}
+
+function isAnyVisualEffectOn() {
+    if (videoEffectsPanel) return videoEffectsPanel.isAnythingActive();
+    return !!(virtualBackgroundBlurLevel || virtualBackgroundSelectedImage || virtualBackgroundTransparent);
+}
+
+/**
+ * "Effects on" indicators in the room: a badge on the own camera tile (open the panel), a close
+ * button above the main video control. Effects are remembered
+ * between meetings.
+ */
+function updateVideoEffectsIndicators(active = isAnyVisualEffectOn()) {
+    if (!rc || !isVisualEffectsMerged()) return;
+    const cameraOn = rc.producerLabel.has(RoomClient.mediaType.video);
+    const videoSplit = getId('startVideoSplit');
+    let toolbarOff = videoSplit?.querySelector('.vfx-toolbar-off-btn');
+    if (videoSplit && !toolbarOff) {
+        toolbarOff = document.createElement('button');
+        toolbarOff.type = 'button';
+        toolbarOff.className = 'vfx-toolbar-off-btn hidden';
+        const toolbarOffIcon = document.createElement('i');
+        toolbarOffIcon.className = 'fas fa-xmark';
+        toolbarOff.appendChild(toolbarOffIcon);
+        toolbarOff.setAttribute(
+            'aria-label',
+            window.i18n?.t('Turn off all effects', 'labels') || 'Turn off all effects'
+        );
+        toolbarOff.addEventListener('click', (event) => {
+            event.stopPropagation();
+            getVideoEffectsPanel()?.turnOffAll();
+        });
+        videoSplit.appendChild(toolbarOff);
+        if (!isMobileDevice) setTippy(toolbarOff, 'Turn off all effects', 'top');
+    }
+    toolbarOff?.classList.toggle('hidden', !(active && cameraOn));
+    const tile = cameraOn ? getId(`${rc.videoProducerId}__video`) : null;
+    document.querySelectorAll('.vfx-on-badge').forEach((badge) => {
+        if (badge.parentElement !== tile) badge.remove();
+    });
+    if (!tile) return;
+    let badge = tile.querySelector('.vfx-on-badge');
+    if (!active) {
+        badge?.remove();
+        return;
+    }
+    if (badge) return;
+    badge = document.createElement('div');
+    badge.className = 'vfx-on-badge';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'vfx-on-badge-open';
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-wand-magic-sparkles';
+    open.appendChild(icon);
+    open.appendChild(document.createTextNode(' Effects on'));
+    open.setAttribute('aria-label', window.i18n?.t('Open visual effects', 'labels') || 'Open visual effects');
+    open.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openVideoEffectsSettings();
+    });
+    badge.appendChild(open);
+    if (bottomButtons.style.display === 'none') badge.style.display = 'none';
+    tile.appendChild(badge);
+}
+
+async function initVideoEffects() {
+    if (!videoEffects || BUTTONS.settings.videoEffects === false) return;
+    const panel = getVideoEffectsPanel();
+    if (!panel) return;
+    mountInitVideoEffectsChips();
+    await panel.restoreSettings();
+    // The camera may already be on (direct join): apply the restored selection to it
+    await refreshVideoEffectsOutput();
+}
+
+// Apply the current selection to whatever is showing the camera: the room producer or the lobby preview
+function refreshVideoEffectsOutput() {
+    if (rc) return rc.updateVideoEffectsTrack();
+    return applyInitVideoEffects();
+}
+
+function showVideoEffectsTab() {
+    if (!isVideoEffectsAvailable() || rc?.getModerator?.().video_cant_unhide) return;
+    show(tabVideoEffectsBtn);
+    updateDevicesNavLabel();
+}
+
+function mountVideoEffectsPanel() {
+    const panel = getVideoEffectsPanel();
+    const container = getId('videoEffectsPanel');
+    if (!panel || !container) return;
+    if (!container.firstChild) {
+        panel.mount(container, { preview: true });
+    } else {
+        panel.sync();
+    }
+}
+
+function openVideoEffectsSettings(tab = null) {
+    if (!rc.isMySettingsOpen) rc.toggleMySettings();
+    setTimeout(() => {
+        tabVideoEffectsBtn.click();
+        if (tab) getVideoEffectsPanel()?.openTab(tab);
+    }, 100);
+}
+
+// Lobby preview: the camera (or its virtual background) goes through the effects engine when needed
+function setPreviewStream(videoElement, stream) {
+    // A background swap keeps the same processed stream: re-assigning it would reload the element
+    if (videoElement === initVideo) return stream === initVideoBaseStream ? undefined : setInitVideoStream(stream);
+    if (videoElement.srcObject !== stream) videoElement.srcObject = stream;
+}
+
+function setInitVideoStream(stream) {
+    initVideoBaseStream = stream;
+    if (!isInitVideoEffectsRunning) initVideo.srcObject = stream;
+    return applyInitVideoEffects();
+}
+
+async function applyInitVideoEffects() {
+    if (!videoEffects || rc) return;
+    const base = initVideoBaseStream;
+    const baseTrack = base?.getVideoTracks()[0];
+    const wanted = videoEffects.isActive() && !joinRoomWithScreen && baseTrack?.readyState === 'live';
+    if (!wanted) {
+        stopInitVideoEffects();
+        return;
+    }
+    try {
+        const track = await videoEffects.setSourceTrack(baseTrack);
+        // Preview changed meanwhile (camera switch, join): the newer call wins
+        if (initVideoBaseStream !== base || rc) return;
+        isInitVideoEffectsRunning = true;
+        if (initVideo.srcObject?.getVideoTracks()[0] !== track) initVideo.srcObject = new MediaStream([track]);
+    } catch (error) {
+        console.warn('Video effects preview unavailable', error);
+        stopInitVideoEffects();
+    }
+}
+
+function stopInitVideoEffects() {
+    if (!isInitVideoEffectsRunning) return;
+    isInitVideoEffectsRunning = false;
+    if (videoEffects && !rc) videoEffects.stop();
+    if (initVideoBaseStream && initVideoBaseStream.active) initVideo.srcObject = initVideoBaseStream;
+}
+
+// Pre-join: the panel opens as a drawer over the device controls, the preview stays visible
+function toggleInitVideoEffects(tab = null) {
+    const drawer = getId('initVideoEffectsGrid');
+    if (!drawer) return;
+    if (!drawer.classList.contains('hidden') && !tab) return hideInitVideoEffects();
+    openInitVideoEffects(tab);
+}
+
+function openInitVideoEffects(tab = null) {
+    const drawer = getId('initVideoEffectsGrid');
+    const panel = getVideoEffectsPanel();
+    if (!drawer || !panel) return;
+    hideInitImageGrids();
+    if (!drawer.firstChild) {
+        panel.mount(drawer, { compact: true, title: 'Visual effects', onClose: hideInitVideoEffects });
+    }
+    if (tab) panel.openTab(tab);
+    drawer.classList.remove('hidden');
+    drawer.parentElement?.classList.add('vfx-drawer-open');
+    // The drawer lists what is on: hide the reminder chips under the preview meanwhile
+    initUser.classList.add('vfx-drawer-open');
+    initVideoEffectsButton.classList.add('active');
+    initVideoEffectsButton.setAttribute('aria-expanded', 'true');
+    panel.refreshSnapshot();
+    drawer.querySelector('.vfx-tab.active')?.focus({ preventScroll: true });
+}
+
+function hideInitVideoEffects() {
+    const drawer = getId('initVideoEffectsGrid');
+    if (drawer) drawer.classList.add('hidden');
+    drawer?.parentElement?.classList.remove('vfx-drawer-open');
+    initUser.classList.remove('vfx-drawer-open');
+    initVideoEffectsButton?.classList.remove('active');
+    // Back to the button that opened the drawer
+    if (drawer?.contains(document.activeElement)) initVideoEffectsButton?.focus({ preventScroll: true });
+    initVideoEffectsButton?.setAttribute('aria-expanded', 'false');
+}
+
+// Removable chips under the pre-join preview: what is on is always visible before joining
+function mountInitVideoEffectsChips() {
+    const panel = getVideoEffectsPanel();
+    const container = getId('initVideoEffectsChips');
+    if (!panel || !container) return;
+    panel.mountActiveBar(container, { onOpen: (tab) => openInitVideoEffects(tab) });
+}
+
+/**
+ * Camera/mic specific controls follow device availability, while screen sharing and
+ * speaker/output controls stay reachable even when the camera or microphone is unavailable.
+ */
+function updateDeviceSettingsVisibility() {
+    const cameraAvailable = BUTTONS.main.startVideoButton && isEnumerateVideoDevices;
+    const screenAvailable =
+        BUTTONS.main.startScreenButton && !!(navigator.getDisplayMedia || navigator.mediaDevices?.getDisplayMedia);
+    const micAvailable = BUTTONS.main.startAudioButton && isEnumerateAudioDevices;
+
+    const setVisible = (id, visible) => {
+        const el = getId(id);
+        if (!el) return;
+        el.style.display = '';
+        el.classList.toggle('hidden', !visible);
+    };
+
+    setVisible('cameraSettingsDiv', cameraAvailable);
+    setVisible('ScreenSettingsDiv', screenAvailable);
+    setVisible('tabVideoDevicesBtn', cameraAvailable || screenAvailable);
+    if (!cameraAvailable && !screenAvailable) elemDisplay('tabVideoDevices', false);
+    if (!cameraAvailable) {
+        elemDisplay('tabVirtualBackgroundBtn', false);
+        elemDisplay('tabVirtualBackground', false);
+        elemDisplay('tabVideoEffectsBtn', false);
+        elemDisplay('tabVideoEffects', false);
+    } else {
+        tabVirtualBackgroundBtn.style.display = '';
+        tabVideoEffectsBtn.style.display = '';
+    }
+
+    setVisible('micSettingsDiv', micAvailable);
+    setVisible(
+        'speakerSelectDiv',
+        isEnumerateAudioDevices && sinkId && speakerSelect && speakerSelect.options.length > 0
+    );
+    if (BUTTONS.settings.pushToTalk) setVisible('pushToTalkDiv', micAvailable);
+
+    updateDevicesNavLabel();
+}
+
+// Hide the "Devices" settings nav label when none of its tabs are visible
+function updateDevicesNavLabel() {
+    const label = getId('settingsNavDevicesLabel');
+    if (!label) return;
+    const isTabVisible = (btn) => btn && !btn.classList.contains('hidden') && btn.style.display !== 'none';
+    const anyVisible = [tabVideoDevicesBtn, tabVirtualBackgroundBtn, tabVideoEffectsBtn, tabAudioDevicesBtn].some(
+        isTabVisible
+    );
+    elemDisplay(label, anyVisible, '');
+}
+
+// ####################################################
+// SETTINGS NAV: search + keyboard navigation
+// ####################################################
+
+const SETTINGS_SEARCH_TEXT_SELECTOR =
+    '.settings-section-intro, .title p, label, .settings-option-copy, .profile-card-header, summary, h4';
+const SETTINGS_NAV_FILTERED_CLASS = 'settings-nav-filtered';
+
+function isTextEntryTarget(target) {
+    if (!target || !target.tagName) return false;
+    if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+    if (target.tagName !== 'INPUT') return false;
+    const nonTextTypes = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image'];
+    return !nonTextTypes.includes((target.type || 'text').toLowerCase());
+}
+
+function getSettingsNavTabs() {
+    const nav = getId('mySettingsNav');
+    return nav ? [...nav.querySelectorAll('.tablinks')] : [];
+}
+
+function isSettingsNavTabAvailable(btn) {
+    return !btn.classList.contains('hidden') && btn.style.display !== 'none' && !btn.disabled;
+}
+
+function getNavigableSettingsTabs() {
+    return getSettingsNavTabs().filter(
+        (btn) => isSettingsNavTabAvailable(btn) && !btn.classList.contains(SETTINGS_NAV_FILTERED_CLASS)
+    );
+}
+
+function isHiddenWithin(el, root) {
+    for (let node = el; node && node !== root; node = node.parentElement) {
+        if (node.classList.contains('hidden') || node.style.display === 'none') return true;
+    }
+    return false;
+}
+
+function getSettingsTabSearchText(btn) {
+    const parts = [btn.textContent];
+    const panel = getId(btn.getAttribute('aria-controls'));
+    if (panel) {
+        panel.querySelectorAll(SETTINGS_SEARCH_TEXT_SELECTOR).forEach((el) => {
+            if (!isHiddenWithin(el, panel)) parts.push(el.textContent);
+        });
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').toLowerCase();
+}
+
+function updateSettingsNavTabStops() {
+    const tabs = getNavigableSettingsTabs();
+    const current = tabs.find((btn) => btn.classList.contains('active')) || tabs[0];
+    getSettingsNavTabs().forEach((btn) => {
+        btn.tabIndex = btn === current ? 0 : -1;
+    });
+}
+
+function filterSettingsNav(query) {
+    const nav = getId('mySettingsNav');
+    if (!nav) return;
+    const terms = String(query || '')
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    let matches = 0;
+    getSettingsNavTabs().forEach((btn) => {
+        const text = terms.length ? getSettingsTabSearchText(btn) : '';
+        const isMatch = terms.every((term) => text.includes(term));
+        btn.classList.toggle(SETTINGS_NAV_FILTERED_CLASS, !isMatch);
+        if (isMatch && isSettingsNavTabAvailable(btn)) matches++;
+    });
+
+    // Hide group labels whose tabs are all filtered out
+    nav.querySelectorAll('.settings-nav-label').forEach((label) => {
+        let hasMatch = false;
+        for (let el = label.nextElementSibling; el && !el.classList.contains('settings-nav-label');) {
+            if (
+                el.classList.contains('tablinks') &&
+                isSettingsNavTabAvailable(el) &&
+                !el.classList.contains(SETTINGS_NAV_FILTERED_CLASS)
+            ) {
+                hasMatch = true;
+                break;
+            }
+            el = el.nextElementSibling;
+        }
+        label.classList.toggle(SETTINGS_NAV_FILTERED_CLASS, terms.length > 0 && !hasMatch);
+    });
+
+    const empty = getId('settingsNavEmpty');
+    if (empty) empty.classList.toggle('hidden', matches > 0);
+    updateSettingsNavTabStops();
+}
+
+function resetSettingsNavSearch() {
+    const search = getId('settingsNavSearch');
+    if (!search || !search.value) return;
+    search.value = '';
+    filterSettingsNav('');
+}
+
+function initSettingsNav() {
+    const nav = getId('mySettingsNav');
+    const search = getId('settingsNavSearch');
+    if (!nav || nav.dataset.navReady) return;
+    nav.dataset.navReady = 'true';
+
+    getSettingsNavTabs().forEach((btn) => {
+        const panel = getId(btn.id.replace(/Btn$/, ''));
+        const isActive = btn.classList.contains('active');
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(isActive));
+        if (panel) {
+            btn.setAttribute('aria-controls', panel.id);
+            panel.setAttribute('role', 'tabpanel');
+            panel.setAttribute('aria-labelledby', btn.id);
+        }
+    });
+    updateSettingsNavTabStops();
+
+    if (search) {
+        search.addEventListener('input', () => filterSettingsNav(search.value));
+        search.addEventListener('keydown', (e) => {
+            const tabs = getNavigableSettingsTabs();
+            if (e.key === 'ArrowDown' && tabs.length) {
+                e.preventDefault();
+                tabs[0].focus();
+            } else if (e.key === 'Enter' && tabs.length) {
+                e.preventDefault();
+                tabs[0].click();
+                tabs[0].focus();
+            } else if (e.key === 'Escape' && search.value) {
+                e.preventDefault();
+                e.stopPropagation();
+                resetSettingsNavSearch();
+            }
+        });
+    }
+
+    // Arrow keys move focus between tabs; Enter/Space activates (native button behavior)
+    nav.addEventListener('keydown', (e) => {
+        if (!e.target.classList || !e.target.classList.contains('tablinks')) return;
+        const tabs = getNavigableSettingsTabs();
+        const index = tabs.indexOf(e.target);
+        if (index === -1 || !tabs.length) return;
+        let next;
+        switch (e.key) {
+            case 'ArrowDown':
+                next = tabs[(index + 1) % tabs.length];
+                break;
+            case 'ArrowUp':
+                next = index === 0 && search ? search : tabs[(index - 1 + tabs.length) % tabs.length];
+                break;
+            case 'Home':
+                next = tabs[0];
+                break;
+            case 'End':
+                next = tabs[tabs.length - 1];
+                break;
+            default:
+                return;
+        }
+        e.preventDefault();
+        next.focus();
+    });
+}
+
+// Sets the blur/virtual background state from the saved settings without processing a stream, so the
+// in-room camera producer applies it. Used on direct rejoin, where loadVirtualBackgroundSettings() runs too late.
+async function restoreVirtualBackgroundState() {
+    if (!isVirtualBackgroundAvailable()) return;
+    try {
+        const saved = JSON.parse(localStorage.getItem('virtualBackgroundSettings') || 'null');
+        if (!saved) return;
+        const imageUrl = await resolveSavedVirtualBackgroundUrl(saved);
+        virtualBackgroundBlurLevel = saved.blurLevel || null;
+        virtualBackgroundSelectedImage = virtualBackgroundBlurLevel ? null : imageUrl || null;
+        if (imageUrl) virtualBackgroundLastImage = imageUrl;
+        virtualBackgroundTransparent =
+            !virtualBackgroundBlurLevel && !virtualBackgroundSelectedImage && saved.transparent ? true : null;
+    } catch (error) {
+        console.warn('Unable to restore virtual background settings', error);
+    }
+}
+
+async function loadVirtualBackgroundSettings() {
+    if (!isMediaStreamTrackAndTransformerSupported) return;
+
+    const savedSettings = localStorage.getItem('virtualBackgroundSettings');
+
+    if (!savedSettings) return;
+
+    const saved = JSON.parse(savedSettings);
+    const { blurLevel, transparent } = saved;
+    const imageUrl = await resolveSavedVirtualBackgroundUrl(saved);
+
+    if (blurLevel) {
+        await applyVirtualBackground(initVideo, initStream, blurLevel);
+    } else if (imageUrl) {
+        await applyVirtualBackground(initVideo, initStream, null, imageUrl);
+    } else if (transparent) {
+        await applyVirtualBackground(initVideo, initStream, null, null, true);
+    }
+
+    if (
+        !isVisualEffectsMerged() &&
+        (virtualBackgroundBlurLevel || virtualBackgroundSelectedImage || virtualBackgroundTransparent)
+    ) {
+        initVirtualBackgroundButton.click();
+    }
+}
+
+// ####################################################
+// HANDLE ERRORS
+// ####################################################
+
+function showError(errorElement, message, delay = 5000) {
+    errorElement.innerText = message;
+
+    elemDisplay(errorElement.id, true);
+
+    setTimeout(() => {
+        errorElement.classList.add('fade-in');
+        errorElement.classList.remove('fade-out');
+    }, 100);
+
+    setTimeout(() => {
+        errorElement.classList.remove('fade-in');
+        errorElement.classList.add('fade-out');
+    }, delay);
+
+    setTimeout(() => {
+        if (errorElement.classList.contains('fade-out')) {
+            elemDisplay(errorElement.id, false);
+        }
+    }, delay + 500);
+}
+
+// ####################################################
+// HANDLE SESSION EXIT
+// ####################################################
+
+// Call this when the session starts (e.g., after joining a room)
+function startRoomSession() {
+    preventExit = true;
+    // Push a new state so the back button can be intercepted
+    history.pushState({ sessionActive: true }, '', location.href);
+}
+
+// Call this when the session ends (e.g., after leaving a room)
+function endRoomSession() {
+    preventExit = false;
+}
+
+// Intercept browser BACK button
+window.addEventListener('popstate', (event) => {
+    if (!preventExit) return;
+    // Show a custom confirmation dialog
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'Leave session?',
+        text: 'Are you sure you want to exit this session?',
+        icon: 'warning',
+        ...swalDestructiveOptions(),
+        confirmButtonText: 'Leave session',
+        cancelButtonText: 'Stay in meeting',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            return runRoomExit(() => {
+                isExiting = true;
+                endRoomSession();
+                rc.exitRoom();
+                history.back();
+            }).then(() => {
+                if (preventExit) history.pushState({ sessionActive: true }, '', location.href);
+            });
+        } else {
+            // Stay in session: push state again to prevent exit
+            history.pushState({ sessionActive: true }, '', location.href);
+        }
+    });
+});
+
+// Intercept tab close, refresh, or direct URL navigation
+window.addEventListener('beforeunload', (e) => {
+    // Save recording if in progress
+    if (rc && (rc.isRecording() || rc.hasActiveRecorder())) {
+        recShowInfo = false;
+        rc.saveRecording('User is closing the tab, refreshing, or navigating away');
+    }
+
+    if (
+        bypassBeforeUnloadOnce ||
+        ((!preventExit || window.localStorage.isReconnected === 'true') && !rc?.hasPendingRecordingSave())
+    )
+        return;
+    // Modern browsers ignore custom messages, but this triggers the prompt
+    e.preventDefault();
+    e.returnValue = '';
+});
+
+// ####################################################
+// ABOUT
+// ####################################################
+
+function showAbout() {
+    sound('open');
+
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        imageUrl: BRAND.about?.imageUrl && BRAND.about.imageUrl.trim() !== '' ? BRAND.about.imageUrl : image.about,
+        customClass: { image: 'img-about' },
+        title: BRAND.about?.title && BRAND.about.title.trim() !== '' ? BRAND.about.title : 'WebRTC SFU v2.8.68',
+        html: renderRoomTemplate('popupAboutTemplate', {
+            html: {
+                aboutContent: BRAND.about.html,
+            },
+        }),
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+}
+
+// ####################################################
+// BREAKOUT ROOMS
+// ####################################################
+
+async function getBreakoutRoomsInfo() {
+    try {
+        return await rc.socket.request('getBreakoutRoomsInfo', { mainRoom: room_id });
+    } catch (e) {
+        console.warn('Failed to get breakout rooms info', e);
+        return [];
+    }
+}
+
+function parseDurationToSeconds(duration) {
+    if (!duration || duration === 'unlimited') return 0;
+    const match = duration.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+    if (!match) return 0;
+    return parseInt(match[1], 10) * 3600 + parseInt(match[2], 10) * 60 + parseInt(match[3], 10);
+}
+
+function navigateToRoom(room, extraParams = {}) {
+    const baseUrl = `${window.location.origin}/join`;
+    const queryParams = new URLSearchParams({
+        room: room,
+        name: peer_name,
+        audio: rc.peer_info.peer_audio ? '1' : '0',
+        video: rc.peer_info.peer_video ? '1' : '0',
+        notify: '0',
+        ...extraParams,
+    });
+    if (peer_token) queryParams.set('token', peer_token);
+
+    return runRoomExit(() => {
+        isExiting = true;
+        endRoomSession();
+        rc.exit(true);
+        openURL(`${baseUrl}?${queryParams.toString()}`);
+    });
+}
+
+function checkBreakoutRoom() {
+    const breakoutMain = getQueryParam('breakoutMain');
+    if (breakoutMain) {
+        const toolbar = getId('breakoutToolbar');
+        const roomLabel = getId('breakoutToolbarRoomName');
+        if (toolbar && roomLabel) {
+            roomLabel.textContent = getQueryParam('breakoutName') || room_id;
+            toolbar.classList.remove('hidden');
+            toolbar.dataset.mainRoom = breakoutMain;
+        }
+        checkBreakoutTimer();
+    }
+}
+
+function returnToMainRoom() {
+    const toolbar = getId('breakoutToolbar');
+    const mainRoom = toolbar ? toolbar.dataset.mainRoom : null;
+    if (!mainRoom || !rc) return;
+    navigateToRoom(mainRoom);
+}
+
+function askBreakoutHelp() {
+    const toolbar = getId('breakoutToolbar');
+    const mainRoom = toolbar ? toolbar.dataset.mainRoom : null;
+    if (!mainRoom || !rc) return;
+
+    rc.socket.emit('breakoutRoomHelp', {
+        peer_name: peer_name,
+        mainRoom: mainRoom,
+        breakoutRoom: room_id,
+    });
+
+    rc.userLog('info', 'Help request sent to presenter', 'top-end', 3000);
+    sound('notification');
+}
+
+function toggleBreakoutPanel() {
+    if (!rc || !isPresenter) return;
+    const panel = getId('breakoutPanel');
+    if (!panel) return;
+
+    isBreakoutPanelOpen = !isBreakoutPanelOpen;
+
+    if (isBreakoutPanelOpen) {
+        rc.isMobileDevice ? rc.breakoutMaximize() : rc.breakoutMinimize();
+        show(panel);
+        refreshBreakoutPanel();
+        sound('open');
+
+        if (rc.isBreakoutPinned) rc.breakoutUnpin();
+
+        if (!rc.isMobileDevice && rc.canBePinned()) {
+            rc.toggleBreakoutPin();
+        }
+    } else {
+        if (rc.isBreakoutPinned) rc.breakoutUnpin();
+        if (rc.isBreakoutMaximized) rc.breakoutMinimize();
+        hide(panel);
+    }
+}
+
+function addBreakoutRoom() {
+    const index = breakoutRooms.length + 1;
+    breakoutRooms.push({ id: `${room_id}_breakout_${index}`, duration: 'unlimited', name: `Room ${index}` });
+    refreshBreakoutPanel();
+}
+
+async function deleteAllBreakoutRooms() {
+    if (breakoutRooms.length === 0) return;
+
+    const breakoutInfo = await getBreakoutRoomsInfo();
+    const activeRoomIds = new Set(breakoutInfo.filter((room) => room.peers > 0).map((room) => room.room));
+    const inactiveRooms = breakoutRooms.filter((room) => !activeRoomIds.has(room.id));
+    const activeRooms = breakoutRooms.filter((room) => activeRoomIds.has(room.id));
+
+    if (inactiveRooms.length === 0) {
+        return rc.userLog(
+            'warning',
+            'No inactive breakout rooms available to delete. Active breakout rooms must be ended first.',
+            'top-end',
+            5000
+        );
+    }
+
+    const deletingAllRooms = activeRooms.length === 0;
+    const confirmed = await Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: deletingAllRooms ? 'Delete All Breakout Rooms?' : 'Delete Inactive Breakout Rooms?',
+        html: `
+            <div class="popup-template-copy popup-template-copy--left">
+                <b>${deletingAllRooms ? 'This will remove every breakout room.' : `This will remove ${inactiveRooms.length} inactive breakout room${inactiveRooms.length !== 1 ? 's' : ''}.`}</b><br /><br />
+                ${
+                    activeRooms.length > 0
+                        ? `${activeRooms.length} active breakout room${activeRooms.length !== 1 ? 's will remain open because participant' : ' will remain open because a participant is'} still inside.`
+                        : 'Participants will no longer be able to join these rooms until you create them again.'
+                }
+            </div>
+        `,
+        ...swalDestructiveOptions(),
+        confirmButtonText: '<i class="fas fa-trash"></i> Delete',
+        cancelButtonText: 'Cancel',
+        customClass: {
+            popup: 'breakout-swal breakout-swal--end',
+            htmlContainer: 'breakout-swal-html',
+            confirmButton: 'breakout-swal-confirm breakout-swal-confirm--end swal-destructive',
+            cancelButton: 'breakout-swal-deny',
+        },
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+
+    if (!confirmed.isConfirmed) return;
+
+    breakoutRooms = activeRooms;
+    refreshBreakoutPanel();
+
+    return rc.userLog(
+        'info',
+        deletingAllRooms
+            ? 'All breakout rooms deleted'
+            : `Deleted ${inactiveRooms.length} inactive breakout room${inactiveRooms.length !== 1 ? 's' : ''}`,
+        'top-end',
+        3000
+    );
+}
+
+async function removeBreakoutRoom(index) {
+    const room = breakoutRooms[index];
+    if (!room) return;
+
+    const breakoutInfo = await getBreakoutRoomsInfo();
+    const info = breakoutInfo.find((r) => r.room === room.id);
+    if (info && info.peers > 0) {
+        return rc.userLog(
+            'warning',
+            `Cannot remove room with ${info.peers} active peer(s). Wait for them to return or broadcast a message first.`,
+            'top-end',
+            5000
+        );
+    }
+
+    breakoutRooms.splice(index, 1);
+    refreshBreakoutPanel();
+}
+
+async function refreshBreakoutPanel() {
+    if (!isBreakoutPanelOpen || !rc) return;
+
+    // Get current room peers
+    const peers = await getRoomPeers();
+    const peerList = [];
+    for (const [id, data] of peers) {
+        if (id === rc.peer_id) continue;
+        if (data.peer_info.peer_whip) continue; // WHIP ingest can't be moved to another room
+        const avatar = getParticipantAvatar(data.peer_info.peer_name, data.peer_info.peer_avatar);
+        peerList.push({ id, name: data.peer_info.peer_name, avatar });
+    }
+
+    // Save current select values before re-render
+    const savedAssignments = {};
+    document.querySelectorAll('.breakout-room-select').forEach((sel) => {
+        if (sel.value) savedAssignments[sel.dataset.peerId] = sel.value;
+    });
+
+    // Get breakout room info from server (which rooms actually exist and peer counts)
+    const breakoutInfo = await getBreakoutRoomsInfo();
+
+    // Ensure rooms discovered on server are in our local list
+    for (const info of breakoutInfo) {
+        if (!breakoutRooms.some((r) => r.id === info.room)) {
+            breakoutRooms.push({
+                id: info.room,
+                duration: 'unlimited',
+                name: info.name || info.room.split('_breakout_').pop() || 'Room',
+            });
+        }
+    }
+
+    // Update rooms section label
+    const roomsLabel = getId('breakoutRoomsLabel');
+    roomsLabel.textContent = breakoutRooms.length > 0 ? `Rooms (${breakoutRooms.length})` : 'Rooms';
+
+    // Build rooms list
+    const roomsList = getId('breakoutRoomsList');
+    const emptyState = getId('breakoutEmptyState');
+    let roomsHtml = '';
+    const roomTooltips = [];
+    breakoutRooms.forEach((room, idx) => {
+        const displayName = room.name || `Room ${idx + 1}`;
+        const info = breakoutInfo.find((r) => r.room === room.id);
+        const peerCount = info ? info.peers : 0;
+        const peerNames = info && info.peerNames ? info.peerNames : [];
+        const durationDisplay =
+            room.duration === 'unlimited'
+                ? '<i class="fas fa-infinity"></i>'
+                : `<i class="fas fa-clock"></i> ${room.duration}`;
+        const activeClass = peerCount > 0 ? ' breakout-room-active' : '';
+        const countId = `breakoutRoomCount-${idx}`;
+        const nameId = `breakoutRoomName-${idx}`;
+        const durationId = `breakoutRoomDuration-${idx}`;
+        roomsHtml += renderRoomTemplate('breakoutRoomCardTemplate', {
+            text: {
+                displayName,
+                peerCountLabel: `${peerCount} peer${peerCount !== 1 ? 's' : ''}`,
+            },
+            html: {
+                durationDisplay,
+            },
+            attrs: {
+                cardClass: `breakout-room-card${activeClass}`,
+                nameId,
+                nameOnClick: `renameBreakoutRoom(${idx})`,
+                nameTitle: 'Click to rename',
+                countId,
+                durationId,
+                durationOnClick: `editBreakoutDuration(${idx})`,
+                durationTitle: 'Click to change duration',
+                joinOnClick: `presenterJoinBreakoutRoom('${room.id}')`,
+                messageOnClick: `broadcastToBreakoutRooms('${room.id}')`,
+                removeOnClick: `removeBreakoutRoom(${idx})`,
+            },
+        });
+        if (peerNames.length > 0) {
+            const namesHtml = peerNames
+                .map((n) => `<i class="fas fa-user breakout-room-peer-icon"></i>${n}`)
+                .join('<br>');
+            roomTooltips.push({ id: countId, content: namesHtml });
+        }
+    });
+    roomsList.innerHTML = roomsHtml;
+
+    // Apply tooltips to peer count spans (appendTo body to avoid overflow clipping)
+    roomTooltips.forEach((t) => {
+        const el = getId(t.id);
+        if (!el) return;
+        if (el._tippy) el._tippy.destroy();
+        tippy(el, {
+            content: t.content,
+            placement: 'top',
+            allowHTML: true,
+            appendTo: document.body,
+        });
+    });
+
+    // Toggle empty state vs rooms list
+    const hasRooms = breakoutRooms.length > 0;
+    hasRooms ? hide(emptyState) : show(emptyState);
+    hasRooms ? show(roomsList) : hide(roomsList);
+
+    // Show/hide launch button and header actions
+    const launchBtn = getId('breakoutLaunchBtn');
+    const deleteAllBtn = getId('breakoutDeleteAllBtn');
+    hasRooms ? show(launchBtn) : hide(launchBtn);
+    hasRooms ? show(deleteAllBtn) : hide(deleteAllBtn);
+
+    // Show/hide actions bar when rooms exist
+    const actionsBar = getId('breakoutActionsBar');
+    const endAllBtn = getId('breakoutEndAllBtn');
+    const broadcastAllBtn = getId('breakoutBroadcastAllBtn');
+    const hasActivePeers = breakoutInfo.some((r) => r.peers > 0);
+
+    hasRooms ? show(actionsBar) : hide(actionsBar);
+    hasActivePeers ? show(endAllBtn) : hide(endAllBtn);
+
+    syncPinnedBreakoutPanelLayout(hasRooms);
+
+    broadcastAllBtn.disabled = !hasRooms;
+
+    // Show/hide auto-assign button when rooms and participants exist
+    const autoAssignBtn = getId('breakoutAutoAssignBtn');
+    hasRooms && peerList.length > 0 ? show(autoAssignBtn) : hide(autoAssignBtn);
+
+    // Update participants section label
+    const participantsLabel = getId('breakoutParticipantsLabel');
+    participantsLabel.textContent = peerList.length > 0 ? `Participants (${peerList.length})` : 'Participants';
+
+    // Build participants list with room assignment dropdowns
+    const bpList = getId('breakoutParticipantsList');
+    const roomOptions = breakoutRooms
+        .map((room, idx) =>
+            renderRoomTemplate('breakoutRoomOptionTemplate', {
+                text: { label: room.name || `Room ${idx + 1}` },
+                attrs: { value: room.id },
+            })
+        )
+        .join('');
+    const breakoutParticipantOptions =
+        renderRoomTemplate('breakoutRoomOptionTemplate', {
+            text: { label: 'Not assigned' },
+            attrs: { value: '' },
+        }) + roomOptions;
+
+    let participantsHtml = '';
+    for (const p of peerList) {
+        participantsHtml += renderRoomTemplate('breakoutParticipantRowTemplate', {
+            text: {
+                peerName: p.name,
+            },
+            html: {
+                roomOptions: breakoutParticipantOptions,
+            },
+            attrs: {
+                avatarSrc: p.avatar,
+                peerId: p.id,
+                peerNameAttr: p.name,
+            },
+        });
+    }
+
+    if (peerList.length === 0) {
+        participantsHtml = renderRoomTemplate('breakoutNoParticipantsTemplate');
+    }
+    bpList.innerHTML = participantsHtml;
+
+    // Restore saved select values
+    document.querySelectorAll('.breakout-room-select').forEach((sel) => {
+        const saved = savedAssignments[sel.dataset.peerId];
+        if (saved && Array.from(sel.options).some((o) => o.value === saved)) {
+            sel.value = saved;
+        }
+    });
+}
+
+function syncPinnedBreakoutPanelLayout(hasRooms) {
+    if (!rc || !rc.isBreakoutPinned) return;
+
+    const body = getId('breakoutPanel')?.querySelector('.breakout-panel-body');
+    const sections = document.querySelectorAll('#breakoutPanel .breakout-section');
+    const roomsSection = sections[0];
+
+    if (!body || !roomsSection) return;
+
+    if (hasRooms) {
+        roomsSection.style.display = 'flex';
+        roomsSection.style.flexDirection = 'column';
+        roomsSection.style.minHeight = '0';
+        roomsSection.style.overflow = 'hidden';
+        body.style.gridTemplateRows = 'auto minmax(0, 1fr) auto minmax(0, 1fr)';
+        return;
+    }
+
+    roomsSection.style.display = 'none';
+    roomsSection.style.flexDirection = '';
+    roomsSection.style.minHeight = '';
+    roomsSection.style.overflow = '';
+    body.style.gridTemplateRows = 'auto minmax(220px, 1fr)';
+}
+
+async function launchBreakoutRooms() {
+    const selects = document.querySelectorAll('.breakout-room-select');
+    const assignments = [];
+
+    selects.forEach((select) => {
+        if (select.value) {
+            assignments.push({
+                peerId: select.dataset.peerId,
+                peerName: select.dataset.peerName,
+                breakoutRoom: select.value,
+            });
+        }
+    });
+
+    if (assignments.length === 0) {
+        return rc.userLog('warning', 'Please assign at least one participant to a room', 'top-end', 4000);
+    }
+
+    // Group assignments by room for summary
+    const roomCounts = {};
+    assignments.forEach((a) => {
+        const idx = breakoutRooms.findIndex((r) => r.id === a.breakoutRoom);
+        const room = breakoutRooms[idx];
+        const name = room ? room.name || `Room ${idx + 1}` : `Room ${idx + 1}`;
+        roomCounts[name] = (roomCounts[name] || 0) + 1;
+    });
+    const summary = Object.entries(roomCounts)
+        .map(([name, count]) =>
+            renderRoomTemplate('popupBreakoutSummaryRowTemplate', {
+                text: {
+                    roomName: name,
+                    countValue: String(count),
+                },
+                attrs: {
+                    roomIconClass: 'fas fa-door-open',
+                    countIconClass: `fas fa-user${count > 1 ? 's' : ''}`,
+                },
+            })
+        )
+        .join('');
+
+    const confirmed = await Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'Launch Breakout Rooms',
+        html: renderRoomTemplate('popupBreakoutLaunchTemplate', {
+            text: {
+                participantCount: String(assignments.length),
+                participantLabel: `participant${assignments.length !== 1 ? 's' : ''}`,
+            },
+            html: {
+                summary,
+            },
+        }),
+        showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-rocket"></i> Launch',
+        cancelButtonText: 'Cancel',
+        customClass: {
+            popup: 'breakout-swal breakout-swal--launch',
+            htmlContainer: 'breakout-swal-html',
+            confirmButton: 'breakout-swal-confirm breakout-swal-confirm--launch',
+            cancelButton: 'breakout-swal-deny',
+        },
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+
+    if (!confirmed.isConfirmed) return;
+
+    // Use per-room durations and names from assignments
+    const assignmentsWithDuration = assignments.map((a) => {
+        const idx = breakoutRooms.findIndex((r) => r.id === a.breakoutRoom);
+        const room = idx !== -1 ? breakoutRooms[idx] : null;
+        return {
+            ...a,
+            duration: room ? room.duration : 'unlimited',
+            roomName: room ? room.name || `Room ${idx + 1}` : a.breakoutRoom,
+        };
+    });
+
+    rc.socket.emit('breakoutRoom', {
+        peer_name: peer_name,
+        peer_uuid: peer_uuid,
+        mainRoom: room_id,
+        assignments: assignmentsWithDuration,
+        duration: 'per-room',
+    });
+
+    rc.userLog('info', `Breakout rooms launched! ${assignments.length} participant(s) assigned`, 'top-end', 4000);
+
+    // Staggered refresh to show updated counts as participants join their rooms
+    setTimeout(() => refreshBreakoutPanel(), 2000);
+    setTimeout(() => refreshBreakoutPanel(), 5000);
+    setTimeout(() => refreshBreakoutPanel(), 10000);
+}
+
+async function presenterJoinBreakoutRoom(breakoutRoom) {
+    if (!rc) return;
+
+    const breakoutInfo = await getBreakoutRoomsInfo();
+    const info = breakoutInfo.find((r) => r.room === breakoutRoom);
+    if (!info || info.peers === 0) {
+        return rc.userLog('warning', 'No peers in this room yet', 'top-end', 3000);
+    }
+
+    const room = breakoutRooms.find((r) => r.id === breakoutRoom);
+    const duration = room ? room.duration : getBreakoutDuration();
+    const breakoutName = room ? room.name || breakoutRoom : breakoutRoom;
+
+    navigateToRoom(breakoutRoom, { breakoutMain: room_id, duration: duration, breakoutName: breakoutName });
+}
+
+function broadcastToBreakoutRooms(targetRoom = null) {
+    if (!rc || !isPresenter) return;
+
+    const input = getId('breakoutBroadcastInput');
+    const message = input.value.trim();
+    if (!message) {
+        return rc.userLog('warning', 'Please type a message to broadcast', 'top-end', 3000);
+    }
+
+    rc.socket.emit('breakoutRoomBroadcast', {
+        peer_name: peer_name,
+        peer_uuid: peer_uuid,
+        mainRoom: room_id,
+        targetRoom: targetRoom,
+        message: message,
+    });
+
+    const logMsg = targetRoom ? 'Message sent to room' : 'Message broadcast to all breakout rooms';
+    rc.userLog('info', logMsg, 'top-end', 3000);
+    input.value = '';
+}
+
+function filterBreakoutParticipants() {
+    const query = getId('breakoutParticipantSearch').value.toLowerCase().trim();
+    const rows = document.querySelectorAll('.breakout-participant-row');
+    rows.forEach((row) => {
+        const name = row.querySelector('.breakout-peer-name');
+        if (!name) return;
+        row.style.display = name.textContent.toLowerCase().includes(query) ? '' : 'none';
+    });
+}
+
+function renameBreakoutRoom(index) {
+    const room = breakoutRooms[index];
+    if (!room) return;
+
+    const nameEl = getId(`breakoutRoomName-${index}`);
+    if (!nameEl) return;
+
+    const currentName = room.name || `Room ${index + 1}`;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'breakout-room-name-input';
+    input.value = currentName;
+    input.maxLength = 30;
+
+    nameEl.replaceWith(input);
+    input.focus();
+    input.select();
+
+    function saveName() {
+        const newName = input.value.trim() || `Room ${index + 1}`;
+        room.name = newName;
+        if (newName !== currentName) {
+            rc.socket.emit('breakoutRoomName', {
+                peer_name: peer_name,
+                peer_uuid: peer_uuid,
+                breakoutRoom: room.id,
+                roomName: newName,
+            });
+        }
+        refreshBreakoutPanel();
+    }
+
+    input.addEventListener('blur', saveName);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') input.blur();
+        if (e.key === 'Escape') {
+            input.value = currentName;
+            input.blur();
+        }
+    });
+}
+
+function editBreakoutDuration(index) {
+    const room = breakoutRooms[index];
+    if (!room) return;
+
+    const currentValue = room.duration === 'unlimited' ? '' : room.duration;
+
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'Set Room Duration',
+        html: renderRoomTemplate('popupBreakoutDurationPickerTemplate'),
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'Set',
+        denyButtonText: 'Unlimited',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        didOpen: () => {
+            flatpickr('#breakoutDurationPicker', {
+                enableTime: true,
+                noCalendar: true,
+                dateFormat: 'H:i:S',
+                enableSeconds: true,
+                time_24hr: true,
+                defaultHour: 0,
+                defaultMinute: 30,
+                defaultSeconds: 0,
+                defaultDate: currentValue || '0:30:00',
+                inline: true,
+                disableMobile: true,
+            });
+        },
+        preConfirm: () => {
+            const val = document.getElementById('breakoutDurationPicker').value.trim();
+            if (!val) return null;
+            return val;
+        },
+    }).then((result) => {
+        if (result.isDenied) {
+            room.duration = 'unlimited';
+            refreshBreakoutPanel();
+        } else if (result.isConfirmed) {
+            const val = result.value;
+            if (!val) {
+                room.duration = 'unlimited';
+            } else {
+                const validated = validateBreakoutDuration(val);
+                room.duration = validated === null ? 'unlimited' : validated;
+            }
+            refreshBreakoutPanel();
+        }
+    });
+}
+
+function autoAssignBreakoutRooms() {
+    if (breakoutRooms.length === 0) {
+        return rc.userLog('warning', 'Add at least one room first', 'top-end', 3000);
+    }
+
+    const selects = Array.from(document.querySelectorAll('.breakout-room-select'));
+    if (selects.length === 0) {
+        return rc.userLog('warning', 'No participants to assign', 'top-end', 3000);
+    }
+
+    // Only assign unassigned participants
+    const unassigned = selects.filter((sel) => !sel.value);
+    if (unassigned.length === 0) {
+        return rc.userLog('info', 'All participants are already assigned', 'top-end', 3000);
+    }
+
+    // Shuffle unassigned participants randomly
+    for (let i = unassigned.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [unassigned[i], unassigned[j]] = [unassigned[j], unassigned[i]];
+    }
+
+    // Round-robin assignment across rooms
+    unassigned.forEach((sel, i) => {
+        const roomIndex = i % breakoutRooms.length;
+        sel.value = breakoutRooms[roomIndex].id;
+    });
+
+    rc.userLog(
+        'info',
+        `${unassigned.length} participant(s) auto-assigned to ${breakoutRooms.length} room(s)`,
+        'top-end',
+        3000
+    );
+}
+
+async function endAllBreakoutSessions() {
+    if (!rc || !isPresenter) return;
+
+    const breakoutInfo = await getBreakoutRoomsInfo();
+    const totalPeers = breakoutInfo.reduce((sum, r) => sum + r.peers, 0);
+
+    if (totalPeers === 0) {
+        breakoutRooms = [];
+        refreshBreakoutPanel();
+        return rc.userLog('info', 'All breakout rooms cleared', 'top-end', 3000);
+    }
+
+    const confirmed = await Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        title: 'End All Breakout Sessions?',
+        html: renderRoomTemplate('popupBreakoutEndTemplate', {
+            text: {
+                participantCount: String(totalPeers),
+                participantLabel: `participant${totalPeers !== 1 ? 's' : ''}`,
+            },
+        }),
+        ...swalDestructiveOptions(),
+        confirmButtonText: '<i class="fas fa-door-open"></i> End All',
+        cancelButtonText: 'Cancel',
+        customClass: {
+            popup: 'breakout-swal breakout-swal--end',
+            htmlContainer: 'breakout-swal-html',
+            confirmButton: 'breakout-swal-confirm breakout-swal-confirm--end swal-destructive',
+            cancelButton: 'breakout-swal-deny',
+        },
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    });
+
+    if (!confirmed.isConfirmed) return;
+
+    const countdownEl = document.getElementById('breakoutEndCountdown');
+    const countdown = countdownEl ? parseInt(countdownEl.value) : 0;
+
+    if (countdown > 0) {
+        rc.socket.emit('breakoutRoomCountdown', {
+            peer_name: peer_name,
+            peer_uuid: peer_uuid,
+            mainRoom: room_id,
+            countdown: countdown,
+        });
+        rc.userLog('info', `Breakout sessions ending in ${countdown} seconds...`, 'top-end', 3000);
+    } else {
+        rc.socket.emit('breakoutRoomEnd', {
+            peer_name: peer_name,
+            peer_uuid: peer_uuid,
+            mainRoom: room_id,
+        });
+        rc.userLog('info', 'Ending all breakout sessions...', 'top-end', 3000);
+    }
+
+    setTimeout(
+        () => {
+            breakoutRooms = [];
+            refreshBreakoutPanel();
+        },
+        (countdown + 3) * 1000
+    );
+}
+
+function validateBreakoutDuration(input) {
+    if (!input || input.toLowerCase() === 'unlimited') return 'unlimited';
+    const total = parseDurationToSeconds(input);
+    if (total === 0) {
+        const match = input.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+        if (!match) {
+            rc.userLog('warning', 'Invalid duration format. Use the time picker or set unlimited', 'top-end', 4000);
+            return null;
+        }
+        const minutes = parseInt(match[2], 10);
+        const seconds = parseInt(match[3], 10);
+        if (minutes > 59 || seconds > 59) {
+            rc.userLog('warning', 'Invalid duration. Minutes and seconds must be 0-59', 'top-end', 4000);
+            return null;
+        }
+        rc.userLog('warning', 'Duration must be greater than 0', 'top-end', 4000);
+        return null;
+    }
+    return input;
+}
+
+let breakoutTimerInterval = null;
+
+function checkBreakoutTimer() {
+    const duration = getQueryParam('duration');
+    if (!duration || duration === 'unlimited') return;
+
+    const seconds = parseDurationToSeconds(duration);
+    if (seconds <= 0) return;
+
+    startBreakoutCountdown(seconds, { warn: false });
+}
+
+function startBreakoutEndCountdown(seconds) {
+    if (!rc || seconds <= 0) return;
+    startBreakoutCountdown(seconds, { warn: true });
+}
+
+function startBreakoutCountdown(seconds, { warn = false } = {}) {
+    if (breakoutTimerInterval) {
+        clearInterval(breakoutTimerInterval);
+        breakoutTimerInterval = null;
+    }
+
+    let remaining = seconds;
+
+    const timerEl = getId('breakoutTimer');
+    const displayEl = getId('breakoutTimerDisplay');
+    if (!timerEl || !displayEl) return;
+
+    timerEl.classList.remove('hidden');
+    if (warn) timerEl.parentElement.classList.add('breakout-timer-warning');
+    updateTimerDisplay(displayEl, remaining);
+
+    if (warn && rc) {
+        rc.userLog('warning', `Breakout session closing in ${remaining} seconds`, 'top-end', 5000);
+    }
+
+    breakoutTimerInterval = setInterval(() => {
+        remaining--;
+        updateTimerDisplay(displayEl, remaining);
+
+        if (warn) {
+            if ((remaining === 30 || remaining === 10 || remaining === 5) && rc) {
+                rc.userLog('warning', `Returning to main room in ${remaining} seconds`, 'top-end', 3000);
+                sound('notification');
+            }
+        } else {
+            if (remaining <= 30 && remaining > 0 && remaining % 10 === 0 && rc) {
+                rc.userLog('warning', `Breakout session ends in ${remaining} seconds`, 'top-end', 3000);
+            }
+        }
+
+        if (remaining <= 0) {
+            clearInterval(breakoutTimerInterval);
+            breakoutTimerInterval = null;
+            if (rc) rc.userLog('info', 'Breakout session ended. Returning to main room...', 'top-end', 4000);
+            setTimeout(() => returnToMainRoom(), 2000);
+        }
+    }, 1000);
+}
+
+function updateTimerDisplay(el, seconds) {
+    const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    el.textContent = `${h}:${m}:${s}`;
+    if (seconds <= 30) {
+        el.parentElement.classList.add('breakout-timer-warning');
+    }
+}
+
+// ####################################################
+// EXIT MENU
+// ####################################################
+
+function toggleExitMenu() {
+    if (!exitMenu) return leaveRoom();
+    // Only presenters with other participants need the end-for-all choice.
+    if (!isPresenter || participantsCount <= 1) {
+        setExitMenuOpen(false);
+        return leaveRoom();
+    }
+    if (exitLeaveAllBtn) show(exitLeaveAllBtn);
+    setExitMenuOpen(exitMenu.classList.contains('hidden'));
+}
+
+function setExitMenuOpen(isOpen) {
+    if (!exitMenu) return;
+    isOpen ? show(exitMenu) : hide(exitMenu);
+    exitButton?.setAttribute('aria-expanded', String(isOpen));
+}
+
+function handleExitLeave() {
+    setExitMenuOpen(false);
+    leaveRoom();
+}
+
+function handleExitLeaveForAll() {
+    setExitMenuOpen(false);
+    Swal.fire({
+        background: swalBackground,
+        position: 'center',
+        imageUrl: image.users,
+        title: 'End meeting for everyone?',
+        text: 'All participants will be disconnected. The reason, if any, will be shown to them.',
+        input: 'text',
+        inputPlaceholder: 'Reason (optional)',
+        inputAttributes: { maxlength: 200 },
+        ...swalDestructiveOptions(),
+        confirmButtonText: 'End for everyone',
+        cancelButtonText: 'Cancel',
+        showClass: { popup: 'animate__animated animate__fadeInDown' },
+        hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+    }).then((result) => {
+        if (!result.isConfirmed) return;
+        const reason = typeof result.value === 'string' ? result.value.trim() : '';
+        return leaveRoom(false, true, reason);
+    });
+}
+
+function handleExitMenuOutsideClick(e) {
+    if (!exitDropdown || !exitMenu) return;
+    if (exitMenu.classList.contains('hidden')) return;
+    if (!exitDropdown.contains(e.target)) setExitMenuOpen(false);
+}
+
+function setupExitMenuHover() {
+    if (!exitDropdown || !exitMenu) return;
+    exitDropdown.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || exitMenu.classList.contains('hidden')) return;
+        setExitMenuOpen(false);
+        exitButton.focus();
+    });
+    if (!isDesktopDevice) return;
+    let closeTimeout;
+    const cancelClose = () => {
+        if (!closeTimeout) return;
+        clearTimeout(closeTimeout);
+        closeTimeout = null;
+    };
+    const scheduleClose = () => {
+        cancelClose();
+        closeTimeout = setTimeout(() => setExitMenuOpen(false), 400);
+    };
+    exitDropdown.addEventListener('mouseenter', () => {
+        if (!isPresenter || participantsCount <= 1) return;
+        cancelClose();
+        if (exitLeaveAllBtn) show(exitLeaveAllBtn);
+        setExitMenuOpen(true);
+    });
+    exitDropdown.addEventListener('mouseleave', scheduleClose);
+}
