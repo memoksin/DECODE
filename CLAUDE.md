@@ -114,6 +114,7 @@
 ## Sprint backlog and estimates
 
 - Supervisor: "it's just an estimate, keep it simple". Wanted: a general estimate, not a perfect day-by-day trace
+- Agent work: estimate your own time (spec, review, test), close to expected real hours
 - Estimate and real hours may both be changed, even by a lot
 - Done far under estimate (2 h plan, 15 min real) → the estimate was wrong; cut it
 - Timer forgotten (2 h plan, 6 h shown) → cut the real hours
