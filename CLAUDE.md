@@ -63,6 +63,10 @@
 - When asked "what did we find about X": search `docs/` first, cite the file
 - Also post a short summary as a comment on the Linear issue
 
+## Prototype code
+
+- `app/mirotalk/`: MiroTalk SFU 2.8.68 (`363cbe2`), git subtree, AGPL-3.0, version pinned (no `subtree pull`). Do not read or search it unless the task needs it
+
 ## Diagrams
 
 - Draw all diagrams in draw.io: keep the `.drawio` file and an exported PNG side by side
