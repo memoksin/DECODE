@@ -309,14 +309,22 @@ function createRecUploadToken({ roomId, sessionId, fileName, peerUuid, authUser 
 
 const REC_DATE_TIME_PATTERN = /^\d{4}_\d{2}_\d{2}_\d{2}_\d{2}_\d{2}$/;
 
-// Unique, unguessable recording file name (Rec_<room>_<date>_<time>_<session>_<nonce>.webm).
+// Unique, unguessable recording file name (Rec_<room>_<date>_<time>_<session>_<peer>_<nonce>.webm).
 // The client may supply its local date/time so the name reflects the recorder's clock.
-function createRecFileName(roomId, sessionId, clientDateTime) {
+// DECODE (DEC-82): <peer> ties the file to the Developer; ASCII only to pass isValidRecFileNameFormat.
+function createRecFileName(roomId, sessionId, clientDateTime, peerName) {
     const dateTime = REC_DATE_TIME_PATTERN.test(clientDateTime)
         ? clientDateTime
         : new Date().toISOString().slice(0, 19).replace(/[-T:]/g, '_');
     const nonce = uuidv4().replace(/-/g, '').slice(0, 12);
-    return `Rec_${roomId}_${dateTime}_${sessionId}_${nonce}.webm`;
+    const peer =
+        String(peerName || '')
+            .replace(/ı/g, 'i')
+            .replace(/İ/g, 'I')
+            .normalize('NFD')
+            .replace(/[^a-zA-Z0-9-]/g, '')
+            .slice(0, 32) || 'peer';
+    return `Rec_${roomId}_${dateTime}_${sessionId}_${peer}_${nonce}.webm`;
 }
 
 // Create a signed token bound to a room, authorizing the /rtmp streamer page opened by
@@ -5546,7 +5554,7 @@ function startServer() {
             }
 
             const sessionId = room.getSessionId();
-            const fileName = createRecFileName(room.id, sessionId, dataObject?.dateTime);
+            const fileName = createRecFileName(room.id, sessionId, dataObject?.dateTime, peerName);
             if (sanitizeFilename(fileName) !== fileName || !Validator.isValidRecFileNameFormat(fileName)) {
                 return callback({ error: 'Recording is not supported for this room name' });
             }
