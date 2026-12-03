@@ -96,7 +96,16 @@
 - Final report only after the prototype: work from 16 Dec, due 29 Dec 2026 22:59
 - Before 16 Dec, agents do not start final report work; point the user to their prototype issue
 - Project scheduling (milestones, Gantt, sprint backlog/review/retro) = Scrum Master (Mehmet); never assign it to others
+- Chained work goes to one person: steps that feed each other (e.g. converter → trending path → matching → test) are not split between people. Supervisors questioned split chains (3 Dec 2026)
 - Features "beyond the task" (PE-III Creativity, 25%) are decided by the team in a meeting; agents do not pick or add them
+
+## Paper: UYMS'27 (due 15 Jan 2027)
+
+- Target: UYMS'27, uyms27.itu.edu.tr; submit by 15 Jan 2027 (hour TBA); TR+EN title and abstract
+- Supervisors suggested it; the team wants a solid result
+- Question: does STA separate novice/experienced on code reading with a 3×3 AOI grid?
+- Course deadlines come first; paper work fills the time beside them
+- Paper writing starts after the final report (30 Dec)
 
 ## Sprint backlog and estimates
 
