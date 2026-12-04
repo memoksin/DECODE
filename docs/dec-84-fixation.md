@@ -62,5 +62,6 @@ Developer'ın kaydedilen webcam videosunda her kare için L2CS-Net ile bakış a
 
 ## Kaynaklar
 
+- Rayner, K. (1998). Eye movements in reading and information processing: 20 years of research. *Psychological Bulletin, 124*(3), 372–422. https://doi.org/10.1037/0033-2909.124.3.372
 - Salvucci, D. D., & Goldberg, J. H. (2000). Identifying fixations and saccades in eye-tracking protocols. *Proceedings of the 2000 Symposium on Eye Tracking Research & Applications (ETRA '00)*, 71–78. https://doi.org/10.1145/355017.355028
 - Abdelrahman, A. A., Hempel, T., Khalifa, A., Al-Hamadi, A., & Dinges, L. (2023). L2CS-Net: Fine-grained gaze estimation in unconstrained environments. *2023 8th International Conference on Frontiers of Signal Processing (ICFSP)*, 98–102. https://doi.org/10.1109/ICFSP59764.2023.10372944
