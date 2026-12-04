@@ -66,6 +66,7 @@
 ## Prototype code
 
 - `app/mirotalk/`: MiroTalk SFU 2.8.68 (`363cbe2`), git subtree, AGPL-3.0, version pinned (no `subtree pull`). Do not read or search it unless the task needs it
+- Pull with `git pull --no-rebase`: a rebase replays the subtree squash at repo root and fails
 
 ## Diagrams
 
