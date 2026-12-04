@@ -1,0 +1,66 @@
+# DEC-84 — Kayıttan fixation listesi (video → gaze → fixation)
+
+Durum: kod hazır, gerçek kayıtta çalıştı (5 Aralık 2026, Mehmet + agent). Ekran pikseline çevirme (kalibrasyon) kodu yazıldı ama gerçek bir kalibrasyon kaydıyla denenmedi.
+
+## Sonuç
+
+- `experiments/dec-84/fixations.py`, bir WebM kayıttan iki CSV üretir:
+  - `<kayıt>-gaze.csv`: kare başına L2CS bakış açısı.
+  - `<kayıt>-fixations.csv`: fixation listesi. Sütunlar: başlangıç, süre, açı. Kalibrasyon verilirse ekran pikseli de yazılır (`x_px`, `y_px`).
+- Gerçek kamera kaydında (DEC-41, 1080p, 35,6 sn) karelerin %100'ünde yüz bulundu ve 123 fixation çıktı. Medyan süre 201 ms. Metin okumada tipik ortalama ~225–250 ms (Rayner, 1998). Süreler bu aralığa yakın.
+- **DEC-66 için koşul:** 3×3 grid'e çevirmek için ekran pikseli gerekir, bu da aynı kişiden ve aynı ekrandan bir kalibrasyon kaydı (`--calib`) ister. Kalibrasyon olmadan çıktı yalnızca açıdır.
+
+## Yöntem
+
+1. **Gaze:** L2CS-Net (Gaze360, ResNet50). DEC-39'da MediaPipe'tan ~4 kat daha doğru çıktı. Kare başına pitch/yaw (°) alınır. Yüz bulunamayan kare boş bırakılır.
+2. **Yumuşatma:** 5 karelik kayan medyan. L2CS'in tek kare gürültüsü yüksek (DEC-39: medyan 1,3°).
+3. **Fixation:** I-DT (dispersion-threshold; Salvucci ve Goldberg, 2000). Pencere en az 100 ms sürmeli, dağılımı ((max−min) yaw + (max−min) pitch) en fazla 3° olmalı. Eşikler komut satırından değişir (`--dispersion`, `--min-dur`).
+4. **Ekran pikseli (isteğe bağlı):** `--calib pilot-X.webm`. Bu kayıt DEC-39 `pilot.html` ile alınır. 9 kalibrasyon noktasında, DEC-39'daki ridge'li ikinci derece regresyon kurulur. Fixation merkezi bu eşlemeyle piksele çevrilir.
+5. Self-check (sadece numpy, model gerekmez): `python fixations.py --test`. Sentetik veriyle üç şeyi sınar: 3 fixation doğru açıda bulunuyor mu, sürekli hareket fixation sayılmıyor mu, piksel eşlemesi uygulanıyor mu.
+
+Çalıştırma (DEC-45 ortamı ve ağırlıklarıyla):
+
+```
+cd experiments/dec-84
+uv run --project ../dec-45 --python 3.12 python fixations.py rec/kayit.webm [--calib rec/pilot-X.webm] [--step 2]
+```
+
+## Ölçümler
+
+5 Aralık 2026'da Mehmet'in makinesinde çalıştırıldı.
+
+| Kayıt | Kare | Yüz | Fixation | Süre medyanı / en uzun | Fixation'da geçen süre | L2CS ms/kare |
+|---|---|---|---|---|---|---|
+| DEC-41 `Rec_2026-11-24-10_13_21.webm` (Mehmet, 1920×1080, 30 fps, 35,6 sn) | 1069 | %100 | 123 | 201 / 624 ms | 27,0 sn (%76) | 344 |
+| DEC-82 test kaydı (Chrome sahte kamerası, 1280×720, 20 fps, 12 sn) | 240 | %0 | 0 | – | – | 169 |
+
+- DEC-82 kaydında yüz yok. Beklenen sonuç bu, çünkü sahte kamera test deseni gösteriyor. Kod çökmeden boş liste yazdı.
+- DEC-41 kaydında kişi belirli bir göreve bakmıyordu (MiroTalk denemesi). Bu yüzden fixation'ların **doğruluğu** ölçülmedi, sadece sayı ve süreler var.
+
+**Donanım ve sürümler:** Apple M4 Max (MacBook Pro, 36 GB), macOS 27.2.1, yalnızca CPU (L2CS `torch.device("cpu")`). Kamera MacBook Pro dahili kamerası (DEC-41). Python 3.12.14, torch 2.5.1, opencv-python 4.11.0, numpy 1.26.4, L2CS-Net `edavalosanaya/L2CS-Net@main`, ağırlık `l2cs_gaze360_resnet50.safetensors` (huggingface.co/py-feat/l2cs).
+
+## Sınırlamalar
+
+- **Kalibrasyon yolu gerçek veriyle denenmedi.** Bu makinede `pilot.html` kaydı yok; DEC-39 pilot kaydı İrem'in makinesinde. Sadece sentetik testten geçti.
+- **Fixation doğruluğu ölçülmedi.** Bilinen hedefe bakılan bir kayıt gerekiyor. En kolay yol: DEC-39 pilot kaydını hem `--calib` hem video olarak verip fixation'ların noktalara düşüp düşmediğine bakmak.
+- **Eşikler L2CS gürültüsüne göre seçildi.** Literatürdeki ~1° yerine 3° kullanıldı. 3°'den küçük hareketler aynı fixation'a girer; bir kod satırı ~0,5° olduğu için satır düzeyi zaten mümkün değil (DEC-39). Grid hücresi ~11°×6°, bu eşikten büyük.
+- **Yavaş hareket bölünür:** ~30°/s'den yavaş sürekli hareket (ör. satır boyunca kayan göz) birkaç kısa fixation'a bölünebilir. Bu I-DT'nin bilinen sınırı. Ardışık aynı AOI'ler DEC-66'da birleşir.
+- **Kalibrasyondan sonra baş hareketi:** kişi kalibrasyondan sonra yerini değiştirirse piksel eşlemesi kayar. Bu, DEC-39'daki MediaPipe 2. tur kötüleşmesiyle aynı tür bir risk.
+- **Makineye bağımlı:** L2CS süresi tamamen bu CPU'ya bağlı. Burada 344 ms/kare; İrem'in i7-1355U'sunda 745 ms/kare (DEC-39). 1 dakikalık bir kayıt burada ~10 dk, orada ~22 dk sürer. Gerçek zamanlı değil, ama analiz kayıttan sonra yapılıyor (DEC-44). `--step 2` süreyi yarıya indirir.
+- Kare zamanı OpenCV'nin WebM zaman damgasından alınır. MediaRecorder kaydı değişken kare hızlı olabilir; I-DT gerçek zamanı kullandığı için bundan etkilenmez.
+
+## Todo
+
+- [x] `fixations.py`: gaze, I-DT, isteğe bağlı kalibrasyon, `--test`.
+- [x] Gerçek kamera kaydında uçtan uca çalıştır (DEC-41 1080p).
+- [ ] Kalibrasyon yolunu gerçek veriyle dene: DEC-39 pilot kaydı (İrem) → `--calib` ve video aynı dosya, fixation'lar noktalara düşüyor mu?
+- [ ] DEC-66: `-fixations.csv` dosyasındaki `x_px`, `y_px` değerlerini 3×3 grid'e çevir.
+
+## SRS için cümle
+
+Developer'ın kaydedilen webcam videosunda her kare için L2CS-Net ile bakış açısı tahmin edilir. 5 karelik medyan yumuşatmadan sonra fixation'lar I-DT algoritmasıyla çıkarılır (en az 100 ms, en fazla 3° dağılım). Tek bir 35 saniyelik kayıtta (MacBook Pro dahili kamera, 1080p) 123 fixation bulunmuş, medyan fixation süresi 201 ms ölçülmüştür.
+
+## Kaynaklar
+
+- Salvucci, D. D., & Goldberg, J. H. (2000). Identifying fixations and saccades in eye-tracking protocols. *Proceedings of the 2000 Symposium on Eye Tracking Research & Applications (ETRA '00)*, 71–78. https://doi.org/10.1145/355017.355028
+- Abdelrahman, A. A., Hempel, T., Khalifa, A., Al-Hamadi, A., & Dinges, L. (2023). L2CS-Net: Fine-grained gaze estimation in unconstrained environments. *2023 8th International Conference on Frontiers of Signal Processing (ICFSP)*, 98–102. https://doi.org/10.1109/ICFSP59764.2023.10372944
