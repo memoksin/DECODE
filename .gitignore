@@ -1,5 +1,4 @@
 # AI tool rules and local config
-AGENTS.md
 GEMINI.md
 .claude/plans/
 .claude/settings.local.json

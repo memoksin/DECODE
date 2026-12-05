@@ -10,14 +10,14 @@ from pathlib import Path
 from inbox import api_key
 
 ROOT = Path(__file__).resolve().parents[2]
-SYSTEM_PATHS = ["CLAUDE.md", ".claude/settings.json", ".claude/hooks", ".claude/plugins", "experiments/time"]
+SYSTEM_PATHS = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".claude/hooks", ".claude/plugins", "experiments/time"]
 SELF_CHECKS = [".claude/hooks/linear-time-rules.py", ".claude/hooks/inbox.py", "experiments/time/hours.py"]
 
 
 def run(*cmd, timeout=8):
     """(exit code, output); a command that cannot run counts as failed."""
     try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout,
+        r = subprocess.run(cmd, check=False, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout,
                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "PYTHONIOENCODING": "utf-8"})
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)

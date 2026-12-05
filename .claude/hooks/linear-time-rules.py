@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Linear save_issue rules from CLAUDE.md. Python stdlib only, so it also runs on Windows.
+"""Linear save_issue rules from AGENTS.md. Python stdlib only, so it also runs on Windows.
 Used by Claude Code (PreToolUse) and OpenCode (.claude/plugins/linear-time.ts).
 Self-check: python3 .claude/hooks/linear-time-rules.py --test"""
 import json
