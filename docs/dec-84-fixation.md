@@ -61,6 +61,21 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - Sayfa `fullscreen_ok: false` yazdı: ekran yüksekliği 1117, görüntü alanı 1084 (MacBook çentiği). Noktalar görüntü alanına göre konduğu için sonucu etkilemez.
 - L2CS bu kayıtta 232 ms/kare (Apple M4 Max, CPU).
 
+**Zamanla dikey kayma (5 Aralık, aynı kayıt).** Yatay hata iki turda da düşük; dikey hata 2. turda (~35 sn sonra) yaklaşık iki katına çıkıyor:
+
+| Dikey hata, medyan (% yükseklik) | 1. tur | 2. tur |
+|---|---|---|
+| eval (8 nokta) | 3,5 | 7,6 |
+| calib (9 nokta) | 1,9 | 5,1 |
+
+- Kaçan 4 hücrenin 3'ü 2. turda; hepsinde hata çoğunlukla dikey.
+- Olası nedenler: duruş değişimi, gözlüğün kayması, kameranın alttan bakması (göz kapağı dikey bakışı örter). Tek kayıtla ayrılamaz.
+- Kod satırları dikey dizildiği için kod okumada dikey hata daha önemli.
+
+**Kenar ve köşeler test edilmedi.** 8 eval noktasının hepsi %25–%75 aralığında. Kenarda (%10, %90) yalnızca kalibrasyon noktaları var ve model onlarla kurulduğu için hata iyimser. Yine de üst sırada (%10) 2. turda dikey hata %5–12. `pilot.html`'e 8 kenar/köşe eval noktası eklendi (%5 ve %95; kalibrasyon karesinin dışında). `accuracy.py` artık iç / kenar / tur satırlarını ayrı yazar.
+
+**Kare düzeyinde model karşılaştırması (aynı kayıt, `analyze.py`).** eval, medyan: L2CS 2,2°, MediaPipe 5,9°. Ayrıntı: `experiments/dec-39/results-pilot-2026-12-05T16-26-22.md`. DEC-39'da (İrem) L2CS 1,3° idi; kişi ve koşullar farklı.
+
 **Donanım ve sürümler:** Apple M4 Max (MacBook Pro, 36 GB), macOS 27.2.1, yalnızca CPU (L2CS `torch.device("cpu")`). Kamera MacBook Pro dahili kamerası (DEC-41). Python 3.12.14, torch 2.5.1, opencv-python 4.11.0, numpy 1.26.4, L2CS-Net `edavalosanaya/L2CS-Net@main`, ağırlık `l2cs_gaze360_resnet50.safetensors` (huggingface.co/py-feat/l2cs).
 
 ## Sınırlamalar
@@ -80,6 +95,7 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - [x] `fixations.py`: gaze, I-DT, isteğe bağlı kalibrasyon, `--test`.
 - [x] Gerçek kamera kaydında uçtan uca çalıştır (DEC-41 1080p).
 - [x] Doğruluğu bilinen noktalarda ölç (`accuracy.py`, Mehmet'in kaydı, 5 Aralık).
+- [ ] Kenar/köşe noktalarıyla yeni kayıt (`pilot.html` güncel): kenarda hata artıyor mu?
 - [ ] Gürültü koşulları (gözlük, baş hareketi, zaman): DEC-113.
 - [ ] DEC-66: fixation konumlarını (kod paneline göre %) 3×3 grid'e çevir.
 

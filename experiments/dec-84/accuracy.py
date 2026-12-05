@@ -162,6 +162,22 @@ def parse_args():
     return args
 
 
+def is_edge_point(row):
+    """True for a point outside the calibration square (calibration points sit at 10% and 90%)."""
+    return min(row["fx"], row["fy"]) < 0.1 or max(row["fx"], row["fy"]) > 0.9
+
+
+def eval_breakdown(held_out):
+    """Held-out rows split by place (inner / edge) and by round, to show edge error and drift over time."""
+    rounds = sorted({row["round"] for row in held_out})
+    groups = [
+        ("eval inner", [row for row in held_out if not is_edge_point(row)]),
+        ("eval edge + corner", [row for row in held_out if is_edge_point(row)]),
+    ]
+    groups += [(f"eval round {number}", [row for row in held_out if row["round"] == number]) for number in rounds]
+    return groups
+
+
 def print_table(results, out_name, video_name, fixation_count, calib_frames):
     """Print the run header and the markdown accuracy table."""
     print(f"{video_name}: {fixation_count} fixations, calibration on {calib_frames} frames")
@@ -170,7 +186,11 @@ def print_table(results, out_name, video_name, fixation_count, calib_frames):
         "| right 3x3 cell | median time in right cell (%) |"
     )
     print("|---|---|---|---|---|---|---|---|")
-    print(summary(results["eval"], "eval (held out)"))
+    held_out = results["eval"]
+    print(summary(held_out, "eval (held out)"))
+    for label, rows in eval_breakdown(held_out):
+        if rows:
+            print(summary(rows, label))
     print(summary(results["calib"], "calib (fit on these)"))
     print(f"written {out_name}")
 

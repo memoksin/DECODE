@@ -4,7 +4,7 @@ Plan and results: [docs/dec-39-gaze-pilot.md](../../docs/dec-39-gaze-pilot.md).
 
 ## Record
 
-`pilot.html` shows 9 calibration + 8 evaluation points (2 s each, 2 rounds, ~80 s) and records the webcam
+`pilot.html` shows 9 calibration + 16 evaluation points (8 inner, 8 on edges and corners since 5 Dec 2026; 2 s each, 2 rounds, ~110 s) and records the webcam
 in the browser with `MediaRecorder` (same path as DEC-44). It downloads `pilot-<time>.webm` and `pilot-<time>.json`
 (point positions and times, camera settings, screen, browser, measured fps).
 
