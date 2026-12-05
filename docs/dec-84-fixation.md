@@ -72,6 +72,16 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - Olası nedenler: duruş değişimi, gözlüğün kayması, kameranın alttan bakması (göz kapağı dikey bakışı örter). Tek kayıtla ayrılamaz.
 - Kod satırları dikey dizildiği için kod okumada dikey hata daha önemli.
 
+**Tekrar kaydı (5 Aralık, 18:12 UTC, aynı kişi/ekran/koşullar, ~1 saat 45 dk sonra; `pilot-2026-12-05T18-12-48`).** Sayfa önbellekten açıldığı için yalnız eski 8 eval noktası var. Görüntü alanı 1728×1028 (tam ekran değildi). 2133 kare, 219 fixation.
+
+| Kayıt | eval hata x / y (%) | eval hata (°) | Doğru 3×3 hücre | 1. tur ° | 2. tur ° |
+|---|---|---|---|---|---|
+| 16:26 | 3,1 / 6,0 | 1,8 | 12/16 | 1,5 | 2,0 |
+| 18:12 | 4,0 / 3,4 | 2,2 | 13/16 | 1,6 | 2,5 |
+
+- İki kayıtta da 2. tur 1. turdan kötü: kalibrasyondan ~35 sn sonra hata artıyor. Ama kaymanın **yönü aynı değil**: ilk kayıtta dikey, ikincide yatay (2. tur x hatası %1,6 → %6,0). Yani "dikey kayma" genel bir kural değil; genel kural "zamanla kayma".
+- Hücre isabeti iki kayıtta 12–13/16.
+
 **Kenar ve köşeler test edilmedi.** 8 eval noktasının hepsi %25–%75 aralığında. Kenarda (%10, %90) yalnızca kalibrasyon noktaları var ve model onlarla kurulduğu için hata iyimser. Yine de üst sırada (%10) 2. turda dikey hata %5–12. `pilot.html`'e 8 kenar/köşe eval noktası eklendi (%5 ve %95). Bunlar kalibrasyon karesinin (%10–%90) **dışında**: oradaki hata "webcam kenarda kötü" değil, büyük ölçüde "kalibrasyon oraya uzanmıyor" (dışa kestirim) anlamına gelir. Raporda böyle yazılmalı. Üründe çözüm: kalibrasyon noktalarını kod panelinin köşelerine koymak. `accuracy.py` artık iç / kenar / tur satırlarını ayrı yazar.
 
 **Kare düzeyinde model karşılaştırması (aynı kayıt, `analyze.py`).** eval, medyan: L2CS 2,2°, MediaPipe 5,9°. Ayrıntı: `experiments/dec-39/results-pilot-2026-12-05T16-26-22.md`. DEC-39'da (İrem) L2CS 1,3° idi; kişi ve koşullar farklı.
