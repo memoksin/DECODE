@@ -10,7 +10,7 @@ from pathlib import Path
 from inbox import api_key
 
 ROOT = Path(__file__).resolve().parents[2]
-SYSTEM_PATHS = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".claude/hooks", ".claude/plugins", "experiments/time"]
+SYSTEM_PATHS = ["AGENTS.md", ".claude/settings.json", ".claude/hooks", ".claude/plugins", "experiments/time"]
 SELF_CHECKS = [".claude/hooks/linear-time-rules.py", ".claude/hooks/inbox.py", "experiments/time/hours.py"]
 
 
@@ -59,7 +59,7 @@ def test():
 
     assert repo_problems(git((0, ""), (0, "0"), (0, ""))) == []
     assert "2 commit(s) behind" in repo_problems(git((0, ""), (0, "2"), (0, "")))[0]
-    assert "CLAUDE.md" in repo_problems(git((0, ""), (0, "0"), (0, "CLAUDE.md")))[0]
+    assert "AGENTS.md" in repo_problems(git((0, ""), (0, "0"), (0, "AGENTS.md")))[0]
     assert "skipped" in repo_problems(git((1, "no net"), (0, "")))[0]
     assert check_problems(lambda *a, timeout: (0, "ok")) == []
     assert len(check_problems(lambda *a, timeout: (1, "boom"))) == len(SELF_CHECKS)

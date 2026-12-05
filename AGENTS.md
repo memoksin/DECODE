@@ -1,7 +1,5 @@
 # DECODE
 
-- This file is the team standard for every agent (Claude Code, OpenCode, Codex, Gemini). `CLAUDE.md` only imports it; edit here
-
 ## Tracking
 
 - Linear: linear.app/decode2026, team key DEC
