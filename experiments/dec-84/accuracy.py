@@ -10,7 +10,6 @@ error in % of screen width/height, in degrees, and whether the fixation lands in
 """
 
 import argparse
-import csv
 import io
 import sys
 from pathlib import Path
@@ -23,139 +22,170 @@ dec39 = fx_mod.dec39
 
 def fit_calibration(rows, events):
     """Gaze (yaw, pitch) -> screen fraction (fx, fy), from frames inside the calib windows."""
-    F, XY = [], []
-    for r in rows:
-        if r["yaw"] in ("", None):
+    gaze_angles, screen_percent = [], []
+    for row in rows:
+        if row["yaw"] in ("", None):
             continue
-        e = dec39.point_at(events, float(r["t_ms"]))
-        if e is not None and e["set"] == "calib":
-            F.append([float(r["yaw"]), float(r["pitch"])])
-            XY.append([100 * e["fx"], 100 * e["fy"]])  # percent: fixations() rounds to 0.1
-    if len(F) < 60:
-        sys.exit(f"calibration: only {len(F)} calib frames with a face")
-    return dec39.fit(np.array(F), np.array(XY)), len(F)
+        event = dec39.point_at(events, float(row["t_ms"]))
+        if event is not None and event["set"] == "calib":
+            gaze_angles.append([float(row["yaw"]), float(row["pitch"])])
+            screen_percent.append([100 * event["fx"], 100 * event["fy"]])  # percent: fixations() rounds to 0.1
+    if len(gaze_angles) < 60:
+        sys.exit(f"calibration: only {len(gaze_angles)} calib frames with a face")
+    return dec39.fit(np.array(gaze_angles), np.array(screen_percent)), len(gaze_angles)
 
 
 def cell(x, y):
+    """Index 0-8 of the 3x3 grid cell holding screen fractions (x, y), row by row."""
     return int(np.clip(y * 3, 0, 2.999)) * 3 + int(np.clip(x * 3, 0, 2.999))
 
 
+def score_point(fixes, event):
+    """Score one shown point: fixations whose middle falls in its window, duration-weighted."""
+    inside = [f for f in fixes if event["use_from_ms"] <= f["start_ms"] + f["dur_ms"] / 2 < event["offset_ms"]]
+    row = {"set": event["set"], "round": event["round"], "idx": event["idx"], "fx": event["fx"], "fy": event["fy"]}
+    if not inside:
+        row.update(n_fix=0)
+        return row
+    weights = np.array([f["dur_ms"] for f in inside])
+    # x_px/y_px hold percent of screen here, see main()
+    fix_xy = np.array([[f["x_px"], f["y_px"]] for f in inside]) / 100
+    mean_x, mean_y = (weights[:, None] * fix_xy).sum(0) / weights.sum()
+    target_cell = cell(event["fx"], event["fy"])
+    hit_ms = sum(f["dur_ms"] for f in inside if cell(f["x_px"] / 100, f["y_px"] / 100) == target_cell)
+    row.update(
+        n_fix=len(inside),
+        fix_ms=round(float(weights.sum())),
+        x=round(float(mean_x), 3),
+        y=round(float(mean_y), 3),
+        err_x_pct=round(100 * abs(mean_x - event["fx"]), 1),
+        err_y_pct=round(100 * abs(mean_y - event["fy"]), 1),
+        cell_ok=cell(mean_x, mean_y) == target_cell,
+        time_in_cell_pct=round(100 * hit_ms / weights.sum()),
+    )
+    return row
+
+
 def score(fixes, events, sets=("eval",)):
-    """One row per shown point: fixations whose middle falls in its window, duration-weighted."""
-    out = []
-    for e in events:
-        if e["set"] not in sets:
-            continue
-        inside = [f for f in fixes if e["use_from_ms"] <= f["start_ms"] + f["dur_ms"] / 2 < e["offset_ms"]]
-        row = {"set": e["set"], "round": e["round"], "idx": e["idx"], "fx": e["fx"], "fy": e["fy"]}
-        if inside:
-            w = np.array([f["dur_ms"] for f in inside])
-            xy = np.array([[f["x_px"], f["y_px"]] for f in inside]) / 100  # percent of screen, see main()
-            mx, my = (w[:, None] * xy).sum(0) / w.sum()
-            hit_ms = sum(
-                f["dur_ms"] for f in inside if cell(f["x_px"] / 100, f["y_px"] / 100) == cell(e["fx"], e["fy"])
-            )
-            row.update(
-                n_fix=len(inside),
-                fix_ms=round(float(w.sum())),
-                x=round(float(mx), 3),
-                y=round(float(my), 3),
-                err_x_pct=round(100 * abs(mx - e["fx"]), 1),
-                err_y_pct=round(100 * abs(my - e["fy"]), 1),
-                cell_ok=cell(mx, my) == cell(e["fx"], e["fy"]),
-                time_in_cell_pct=round(100 * hit_ms / w.sum()),
-            )
-        else:
-            row.update(n_fix=0)
-        out.append(row)
-    return out
+    """One row per shown point of the given sets (see score_point)."""
+    return [score_point(fixes, event) for event in events if event["set"] in sets]
 
 
 def add_degrees(rows, view, diag_in, dist_cm):
-    w, h = view
-    px_per_cm = np.hypot(w, h) / (diag_in * 2.54)
-    for r in rows:
-        if r["n_fix"]:
-            p, t = np.array([[r["x"] * w, r["y"] * h]]), np.array([[r["fx"] * w, r["fy"] * h]])
-            r["err_deg"] = round(float(dec39.px_to_deg(p, t, px_per_cm, dist_cm, np.array([w / 2, h / 2]))[0]), 1)
+    """Add err_deg to each row with fixations: error on screen in degrees of visual angle."""
+    width, height = view
+    px_per_cm = np.hypot(width, height) / (diag_in * 2.54)
+    screen_centre = np.array([width / 2, height / 2])
+    for row in rows:
+        if row["n_fix"]:
+            gaze_px = np.array([[row["x"] * width, row["y"] * height]])
+            target_px = np.array([[row["fx"] * width, row["fy"] * height]])
+            error = dec39.px_to_deg(gaze_px, target_px, px_per_cm, dist_cm, screen_centre)[0]
+            row["err_deg"] = round(float(error), 1)
 
 
 def summary(rows, label):
-    ok = [r for r in rows if r["n_fix"]]
-    if not ok:
+    """One markdown table row: medians over the points that have fixations."""
+    with_fix = [r for r in rows if r["n_fix"]]
+    if not with_fix:
         return f"| {label} | {len(rows)} | 0 | - | - | - | - | - |"
-    m = lambda k: np.median([r[k] for r in ok])
-    deg = f"{m('err_deg'):.1f}" if "err_deg" in ok[0] else "-"
+
+    def median_of(key):
+        return np.median([r[key] for r in with_fix])
+
+    deg = f"{median_of('err_deg'):.1f}" if "err_deg" in with_fix[0] else "-"
+    cells_ok = sum(r["cell_ok"] for r in with_fix)
     return (
-        f"| {label} | {len(rows)} | {len(ok)} | {m('err_x_pct'):.1f} | {m('err_y_pct'):.1f} | {deg} | "
-        f"{sum(r['cell_ok'] for r in ok)}/{len(ok)} | {m('time_in_cell_pct'):.0f} |"
+        f"| {label} | {len(rows)} | {len(with_fix)} | {median_of('err_x_pct'):.1f} | "
+        f"{median_of('err_y_pct'):.1f} | {deg} | {cells_ok}/{len(with_fix)} | {median_of('time_in_cell_pct'):.0f} |"
     )
 
 
 def selftest():
-    events, rows, t = [], [], 0.0
-    pts = [(fx, fy, "calib") for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)] + [
+    """Check calibration + scoring on synthetic gaze that is linear in screen position."""
+    events, rows, time_ms = [], [], 0.0
+    shown = [(fx, fy, "calib") for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)] + [
         (0.43, 0.57, "eval"),
         (0.83, 0.17, "eval"),
     ]
     rng = np.random.default_rng(84)
-    for i, (fx, fy, s) in enumerate(pts):
+    for idx, (fx, fy, point_set) in enumerate(shown):
         events.append(
-            {"round": 1, "set": s, "idx": i, "fx": fx, "fy": fy, "use_from_ms": t + 500, "offset_ms": t + 2000}
+            {
+                "round": 1,
+                "set": point_set,
+                "idx": idx,
+                "fx": fx,
+                "fy": fy,
+                "use_from_ms": time_ms + 500,
+                "offset_ms": time_ms + 2000,
+            }
         )
-        for k in range(60):  # gaze angle linear in screen position + noise
-            yaw, pitch = 40 * fx - 20 + rng.normal(0, 0.3), 12 - 25 * fy + rng.normal(0, 0.3)
-            rows.append({"t_ms": t + k * 33.3, "yaw": yaw, "pitch": pitch})
-        t += 2000
-    f, _ = fit_calibration(rows, events)
-    fixes = fx_mod.fixations(rows, f)
-    res = score(fixes, events)
-    assert len(res) == 2 and all(r["n_fix"] and r["cell_ok"] for r in res), res
-    assert all(r["err_x_pct"] < 2 and r["err_y_pct"] < 2 for r in res), res
+        for frame in range(60):  # gaze angle linear in screen position + noise
+            yaw = 40 * fx - 20 + rng.normal(0, 0.3)
+            pitch = 12 - 25 * fy + rng.normal(0, 0.3)
+            rows.append({"t_ms": time_ms + frame * 33.3, "yaw": yaw, "pitch": pitch})
+        time_ms += 2000
+    to_frac, _ = fit_calibration(rows, events)
+    fixes = fx_mod.fixations(rows, to_frac)
+    results = score(fixes, events)
+    assert len(results) == 2 and all(r["n_fix"] and r["cell_ok"] for r in results), results
+    assert all(r["err_x_pct"] < 2 and r["err_y_pct"] < 2 for r in results), results
     print("ok: eval fixations land on the held-out points and in the right cell")
     assert cell(0, 0) == 0 and cell(0.99, 0.99) == 8 and cell(1.0, 0.5) == 5
     print("ok: 3x3 cells\nall self-checks passed")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("video", nargs="?", type=Path, help="pilot.html recording; its -gaze.csv and .json next to it")
-    ap.add_argument("--diag-in", type=float, help="screen diagonal in inches, for errors in degrees")
-    ap.add_argument("--test", action="store_true")
-    a = ap.parse_args()
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
-    if a.test:
-        return selftest()
-    if not a.video:
-        ap.error("video path required")
-    video = a.video.resolve()
-    gaze_csv = video.with_name(video.stem + "-gaze.csv")
-    if not gaze_csv.exists():
-        sys.exit(f"missing {gaze_csv.name}: run fixations.py on the video first")
-    with open(gaze_csv, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    meta = dec39.load_meta(video)
-    events = meta["events"]
-    to_frac, n_cal = fit_calibration(rows, events)
-    fixes = fx_mod.fixations(rows, to_frac)  # x_px/y_px hold percent of screen here
-    res = {s: score(fixes, events, (s,)) for s in ("calib", "eval")}
-    if a.diag_in and meta.get("distance_cm"):
-        for r in res.values():
-            add_degrees(r, dec39.viewport(meta), a.diag_in, meta["distance_cm"])
-    out = video.with_name(video.stem + "-accuracy.csv")
-    keys = ["set", "round", "idx", "fx", "fy", "n_fix", "fix_ms", "x", "y", "err_x_pct", "err_y_pct"]
-    keys += ["err_deg", "cell_ok", "time_in_cell_pct"]
-    fx_mod.write_csv(out, res["calib"] + res["eval"], keys)
-    print(f"{video.name}: {len(fixes)} fixations, calibration on {n_cal} frames")
+def parse_args():
+    """Command line arguments; see the module docstring for usage."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("video", nargs="?", type=Path, help="pilot.html recording; its -gaze.csv and .json next to it")
+    parser.add_argument("--diag-in", type=float, help="screen diagonal in inches, for errors in degrees")
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
+    if not args.test and not args.video:
+        parser.error("video path required")
+    return args
+
+
+def print_table(results, out_name, video_name, fixation_count, calib_frames):
+    """Print the run header and the markdown accuracy table."""
+    print(f"{video_name}: {fixation_count} fixations, calibration on {calib_frames} frames")
     print(
         "| points | shown | with fixation | median err x (% width) | median err y (% height) | median err (deg) "
         "| right 3x3 cell | median time in right cell (%) |"
     )
     print("|---|---|---|---|---|---|---|---|")
-    print(summary(res["eval"], "eval (held out)"))
-    print(summary(res["calib"], "calib (fit on these)"))
-    print(f"written {out.name}")
+    print(summary(results["eval"], "eval (held out)"))
+    print(summary(results["calib"], "calib (fit on these)"))
+    print(f"written {out_name}")
+
+
+def main():
+    """Command line entry: gaze CSV + events -> accuracy CSV and a printed table."""
+    args = parse_args()
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if args.test:
+        return selftest()
+    video = args.video.resolve()
+    gaze_csv = video.with_name(video.stem + "-gaze.csv")
+    if not gaze_csv.exists():
+        sys.exit(f"missing {gaze_csv.name}: run fixations.py on the video first")
+    rows = fx_mod.read_gaze_csv(gaze_csv)
+    meta = dec39.load_meta(video)
+    events = meta["events"]
+    to_frac, calib_frames = fit_calibration(rows, events)
+    fixes = fx_mod.fixations(rows, to_frac)  # x_px/y_px hold percent of screen here
+    results = {point_set: score(fixes, events, (point_set,)) for point_set in ("calib", "eval")}
+    if args.diag_in and meta.get("distance_cm"):
+        for point_rows in results.values():
+            add_degrees(point_rows, dec39.viewport(meta), args.diag_in, meta["distance_cm"])
+    out = video.with_name(video.stem + "-accuracy.csv")
+    keys = ["set", "round", "idx", "fx", "fy", "n_fix", "fix_ms", "x", "y", "err_x_pct", "err_y_pct"]
+    keys += ["err_deg", "cell_ok", "time_in_cell_pct"]
+    fx_mod.write_csv(out, results["calib"] + results["eval"], keys)
+    print_table(results, out.name, video.name, len(fixes), calib_frames)
 
 
 if __name__ == "__main__":
