@@ -71,7 +71,8 @@
 ## Python style
 
 - Ruff, config in `ruff.toml`; VS Code formats and sorts imports on save (`.vscode/`, Ruff extension)
-- Agents: run `uvx ruff check --fix` and `uvx ruff format` on files they touch; fix the rest by hand
+- Agents: run `uvx ruff@0.17.6 check --fix` and `uvx ruff@0.17.6 format` on files they touch; fix the rest by hand
+- Ruff pinned to 0.17.x (`required-version`); an outdated VS Code Ruff extension shows a version error: update it
 - Rule changes only by Mehmet; no `# noqa` or ignores without his OK
 - No mass reformat: old files get formatted when someone touches them
 
