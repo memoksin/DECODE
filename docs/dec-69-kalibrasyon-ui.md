@@ -35,7 +35,7 @@ Durum: ilk sürüm hazır (2 Aralık 2026, İrem). Kaynak: Toplantı 4 (19 Kası
 - MiroTalk'a bağlı değil (DEC-41); MiroTalk çerçevesi (üst çubuk, alt butonlar) sadece görüntü.
 - Tam ekran istenmiyor. Gerçek kalibrasyonda nokta konumları ekran pikseline göre bilinmeli (DEC-39'da tam ekran kullanıldı).
 - Görünüm sadece Chrome'da ve 1280×800'de denendi; makineye bağlı bir sonuç yok.
-- Metinler İngilizce (SRS UI taslakları gibi). Üst çubukta SRS UI-2'deki "Candidate view" yerine "Developer view" yazıyor (CLAUDE.md "Actors": metinde "candidate" denmez).
+- Metinler İngilizce (SRS UI taslakları gibi). Üst çubukta SRS UI-2'deki "Candidate view" yerine "Developer view" yazıyor (AGENTS.md "Actors": metinde "candidate" denmez).
 
 ## Todo
 

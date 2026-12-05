@@ -2,7 +2,7 @@
 
 Durum: taslak. Kaynak: [srs-1.4.2-2.2-taslak.md](srs-1.4.2-2.2-taslak.md) (F1–F9 ve use case'ler).
 
-Diyagram kaynağı: [context-diagram.drawio](context-diagram.drawio) (PlantUML yedeği: [context-diagram.puml](context-diagram.puml)).
+Diyagram kaynağı: [context-diagram.drawio](context-diagram.drawio).
 
 Ekranların kaynağı: [ui/html/](ui/html/) (HTML + CSS). PNG'leri üretmek için `python -I ui/html/build.py` çalıştır; Edge ya da Chrome ile `ui/*.png` dosyalarını yeniden çizer. Tasarım, Figma'daki ilk taslağın ([DECODE - SRS UI](https://www.figma.com/design/1RimeDpMtFxSumT6dgpSTQ)) aynısı; Figma MCP sınırı yüzünden güncel hali HTML'de. Figma dosyası eski kaldı.
 

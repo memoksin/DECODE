@@ -35,7 +35,7 @@ Supervisors and paper reviewers read this code. A first-time reader must follow 
 
 - Run before every push: `python tools/check.py` (Ruff lint, Ruff format, all self-checks). Needs uv
 - CI runs the same command on every push (`.github/workflows/check.yml`). Red CI → fix it before new work
-- Ruff pinned to 0.17.6 (`ruff.toml`); VS Code formats on save (`.vscode/`). Outdated Ruff extension → update it
+- Ruff pinned to 0.17.x, at least 0.17.6 (`ruff.toml`); VS Code formats on save (`.vscode/`). Outdated Ruff extension → update it
 - Rule changes only by Mehmet; no `# noqa` or ignores without his OK
 
 ## Tracking
