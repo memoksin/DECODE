@@ -97,6 +97,7 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - [x] Doğruluğu bilinen noktalarda ölç (`accuracy.py`, Mehmet'in kaydı, 5 Aralık).
 - [ ] Kenar/köşe noktalarıyla yeni kayıt (`pilot.html` güncel): kenarda hata artıyor mu?
 - [ ] Gürültü koşulları (gözlük, baş hareketi, zaman): DEC-113.
+- [ ] Magnetic gaze: ham / yapıştırılmış / düzeltilmiş veride STA sonucunu karşılaştır; kazancı pilot kaydındaki bilinen noktalarla ölç. Kod bloğu AOI'si için Al Madi (2024) Warp + Attach yöntemi aday (Mehmet, 5 Aralık).
 - [ ] DEC-66: fixation konumlarını (kod paneline göre %) 3×3 grid'e çevir.
 
 ## Fikir: "magnetic gaze" (Mehmet, 5 Aralık; araştırıldı, denenmedi)
