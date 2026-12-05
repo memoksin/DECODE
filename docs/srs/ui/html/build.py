@@ -2,6 +2,7 @@
 
 Run: python -I build.py   (needs Microsoft Edge or Chrome)
 """
+
 import os
 import subprocess
 import sys
@@ -28,30 +29,50 @@ HEAD = """<!doctype html><html><head><meta charset="utf-8">
 
 
 def topbar(view, time):
-    return (f'<div class="topbar"><div class="room"><span class="brand">MiroTalk SFU</span>Room 7F3K</div>'
-            f'<div class="meta">{view}  ·  {time}</div></div>')
+    """HTML of the top bar: room name, view name and clock."""
+    return (
+        f'<div class="topbar"><div class="room"><span class="brand">MiroTalk SFU</span>Room 7F3K</div>'
+        f'<div class="meta">{view}  ·  {time}</div></div>'
+    )
 
 
 def controls():
-    return ('<div class="controls">' + "".join(
-        f'<div class="btn-round{" end" if k == "end" else ""}">{ICON[k]}</div>' for k in ["mic", "cam", "chat", "end"]
-    ) + "</div>")
+    """HTML of the round call buttons at the bottom."""
+    return (
+        '<div class="controls">'
+        + "".join(
+            f'<div class="btn-round{" end" if k == "end" else ""}">{ICON[k]}</div>'
+            for k in ["mic", "cam", "chat", "end"]
+        )
+        + "</div>"
+    )
 
 
 def avatar():
+    """HTML of a placeholder person drawn with CSS."""
     return '<div class="avatar"><div class="head"></div><div class="body"></div></div>'
 
 
 def video_stage(name):
-    return (f'<div class="stage"><div class="tile">{avatar()}<span class="tag">{name}</span></div>'
-            f'<div class="self">{avatar()}<span class="tag">You</span></div></div>')
+    """HTML of the video area: one big tile and the small self view."""
+    return (
+        f'<div class="stage"><div class="tile">{avatar()}<span class="tag">{name}</span></div>'
+        f'<div class="self">{avatar()}<span class="tag">You</span></div></div>'
+    )
 
 
 def page(title, view, time, body):
+    """Wrap a page body in the common head, top bar and controls."""
     return HEAD.format(title=title) + topbar(view, time) + body + controls() + "</body></html>"
 
 
-UI1 = page("UI-1 Consent", "Candidate view", "14:03", '<div class="main">' + video_stage("Interviewer") + """
+UI1 = page(
+    "UI-1 Consent",
+    "Candidate view",
+    "14:03",
+    '<div class="main">'
+    + video_stage("Interviewer")
+    + """
 <div class="panel">
   <div class="ph"><span class="badge">DECODE</span><h1>Eye Tracking Consent</h1></div>
   <p class="p">The interviewer wants to analyse where you look while you read the code on this page.</p>
@@ -64,15 +85,24 @@ UI1 = page("UI-1 Consent", "Candidate view", "14:03", '<div class="main">' + vid
   <div class="check"><span class="box">✓</span>I have read and agree</div>
   <div class="spacer"></div>
   <div class="actions"><div class="btn secondary">Decline</div><div class="btn primary">Accept</div></div>
-</div></div>""")
+</div></div>""",
+)
 
 pts = [(80, 130), (640, 130), (1200, 130), (80, 360), (1200, 360), (80, 590), (640, 590), (1200, 590)]
-UI2 = page("UI-2 Calibration", "Candidate view", "14:04", '<div class="main"><div class="calib">' + """
+UI2 = page(
+    "UI-2 Calibration",
+    "Candidate view",
+    "14:04",
+    '<div class="main"><div class="calib">'
+    + """
   <div class="title"><div class="t"><span class="badge">DECODE</span>Calibration</div><p>Look at the blue dot until it moves.</p></div>
-""" + "".join(f'<div class="pt" style="left:{x}px;top:{y}px"></div>' for x, y in pts) + """
+"""
+    + "".join(f'<div class="pt" style="left:{x}px;top:{y}px"></div>' for x, y in pts)
+    + """
   <div class="pt active" style="left:640px;top:360px"></div>
   <div class="foot">Point 5 of 9 <div class="small-btn">Restart</div></div>
-</div></div>""")
+</div></div>""",
+)
 
 code = [
     "int search(int[] a, int x) {",
@@ -87,14 +117,24 @@ code = [
     "}",
 ]
 code_html = "\n".join(f'<span class="ln">{i}</span>{line}' for i, line in enumerate(code, 1))
-UI3 = page("UI-3 Live Session", "Interviewer view", "14:09", """<div class="main"><div class="stage"><div class="codeview">
+UI3 = page(
+    "UI-3 Live Session",
+    "Interviewer view",
+    "14:09",
+    """<div class="main"><div class="stage"><div class="codeview">
   <div class="codebar">DECODE code view <span>·  Search.java  ·  shown to Candidate 1</span></div>
-  <pre>""" + code_html + """</pre>
+  <pre>"""
+    + code_html
+    + """</pre>
   <div class="aoi" style="top:56px;height:44px"><em>Block 1</em></div>
   <div class="aoi" style="top:104px;height:140px"><em>Block 2</em></div>
   <div class="aoi" style="top:248px;height:44px"><em>Block 3</em></div>
-  <div class="cam-mini" style="top:56px">""" + avatar() + """<span class="tag">Candidate 1</span></div>
-  <div class="cam-mini" style="bottom:16px">""" + avatar() + """<span class="tag">You</span></div>
+  <div class="cam-mini" style="top:56px">"""
+    + avatar()
+    + """<span class="tag">Candidate 1</span></div>
+  <div class="cam-mini" style="bottom:16px">"""
+    + avatar()
+    + """<span class="tag">You</span></div>
 </div></div>
 <div class="panel">
   <div class="ph"><span class="badge">DECODE</span><h1>Live Session</h1><span class="rec">● REC</span></div>
@@ -110,9 +150,16 @@ UI3 = page("UI-3 Live Session", "Interviewer view", "14:09", """<div class="main
   <div class="spacer"></div>
   <div class="hint">Recording stays in the candidate's browser until the session ends.</div>
   <div class="actions"><div class="btn secondary">Recalibrate</div><div class="btn primary">End Analysis</div></div>
-</div></div>""")
+</div></div>""",
+)
 
-UI4 = page("UI-4 Classification Report", "Interviewer view", "14:52", '<div class="main">' + video_stage("Candidate 1") + """
+UI4 = page(
+    "UI-4 Classification Report",
+    "Interviewer view",
+    "14:52",
+    '<div class="main">'
+    + video_stage("Candidate 1")
+    + """
 <div class="panel">
   <div class="ph"><span class="badge">DECODE</span><h1>Classification Report</h1></div>
   <div class="selector"><div><div class="name">Junior developer 1. tur</div><div class="sub">26.10.2026 · 14:05</div></div><span>▾</span></div>
@@ -134,7 +181,8 @@ UI4 = page("UI-4 Classification Report", "Interviewer view", "14:52", '<div clas
   <div class="row">Reliability <span class="ok dot">Good</span></div>
   <div class="spacer"></div>
   <div class="note">Extra insight only. Not a hiring decision.</div>
-</div></div>""")
+</div></div>""",
+)
 
 SCREENS = {
     "ui-1-consent": UI1,
@@ -145,6 +193,7 @@ SCREENS = {
 
 
 def main():
+    """Render every screen to HTML, then to a PNG with headless Edge/Chrome."""
     browser = next((b for b in BROWSERS if os.path.exists(b)), None)
     if not browser:
         sys.exit("Edge or Chrome not found")
@@ -152,10 +201,21 @@ def main():
         src = HERE / f"{name}.html"
         src.write_text(html, encoding="utf-8")
         png = OUT / f"{name}.png"
-        subprocess.run([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                        "--force-device-scale-factor=2", "--window-size=1280,800",
-                        "--virtual-time-budget=5000", f"--screenshot={png}", src.as_uri()],
-                       check=True, capture_output=True)
+        subprocess.run(
+            [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=2",
+                "--window-size=1280,800",
+                "--virtual-time-budget=5000",
+                f"--screenshot={png}",
+                src.as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+        )
         print(name, "->", png.name)
 
 

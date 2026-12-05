@@ -1,12 +1,15 @@
-"""SRS 3 Software Estimation (DEC-19, DEC-61). Run: python3 docs/srs/estimation.py
+"""SRS 3 Software Estimation (DEC-19, DEC-61).
+
+Run: python3 docs/srs/estimation.py
 
 Only methods from CNG491 Lecture 3: FP -> LOC -> Basic COCOMO, Jones First-Order, analogy.
 """
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "dec-59"))
-from fp import function_points  # noqa: E402
+from fp import function_points
 
 # UTFP of the items mostly done by ready code (MiroTalk room, upload, live status,
 # camera check, dataset import, STA trending paths), see docs/dec-61-fp-cocomo.md.
@@ -38,21 +41,26 @@ TEAM_SIZE, WEEKS, HOURS_PER_WEEK = 4, 28, 8.5  # 8.5 h from the Sprint 1 plan (1
 
 
 def loc_per_fp():
-    total = sum(s for _, s, _ in NEW_MODULES.values())
-    return sum(LOC_PER_FP[lang] * s / total for lang, s, _ in NEW_MODULES.values())
+    """Average LOC per FP, weighted by each language's share of the new SLOC."""
+    total_sloc = sum(sloc for _, sloc, _ in NEW_MODULES.values())
+    return sum(LOC_PER_FP[language] * sloc / total_sloc for language, sloc, _ in NEW_MODULES.values())
 
 
 def basic_cocomo(kdsi):
+    """Basic COCOMO, organic mode. Return (effort in person-months, schedule in months)."""
+    # Names a, b, c, d follow Boehm's formulas: effort = a * KDSI^b, schedule = c * effort^d.
     a, b, c, d = BASIC_ORGANIC
-    mm = a * kdsi**b
-    return mm, c * mm**d
+    effort = a * kdsi**b
+    return effort, c * effort**d
 
 
-def jones(atfp, exp):
-    return atfp ** (3 * exp) / 27, atfp**exp  # effort PM, schedule months
+def jones(atfp, exponent):
+    """Jones first-order estimate. Return (effort in person-months, schedule in months)."""
+    return atfp ** (3 * exponent) / 27, atfp**exponent
 
 
 def main():
+    """Print the FP, COCOMO, Jones and analogy estimates and the team capacity."""
     _, utfp, vaf, _ = function_points()
     lpf = loc_per_fp()
     print(f"LOC/FP (weighted by analogy share): {lpf:.2f}")
@@ -72,7 +80,9 @@ def main():
         print(f"\nAnalogy, {name}: {sloc} SLOC -> {mm:.1f} PM, {mm * HOURS_PER_PM:.0f} h, {tdev:.1f} months")
 
     hours = TEAM_SIZE * WEEKS * HOURS_PER_WEEK
-    print(f"\nCapacity: {TEAM_SIZE} x {WEEKS} weeks x {HOURS_PER_WEEK} h = {hours:.0f} h = {hours / HOURS_PER_PM:.1f} PM")
+    print(
+        f"\nCapacity: {TEAM_SIZE} x {WEEKS} weeks x {HOURS_PER_WEEK} h = {hours:.0f} h = {hours / HOURS_PER_PM:.1f} PM"
+    )
 
 
 if __name__ == "__main__":
