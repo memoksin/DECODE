@@ -1,0 +1,2 @@
+# MiroTalk is vendored (git subtree): keep it out of GitHub language stats and diffs
+app/mirotalk/** linguist-vendored

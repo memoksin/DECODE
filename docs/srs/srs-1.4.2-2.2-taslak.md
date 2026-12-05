@@ -1,6 +1,6 @@
 # SRS 1.4.2 + 2.2 — Taslak (DEC-24, DEC-48)
 
-Durum: taslak. Kaynak: [Proposal.md](../../marker_out/Proposal/Proposal.md), [toplantılar](../toplantilar/README.md), [DEC-20 tutarlılık listesi](dec-20-tutarlilik-listesi.md).
+Durum: taslak. Kaynak: [Proposal.md](../proposal/proposal.md), [toplantılar](../toplantilar/README.md), [DEC-20 tutarlılık listesi](dec-20-tutarlilik-listesi.md).
 
 Diyagram kaynağı: [use-case-diagram.drawio](use-case-diagram.drawio).
 

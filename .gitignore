@@ -42,3 +42,5 @@ node_modules/
 
 # Editors (shared VS Code settings in .vscode/ stay tracked)
 .idea/
+
+/.crew/
