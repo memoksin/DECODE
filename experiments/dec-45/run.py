@@ -31,6 +31,17 @@ CSV_COLUMNS = [
 ]
 
 
+def reencode(source, output, video_filter=None):
+    """Re-encode a video with ffmpeg (H.264, crf 18, no audio), optionally with a -vf filter."""
+    filter_args = ["-vf", video_filter] if video_filter else []
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source)]
+        + filter_args
+        + ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(output)],
+        check=True,
+    )
+
+
 def make_versions(src: Path):
     """Re-encode the 1080p video to 720p and 480p. Return {name: path}."""
     videos = {"1080p": src}
@@ -38,11 +49,7 @@ def make_versions(src: Path):
         out = src.parent / f"{src.stem.replace('1080p', '')}{height}p.mp4"
         if out == src:
             out = src.parent / f"{src.stem}-{height}p.mp4"
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", f"scale=-2:{height}"]
-            + ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(out)],
-            check=True,
-        )
+        reencode(src, out, f"scale=-2:{height}")
         videos[f"{height}p"] = out
     return videos
 
@@ -100,11 +107,10 @@ def mp_measure(landmarker, frame):
     if not result.face_landmarks:
         return None
     points = np.array([[point.x * width, point.y * height] for point in result.face_landmarks[0]])
-    distance = np.linalg.norm
     # Landmarks 468/473 are the iris centres; 469-472 and 474-477 are the iris edges.
-    inter_ocular = distance(points[468] - points[473])
-    left_iris = (distance(points[469] - points[471]) + distance(points[470] - points[472])) / 2
-    right_iris = (distance(points[474] - points[476]) + distance(points[475] - points[477])) / 2
+    inter_ocular = np.linalg.norm(points[468] - points[473])
+    left_iris = (np.linalg.norm(points[469] - points[471]) + np.linalg.norm(points[470] - points[472])) / 2
+    right_iris = (np.linalg.norm(points[474] - points[476]) + np.linalg.norm(points[475] - points[477])) / 2
     return inter_ocular, np.mean([left_iris, right_iris])
 
 
@@ -125,7 +131,7 @@ def gaze_vector(pitch_deg, yaw_deg):
     return np.array([-np.cos(pitch) * np.sin(yaw), -np.sin(pitch), -np.cos(pitch) * np.cos(yaw)])
 
 
-def ang_err(angles_a, angles_b):
+def angular_error_deg(angles_a, angles_b):
     """Angle in degrees between two (pitch, yaw) gaze directions."""
     vector_a, vector_b = gaze_vector(*angles_a), gaze_vector(*angles_b)
     return float(np.degrees(np.arccos(np.clip(vector_a @ vector_b, -1, 1))))
@@ -162,8 +168,8 @@ def process(path, stride, landmarker, pipe):
 
 def choose_stride(src, landmarker, pipe):
     """Time the first 10 frames and return 2 if the full run would be too slow, else 1."""
-    frame_count = int(cv2.VideoCapture(str(src)).get(cv2.CAP_PROP_FRAME_COUNT))
     capture = cv2.VideoCapture(str(src))
+    frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
     probe_frames = [capture.read()[1] for _ in range(10)]
     capture.release()
     started = time.perf_counter()
@@ -194,7 +200,7 @@ def write_results(results, out):
                 error = ""
                 if row["l2cs_detected"] and row["frame"] in reference:
                     reference_row = reference[row["frame"]]
-                    error = ang_err(
+                    error = angular_error_deg(
                         (row["pitch_deg"], row["yaw_deg"]),
                         (reference_row["pitch_deg"], reference_row["yaw_deg"]),
                     )

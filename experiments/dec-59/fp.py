@@ -1,7 +1,9 @@
 """DEC-59: IFPUG Function Point cross-check of the SRS 3 size estimate.
 
-Run: python3 experiments/dec-59/fp.py
+Run: python3 experiments/dec-59/fp.py   (--test: check the FP totals)
 """
+
+import argparse
 
 WEIGHTS = {"EI": (3, 4, 6), "EO": (4, 5, 7), "EQ": (3, 4, 6), "ILF": (7, 10, 15), "EIF": (5, 7, 10)}
 LOW, AVERAGE, HIGH = 0, 1, 2  # complexity level, index into WEIGHTS
@@ -63,7 +65,6 @@ def function_points():
 def main():
     """Print the FP total and the COCOMO estimate for each LOC-per-FP scenario."""
     by_type, utfp, vaf, afp = function_points()
-    assert utfp == 125 and len(GSC) == 14 and abs(vaf - 1.06) < 1e-9
     print(f"{by_type}  UTFP {utfp}  VAF {vaf:.2f}  AFP {afp:.1f}")
     for name, js, py in SCENARIOS:
         loc_per_fp = JS_SHARE * js + PY_SHARE * py
@@ -76,5 +77,17 @@ def main():
         )
 
 
+def selftest():
+    """Check the totals that SRS 3 quotes: 125 UTFP, 14 GSCs, VAF 1.06."""
+    _, utfp, vaf, _ = function_points()
+    assert utfp == 125 and len(GSC) == 14 and abs(vaf - 1.06) < 1e-9
+    print("ok: UTFP 125, VAF 1.06")
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true")
+    if parser.parse_args().test:
+        selftest()
+    else:
+        main()

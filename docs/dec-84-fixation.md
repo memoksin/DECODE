@@ -6,10 +6,10 @@ Durum: kod hazır, gerçek kayıtta çalıştı (5 Aralık 2026, Mehmet + agent)
 
 - `experiments/dec-84/fixations.py`, bir WebM kayıttan iki CSV üretir:
   - `<kayıt>-gaze.csv`: kare başına L2CS bakış açısı.
-  - `<kayıt>-fixations.csv`: fixation listesi. Sütunlar: başlangıç, süre, açı. Kalibrasyon verilirse ekran pikseli de yazılır (`x_px`, `y_px`).
+  - `<kayıt>-fixations.csv`: fixation listesi. Sütunlar: başlangıç, süre, açı. Kalibrasyon verilirse ekrandaki konum da yazılır, ekranın yüzdesi olarak (`x_pct`, `y_pct`).
 - Gerçek kamera kaydında (DEC-41, 1080p, 35,6 sn) karelerin %100'ünde yüz bulundu ve 123 fixation çıktı. Medyan süre 201 ms. Metin okumada tipik ortalama ~225–250 ms (Rayner, 1998). Süreler bu aralığa yakın.
 - **DEC-66 için koşul:** 3×3 grid'e çevirmek için ekrandaki konum gerekir, bu da aynı kişiden ve aynı ekrandan bir kalibrasyon ister. Kalibrasyon olmadan çıktı yalnızca açıdır.
-- **Konum piksel değil ekran yüzdesi olarak tutulabilir** (Mehmet'in önerisi, 5 Aralık). `accuracy.py` kalibrasyonu doğrudan ekranın %'sine kurar; çıktı çözünürlükten bağımsız olur. Kalibrasyon yine her oturumda gerekir (açı → konum ilişkisi mesafeye ve ekran boyuna bağlı). DEC-66'da yüzde ekran yerine kod paneline göre alınmalı.
+- **Konum piksel değil ekran yüzdesi olarak tutulur** (Mehmet'in önerisi, 5 Aralık). `fixations.py --calib` ve `accuracy.py` kalibrasyonu doğrudan ekranın %'sine kurar; çıktı çözünürlükten bağımsız olur. Kalibrasyon yine her oturumda gerekir (açı → konum ilişkisi mesafeye ve ekran boyuna bağlı). DEC-66'da yüzde ekran yerine kod paneline göre alınmalı.
 - **Doğruluk (en iyi durum):** 8 test noktasının 2 turunda (16 gösterim) fixation'ların ortalama konumu hedeften medyan **%3,1 genişlik, %6,0 yükseklik (1,8°)** uzakta. 16 gösterimin 12'si doğru 3×3 hücrede. Kaçan 4'ü hücre sınırına %3,3 uzaklıktaki noktalar (0,3 / 0,7); hücre ortasındaki noktalarda hata hücreyi değiştirecek kadar büyük değil.
 
 ## Yöntem
@@ -17,9 +17,9 @@ Durum: kod hazır, gerçek kayıtta çalıştı (5 Aralık 2026, Mehmet + agent)
 1. **Gaze:** L2CS-Net (Gaze360, ResNet50). DEC-39'da MediaPipe'tan ~4 kat daha doğru çıktı. Kare başına pitch/yaw (°) alınır. Yüz bulunamayan kare boş bırakılır.
 2. **Yumuşatma:** 5 karelik kayan medyan. L2CS'in tek kare gürültüsü yüksek (DEC-39: medyan 1,3°).
 3. **Fixation:** I-DT (dispersion-threshold; Salvucci ve Goldberg, 2000). Pencere en az 100 ms sürmeli, dağılımı ((max−min) yaw + (max−min) pitch) en fazla 3° olmalı. Eşikler komut satırından değişir (`--dispersion`, `--min-dur`).
-4. **Ekran konumu (isteğe bağlı):** `--calib pilot-X.webm`. Bu kayıt DEC-39 `pilot.html` ile alınır. 9 kalibrasyon noktasında, DEC-39'daki ridge'li ikinci derece regresyon kurulur. Fixation merkezi bu eşlemeyle piksele çevrilir.
+4. **Ekran konumu (isteğe bağlı):** `--calib pilot-X.webm`. Bu kayıt DEC-39 `pilot.html` ile alınır. 9 kalibrasyon noktasında, DEC-39'daki ridge'li ikinci derece regresyon kurulur. Fixation merkezi bu eşlemeyle ekran yüzdesine çevrilir.
 5. **Doğruluk ölçümü (`accuracy.py`):** `pilot.html` kaydının 9 `calib` noktasında kalibrasyon kurulur (ekran %'si). Fixation'lar, kalibrasyona girmeyen 8 `eval` noktasında puanlanır. Her gösterim için: ortası noktanın penceresine (ilk 0,5 sn atılır) düşen fixation'lar alınır, süreye göre ağırlıklı ortalama konum hedefle karşılaştırılır. Ölçüler: % genişlik/yükseklik, derece (ekran köşegeni ve kayıttaki göz–ekran mesafesiyle), doğru 3×3 hücre. Ekranın tamamı 3×3'e bölünür.
-6. Self-check (sadece numpy, model gerekmez): `python fixations.py --test` ve `python accuracy.py --test`. Sentetik veriyle üç şeyi sınar: 3 fixation doğru açıda bulunuyor mu, sürekli hareket fixation sayılmıyor mu, piksel eşlemesi uygulanıyor mu.
+6. Self-check (sadece numpy, model gerekmez): `python fixations.py --test` ve `python accuracy.py --test`. Sentetik veriyle üç şeyi sınar: 3 fixation doğru açıda bulunuyor mu, sürekli hareket fixation sayılmıyor mu, ekran eşlemesi uygulanıyor mu.
 
 Çalıştırma (DEC-45 ortamı ve ağırlıklarıyla):
 
@@ -71,7 +71,7 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - Mesafe karışla ölçüldü (~59 cm); derece değerleri buna bağlı. Yüzde değerleri bağlı değil.
 - **Eşikler L2CS gürültüsüne göre seçildi.** Literatürdeki ~1° yerine 3° kullanıldı. 3°'den küçük hareketler aynı fixation'a girer; bir kod satırı ~0,5° olduğu için satır düzeyi zaten mümkün değil (DEC-39). Grid hücresi ~11°×6°, bu eşikten büyük.
 - **Yavaş hareket bölünür:** ~30°/s'den yavaş sürekli hareket (ör. satır boyunca kayan göz) birkaç kısa fixation'a bölünebilir. Bu I-DT'nin bilinen sınırı. Ardışık aynı AOI'ler DEC-66'da birleşir.
-- **Kalibrasyondan sonra baş hareketi:** kişi kalibrasyondan sonra yerini değiştirirse piksel eşlemesi kayar. Bu, DEC-39'daki MediaPipe 2. tur kötüleşmesiyle aynı tür bir risk.
+- **Kalibrasyondan sonra baş hareketi:** kişi kalibrasyondan sonra yerini değiştirirse ekran eşlemesi kayar. Bu, DEC-39'daki MediaPipe 2. tur kötüleşmesiyle aynı tür bir risk.
 - **Makineye bağımlı:** L2CS süresi tamamen bu CPU'ya bağlı. Burada 344 ms/kare; İrem'in i7-1355U'sunda 745 ms/kare (DEC-39). 1 dakikalık bir kayıt burada ~10 dk, orada ~22 dk sürer. Gerçek zamanlı değil, ama analiz kayıttan sonra yapılıyor (DEC-44). `--step 2` süreyi yarıya indirir.
 - Kare zamanı OpenCV'nin WebM zaman damgasından alınır. MediaRecorder kaydı değişken kare hızlı olabilir; I-DT gerçek zamanı kullandığı için bundan etkilenmez.
 

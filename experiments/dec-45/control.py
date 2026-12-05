@@ -6,9 +6,10 @@ Separates the effect of re-encoding (crf 18) from the effect of scaling.
 
 import csv
 import statistics
-import subprocess
 import sys
 from pathlib import Path
+
+import numpy as np
 
 
 def read_reference_gaze(results_csv):
@@ -29,20 +30,16 @@ def main():
 
     source = experiment_dir / "rec/me-1080p.mp4"
     reencoded = experiment_dir / "rec/me-1080p-reenc.mp4"
-    subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source), "-an", "-c:v", "libx264", "-crf", "18"]
-        + ["-pix_fmt", "yuv420p", str(reencoded)],
-        check=True,
-    )
+    run.reencode(source, reencoded)
     landmarker, l2cs_pipeline = run.make_landmarker(), run.load_l2cs()
     rows, _ = run.process(reencoded, 2, landmarker, l2cs_pipeline)
     reference = read_reference_gaze(experiment_dir / "results.csv")
     errors = sorted(
-        run.ang_err((row["pitch_deg"], row["yaw_deg"]), reference[row["frame"]])
+        run.angular_error_deg((row["pitch_deg"], row["yaw_deg"]), reference[row["frame"]])
         for row in rows
         if row["l2cs_detected"] and row["frame"] in reference
     )
-    p95 = errors[int(0.95 * len(errors))]
+    p95 = np.percentile(errors, 95)
     print(
         f"CONTROL 1080p re-encoded (crf18, no scaling) vs 1080p: n={len(errors)} "
         f"mean {statistics.mean(errors):.2f} median {statistics.median(errors):.2f} p95 {p95:.2f} deg"

@@ -14,6 +14,7 @@ Models and weights come from experiments/dec-45 (see its README); run with its e
 
 import argparse
 import csv
+import io
 import json
 import math
 import sys
@@ -111,10 +112,10 @@ def viewport(meta):
     pilot.html v1 read inner_w/h only after leaving fullscreen, so take it from
     the dots themselves (x_css = fx * innerWidth at show time).
     """
-    events = [e for e in meta.get("events", []) if e["fx"] and e["fy"]]
+    events = [event for event in meta.get("events", []) if event["fx"] and event["fy"]]
     if events:
-        width = round(float(np.median([e["x_css"] / e["fx"] for e in events])))
-        height = round(float(np.median([e["y_css"] / e["fy"] for e in events])))
+        width = round(float(np.median([event["x_css"] / event["fx"] for event in events])))
+        height = round(float(np.median([event["y_css"] / event["fy"] for event in events])))
         return width, height
     screen = meta["screen"]
     return screen.get("view_w", screen["inner_w"]), screen.get("view_h", screen["inner_h"])
@@ -133,14 +134,14 @@ def blink_flags(rows):
 
     Returns None if there is no eye-opening column.
     """
-    openings = [float(r["mp_eye_open"]) for r in rows if has_value(r.get("mp_eye_open"))]
+    openings = [float(row["mp_eye_open"]) for row in rows if has_value(row.get("mp_eye_open"))]
     if not openings:
         return None
     threshold = BLINK_RATIO * float(np.median(openings))
     flags = {}
-    for r in rows:
-        is_open_known = has_value(r.get("mp_eye_open"))
-        flags[r["t_ms"]] = is_open_known and float(r["mp_eye_open"]) < threshold
+    for row in rows:
+        is_open_known = has_value(row.get("mp_eye_open"))
+        flags[row["t_ms"]] = is_open_known and float(row["mp_eye_open"]) < threshold
     return flags
 
 
@@ -155,14 +156,19 @@ def pixels_per_cm(meta, diag_in):
     return math.hypot(width, height) / (diag_in * 2.54)
 
 
+def row_features(row, columns):
+    """The given feature columns of one row as a list of floats."""
+    return [float(row[column]) for column in columns]
+
+
 def feature_matrix(rows, columns):
     """Stack the given feature columns of each row into an (n, k) float array."""
-    return np.array([[float(r[c]) for c in columns] for r in rows])
+    return np.array([row_features(row, columns) for row in rows])
 
 
 def target_matrix(rows):
     """Stack the shown-point pixel positions of each row into an (n, 2) float array."""
-    return np.array([[float(r["x_px"]), float(r["y_px"])] for r in rows])
+    return np.array([[float(row["x_px"]), float(row["y_px"])] for row in rows])
 
 
 def row_in_spec(row, spec, blink):
@@ -179,10 +185,10 @@ def per_point_medians(rows, predictions):
     """Median prediction and shown position for every (round, set, idx) point."""
     predicted = {}
     shown = {}
-    for r, prediction in zip(rows, predictions, strict=True):
-        key = (r["round"], r["set"], r["idx"])
+    for row, prediction in zip(rows, predictions, strict=True):
+        key = (row["round"], row["set"], row["idx"])
         predicted.setdefault(key, []).append(prediction)
-        shown[key] = (float(r["x_px"]), float(r["y_px"]))
+        shown[key] = (float(row["x_px"]), float(row["y_px"]))
     keys = list(predicted)
     median_predictions = np.array([np.median(predicted[key], 0) for key in keys])
     shown_points = np.array([shown[key] for key in keys])
@@ -202,8 +208,8 @@ def error_table_row(model, spec, rows, usable, predict, blink, scale):
         scale: (px_per_cm, distance_cm, screen_center), or None when degrees are unknown.
     """
     name = spec[0]
-    selected = [r for r in usable if row_in_spec(r, spec, blink)]
-    n_all = sum(1 for r in rows if row_in_spec(r, spec, blink))
+    selected = [row for row in usable if row_in_spec(row, spec, blink)]
+    n_all = sum(1 for row in rows if row_in_spec(row, spec, blink))
     if not selected:
         return f"| {model} | {name} | 0 / {n_all} |{BLANK_CELLS}"
     predictions = predict(feature_matrix(selected, FEATS[model]))
@@ -230,15 +236,15 @@ def evaluate_model(model, rows, blink, scale):
     Returns table lines and {(model, t_ms): predicted pixel} for the usable rows.
     """
     columns = FEATS[model]
-    usable = [r for r in rows if all(has_value(r.get(c)) for c in columns)]
-    calib = [r for r in usable if r["set"] == "calib"]
-    if len({(r["round"], r["idx"]) for r in calib}) < MIN_CALIB_POINTS:
+    usable = [row for row in rows if all(has_value(row.get(column)) for column in columns)]
+    calib = [row for row in usable if row["set"] == "calib"]
+    if len({(row["round"], row["idx"]) for row in calib}) < MIN_CALIB_POINTS:
         line = f"| {model} | too few calibration points with a face | {len(usable)} / {len(rows)} |{BLANK_CELLS}"
         return [line], {}
     predict = fit(feature_matrix(calib, columns), target_matrix(calib))
     predictions = {}
-    for r, point in zip(usable, predict(feature_matrix(usable, columns)), strict=True):
-        predictions[(model, r["t_ms"])] = point
+    for row, point in zip(usable, predict(feature_matrix(usable, columns)), strict=True):
+        predictions[(model, row["t_ms"])] = point
     specs = list(SET_SPECS)
     if blink is not None:
         specs.append(NO_BLINK_SPEC)
@@ -312,13 +318,20 @@ def point_at(events, time_ms):
     return None
 
 
+def load_dec45():
+    """Import experiments/dec-45/run.py (model loaders and weights) and return the module."""
+    sys.path.insert(0, str(DEC45))
+    import run as dec45  # loads weights from experiments/dec-45/models
+
+    return dec45
+
+
 def make_models():
     """Load MediaPipe FaceLandmarker and L2CS (weights from experiments/dec-45).
 
     Returns (landmarker, l2cs pipeline, the dec-45 module).
     """
-    sys.path.insert(0, str(DEC45))
-    import run as dec45  # loads weights from experiments/dec-45/models
+    dec45 = load_dec45()
     from mediapipe.tasks import python as mediapipe_python
     from mediapipe.tasks.python import vision
 
@@ -363,7 +376,7 @@ def mp_features(landmarker, frame, cv2, mp):
     result = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
     if not result.face_landmarks:
         return None
-    points = np.array([[p.x * width, p.y * height] for p in result.face_landmarks[0]])
+    points = np.array([[landmark.x * width, landmark.y * height] for landmark in result.face_landmarks[0]])
     # left eye: 33 outer, 133 inner, 159 top, 145 bottom, 468 iris; right: 263, 362, 386, 374, 473
     u_left, v_left, open_left = eye_measures(points, 33, 133, 159, 145, 468)
     u_right, v_right, open_right = eye_measures(points, 263, 362, 386, 374, 473)
@@ -418,7 +431,7 @@ def real_fps(n_frames, first_ms, last_ms):
 
 def face_rate(rows, column, n_rows):
     """Share of rows where the given feature column is filled."""
-    return round(sum(r[column] != "" for r in rows) / n_rows, 3)
+    return round(sum(row[column] != "" for row in rows) / n_rows, 3)
 
 
 def extract(video, meta):
@@ -475,27 +488,36 @@ def write_csv(path, rows):
     """Write the per-frame rows as the features CSV."""
     keys = ["t_ms", "round", "set", "idx", "x_px", "y_px", "frame_w", "frame_h"]
     keys += FEATS["mediapipe"] + ["mp_eye_open", "l2cs_pitch", "l2cs_yaw"]
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, keys, extrasaction="ignore")
+    with open(path, "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, keys, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
 
 def read_csv(path):
     """Read the features CSV back; t_ms becomes a float, other cells stay text."""
-    with open(path, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    for r in rows:
-        r["t_ms"] = float(r["t_ms"])
+    with open(path, encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        row["t_ms"] = float(row["t_ms"])
     return rows
 
 
 # ---------- self-check ----------
 
 
+def grid_fractions(levels):
+    """Screen fractions (x, y) on a grid of the given levels, row by row."""
+    points = []
+    for y in levels:
+        for x in levels:
+            points.append((x, y))
+    return points
+
+
 def synthetic_rows(rng, screen_w, screen_h):
     """Fake recording with the same schedule as pilot.html: smooth gaze, 6 % blinks."""
-    calib = [(x, y) for y in (0.1, 0.5, 0.9) for x in (0.1, 0.5, 0.9)]
+    calib = grid_fractions((0.1, 0.5, 0.9))
     evalp = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7), (0.5, 0.25), (0.5, 0.75), (0.25, 0.5), (0.75, 0.5)]
     rows = []
     time_ms = 0.0
@@ -531,12 +553,12 @@ def synthetic_rows(rng, screen_w, screen_h):
 
 def check_eval_error(rows, predictions):
     """Both models must recover the synthetic gaze to within a loose pixel bound."""
-    eval_rows = [r for r in rows if r["set"] == "eval"]
+    eval_rows = [row for row in rows if row["set"] == "eval"]
     for model in MODELS:
         errors = []
-        for r in eval_rows:
-            shown = [r["x_px"], r["y_px"]]
-            errors.append(np.hypot(*(predictions[(model, r["t_ms"])] - shown)))
+        for row in eval_rows:
+            shown = [row["x_px"], row["y_px"]]
+            errors.append(np.hypot(*(predictions[(model, row["t_ms"])] - shown)))
         median_error = float(np.median(errors))
         # noise 0.3 deg ~ 15-20 px on this screen; a broken fit gives hundreds
         assert median_error < 80, (model, median_error)
@@ -560,7 +582,7 @@ def selftest():
     assert all(line.count("|") == 12 for line in lines if line.startswith("| ")), "table columns"
     # held-out check: moving eval targets must not change the calibration fit
     calib_lines = [line for line in lines if "calib (fit)" in line]
-    moved = [dict(r, x_px=r["x_px"] + 500) if r["set"] == "eval" else r for r in rows]
+    moved = [dict(row, x_px=row["x_px"] + 500) if row["set"] == "eval" else row for row in rows]
     moved_lines, _ = evaluate(moved, meta, diag_in=15.6)
     assert calib_lines == [line for line in moved_lines if "calib (fit)" in line], "eval points leaked into the fit"
     print("ok: eval points are held out")
@@ -571,8 +593,8 @@ def selftest():
     assert viewport({"screen": meta["screen"], "events": [dot]}) == (1536, 864)
     print("ok: blinks flagged, viewport from dots")
     # no face in any frame for one model must not crash
-    for r in rows:
-        r["mp_eye_u"] = ""
+    for row in rows:
+        row["mp_eye_u"] = ""
     lines, _ = evaluate(rows, meta, diag_in=15.6)
     assert any("too few calibration" in line for line in lines)
     print("ok: missing face handled\nall self-checks passed")
@@ -628,7 +650,8 @@ def report_header(video, meta, info):
 def main():
     """Run the extraction (or reuse the cache), evaluate, and write the results markdown."""
     args = parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")  # Windows console: ×, °
+    if isinstance(sys.stdout, io.TextIOWrapper):  # Windows console: ×, °
+        sys.stdout.reconfigure(encoding="utf-8")
     if args.test:
         return selftest()
     video = args.video.resolve()

@@ -1,6 +1,7 @@
 """Builds the four SRS UI mockups as HTML and renders them to ../ui-*.png.
 
-Run: python -I build.py   (needs Microsoft Edge or Chrome)
+Run: python -I build.py   (Windows only: needs Microsoft Edge or Chrome at the paths below;
+the page loads Google Fonts, so rendering needs network)
 """
 
 import os
@@ -41,8 +42,8 @@ def controls():
     return (
         '<div class="controls">'
         + "".join(
-            f'<div class="btn-round{" end" if k == "end" else ""}">{ICON[k]}</div>'
-            for k in ["mic", "cam", "chat", "end"]
+            f'<div class="btn-round{" end" if name == "end" else ""}">{ICON[name]}</div>'
+            for name in ["mic", "cam", "chat", "end"]
         )
         + "</div>"
     )
@@ -193,8 +194,8 @@ SCREENS = {
 
 
 def main():
-    """Render every screen to HTML, then to a PNG with headless Edge/Chrome."""
-    browser = next((b for b in BROWSERS if os.path.exists(b)), None)
+    """Render every screen to HTML, then to a PNG with headless Edge/Chrome (Windows paths only)."""
+    browser = next((path for path in BROWSERS if os.path.exists(path)), None)
     if not browser:
         sys.exit("Edge or Chrome not found")
     for name, html in SCREENS.items():

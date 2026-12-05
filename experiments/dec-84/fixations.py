@@ -1,12 +1,13 @@
 """DEC-84: recording (WebM) -> gaze per frame (L2CS-Net) -> fixation list (I-DT).
 
   fixations.py rec/session.webm                          fixations in gaze angles (no screen px)
-  fixations.py rec/session.webm --calib rec/pilot-X.webm also screen px, mapped with a 9-point calibration
+  fixations.py rec/session.webm --calib rec/pilot-X.webm also screen % (x_pct, y_pct), 9-point calibration
   fixations.py rec/session.webm --reuse                  re-run fixation detection on the cached gaze CSV
   fixations.py --test                                    self-check (numpy only, no models)
 
 --calib takes a pilot.html recording (DEC-39) of the same person at the same screen; its JSON must
-sit next to it. The mapping is the DEC-39 one: ridge quadratic fitted on the calibration points.
+sit next to it. The mapping is the DEC-39 one: ridge quadratic fitted on the calibration points, straight to
+percent of screen width/height (so it does not depend on the screen's resolution).
 Run with the DEC-45 env (models + weights, see experiments/dec-45/README.md):
   uv run --project ../dec-45 --python 3.12 python fixations.py rec/session.webm
 """
@@ -28,6 +29,7 @@ import analyze as dec39
 SMOOTH = 5  # median filter, frames
 DISPERSION = 3.0  # deg, (max-min yaw) + (max-min pitch); L2CS frame noise is ~1.3 deg median (DEC-39)
 MIN_DUR = 100  # ms
+MIN_CALIB_FRAMES = 60  # fewer calibration frames with a face (about 10 per point x 6 points): no fit
 
 
 def smooth(values, window=SMOOTH):
@@ -83,9 +85,7 @@ def gaze_of(video, keep=keep_all, step=1):
     """
     import cv2
 
-    sys.path.insert(0, str(dec39.DEC45))
-    import run as dec45
-
+    dec45 = dec39.load_dec45()
     pipe = dec45.load_l2cs()
     cap = cv2.VideoCapture(str(video))
     rows, frames_read, first_time_ms, frames_used, l2cs_seconds = [], 0, None, 0, 0.0
@@ -125,38 +125,37 @@ def gaze_of(video, keep=keep_all, step=1):
 
 
 def calibration(video):
-    """Fit gaze -> screen px on the 'calib' points of a pilot.html recording."""
+    """Fit gaze -> screen percent (x_pct, y_pct) on the 'calib' points of a pilot.html recording."""
     meta = dec39.load_meta(video)
     events = meta["events"]
-    pixel_ratio = meta["screen"]["device_pixel_ratio"]
 
     def in_calib_window(time_ms):
         event = dec39.point_at(events, time_ms)
         return event is not None and event["set"] == "calib"
 
     rows, _ = gaze_of(video, keep=in_calib_window)
-    gaze_angles, screen_points = [], []
+    gaze_angles, screen_percent = [], []
     for row in rows:
         event = dec39.point_at(events, row["t_ms"])
         if event is not None and row["yaw"] != "":  # rounded t_ms can fall just past a window edge
             gaze_angles.append([row["yaw"], row["pitch"]])
-            screen_points.append([event["x_css"] * pixel_ratio, event["y_css"] * pixel_ratio])
-    shown_points = {(e["round"], e["idx"]) for e in events if e["set"] == "calib"}
-    if len(gaze_angles) < 6 * 10:
+            screen_percent.append([100 * event["fx"], 100 * event["fy"]])
+    shown_points = {(event["round"], event["idx"]) for event in events if event["set"] == "calib"}
+    if len(gaze_angles) < MIN_CALIB_FRAMES:
         sys.exit(f"calibration: only {len(gaze_angles)} frames with a face in {video.name}")
-    return dec39.fit(np.array(gaze_angles), np.array(screen_points)), len(shown_points)
+    return dec39.fit(np.array(gaze_angles), np.array(screen_percent)), len(shown_points)
 
 
-def fixations(rows, to_px=None, max_dispersion=DISPERSION, min_dur=MIN_DUR):
+def fixations(rows, to_screen=None, max_dispersion=DISPERSION, min_dur=MIN_DUR):
     """Fixation list from gaze rows (t_ms, yaw, pitch); rows without a face are skipped.
 
-    `to_px` maps (n, 2) gaze angles to (n, 2) screen points; if given, x_px/y_px are added.
+    `to_screen` maps (n, 2) gaze angles to (n, 2) screen percent; if given, x_pct/y_pct are added.
     """
-    with_face = [r for r in rows if r["yaw"] not in ("", None)]
+    with_face = [row for row in rows if row["yaw"] not in ("", None)]
     if len(with_face) < 2:
         return []
-    times_ms = np.array([float(r["t_ms"]) for r in with_face])
-    gaze_angles = smooth(np.array([[float(r["yaw"]), float(r["pitch"])] for r in with_face]))
+    times_ms = np.array([float(row["t_ms"]) for row in with_face])
+    gaze_angles = smooth(np.array([[float(row["yaw"]), float(row["pitch"])] for row in with_face]))
     frame_ms = float(np.median(np.diff(times_ms)))  # the last sample lasts one frame
     found = []
     for first, last in idt(times_ms, gaze_angles, max_dispersion, min_dur):
@@ -168,9 +167,9 @@ def fixations(rows, to_px=None, max_dispersion=DISPERSION, min_dur=MIN_DUR):
             "pitch": round(centre[1], 2),
             "n": last - first + 1,
         }
-        if to_px:
-            x_px, y_px = to_px(centre[None])[0]
-            fixation.update(x_px=round(x_px, 1), y_px=round(y_px, 1))
+        if to_screen:
+            x_pct, y_pct = to_screen(centre[None])[0]
+            fixation.update(x_pct=round(x_pct, 1), y_pct=round(y_pct, 1))
         found.append(fixation)
     return found
 
@@ -184,7 +183,7 @@ def write_csv(path, rows, keys):
 
 
 def selftest():
-    """Check I-DT on synthetic gaze: three fixations, a drift, empty input, px mapping."""
+    """Check I-DT on synthetic gaze: three fixations, a drift, empty input, screen mapping."""
     rng = np.random.default_rng(84)
     # 3 fixations of 400 ms at 30 fps, saccades of 2 frames between, L2CS-like noise 0.8 deg
     targets = [(-10, 5), (0, 0), (8, -6)]
@@ -217,13 +216,13 @@ def selftest():
     print("ok: smooth pursuit / drift is not a fixation")
     assert fixations([]) == [] and fixations([{"t_ms": 0, "yaw": "", "pitch": ""}]) == []
 
-    def angles_to_px(gaze_angles):
-        return np.column_stack([960 + 50 * gaze_angles[:, 0], 540 - 50 * gaze_angles[:, 1]])
+    def angles_to_percent(gaze_angles):
+        return np.column_stack([50 + 2 * gaze_angles[:, 0], 50 - 2 * gaze_angles[:, 1]])
 
-    # px mapping is applied to the fixation centre
-    found = fixations(rows, to_px=angles_to_px)
-    assert abs(found[1]["x_px"] - 960) < 50 and abs(found[1]["y_px"] - 540) < 50, found[1]
-    print("ok: screen px mapping\nall self-checks passed")
+    # the screen mapping is applied to the fixation centre
+    found = fixations(rows, to_screen=angles_to_percent)
+    assert abs(found[1]["x_pct"] - 50) < 3 and abs(found[1]["y_pct"] - 50) < 3, found[1]
+    print("ok: screen % mapping\nall self-checks passed")
 
 
 def read_gaze_csv(path):
@@ -270,18 +269,18 @@ def main():
     else:
         rows, info = gaze_of(video, step=args.step)
         write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
-    to_px, calib_points = calibration(args.calib.resolve()) if args.calib else (None, 0)
-    found = fixations(rows, to_px, args.dispersion, args.min_dur)
-    keys = ["start_ms", "dur_ms", "yaw", "pitch", "n"] + (["x_px", "y_px"] if to_px else [])
+    to_screen, calib_points = calibration(args.calib.resolve()) if args.calib else (None, 0)
+    found = fixations(rows, to_screen, args.dispersion, args.min_dur)
+    keys = ["start_ms", "dur_ms", "yaw", "pitch", "n"] + (["x_pct", "y_pct"] if to_screen else [])
     out = video.with_name(video.stem + "-fixations.csv")
     write_csv(out, found, keys)
-    frames_with_face = sum(r["yaw"] not in ("", None) for r in rows)
+    frames_with_face = sum(row["yaw"] not in ("", None) for row in rows)
     calibration_text = f"{args.calib.name} ({calib_points} points)" if args.calib else "none: angles only"
     summary = dict(
         info,
         frames_with_face=frames_with_face,
         fixations=len(found),
-        time_in_fixations_ms=round(sum(f["dur_ms"] for f in found)),
+        time_in_fixations_ms=round(sum(fixation["dur_ms"] for fixation in found)),
         calibration=calibration_text,
     )
     print(json.dumps(summary, indent=2))

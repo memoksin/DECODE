@@ -1,15 +1,14 @@
 """Sprint 1 burndown (DEC-14). Remaining = estimated hours of sprint tasks not done yet.
 
-Run: experiments/dec-45/.venv/bin/python docs/srs/burndown.py  (needs matplotlib)
+Run: experiments/dec-45/.venv/bin/python docs/srs/burndown.py  (needs matplotlib; --test does not)
 Data: Linear cycle 1 on 27 Oct 2026. Tasks moved from Jira on 22 Oct keep their Jira done dates.
 DEC-47..52 were split from DEC-24/25/29/35 on 26 Oct, so they count from the start.
 Update DONE when more tasks close.
 """
 
+import argparse
 from datetime import date, timedelta
 from pathlib import Path
-
-import matplotlib.pyplot as plt
 
 START, END = date(2026, 10, 7), date(2026, 10, 27)
 ADDED = date(2026, 10, 22)  # DEC-38..46 added after the second supervisor meeting (DEC-37 canceled)
@@ -112,11 +111,24 @@ def remaining(day):
     return sum(hours for issue, hours in ESTIMATE.items() if in_scope(issue, day) and not is_done(issue, day))
 
 
+def sprint_days():
+    """Every calendar day from START to END."""
+    return [START + timedelta(offset) for offset in range((END - START).days + 1)]
+
+
+def selftest():
+    """Check the totals the SRS quotes: 104 h open on day 1, 119 h estimated in all."""
+    values = [remaining(day) for day in sprint_days()]
+    assert values[0] == 104 and sum(ESTIMATE.values()) == 119, values
+    print("ok: burndown totals")
+
+
 def main():
     """Compute the remaining hours per day, draw the chart, save the PNG."""
-    days = [START + timedelta(offset) for offset in range((END - START).days + 1)]
+    import matplotlib.pyplot as plt  # imported here so --test runs without matplotlib
+
+    days = sprint_days()
     values = [remaining(day) for day in days]
-    assert values[0] == 104 and sum(ESTIMATE.values()) == 119, values
 
     fig, ax = plt.subplots(figsize=(7, 3.8))
     ax.plot([0, len(days) - 1], [values[0], 0], "--", color="gray", label="Ideal")
@@ -151,4 +163,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true")
+    if parser.parse_args().test:
+        selftest()
+    else:
+        main()

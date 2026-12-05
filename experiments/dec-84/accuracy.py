@@ -4,7 +4,7 @@
   accuracy.py rec/pilot-X.webm --diag-in 16.2
   accuracy.py --test               self-check (numpy only)
 
-Calibration is fitted on the 9 'calib' points straight to screen fractions (0-1), so the output does
+Calibration is fitted on the 9 'calib' points straight to percent of screen, so the output does
 not depend on the screen's resolution. Fixations are scored on the 8 held-out 'eval' points:
 error in % of screen width/height, in degrees, and whether the fixation lands in the right 3x3 cell.
 """
@@ -16,12 +16,13 @@ from pathlib import Path
 
 import fixations as fx_mod
 import numpy as np
+from fixations import MIN_CALIB_FRAMES
 
 dec39 = fx_mod.dec39
 
 
 def fit_calibration(rows, events):
-    """Gaze (yaw, pitch) -> screen fraction (fx, fy), from frames inside the calib windows."""
+    """Gaze (yaw, pitch) -> screen percent (x_pct, y_pct), from frames inside the calib windows."""
     gaze_angles, screen_percent = [], []
     for row in rows:
         if row["yaw"] in ("", None):
@@ -30,7 +31,7 @@ def fit_calibration(rows, events):
         if event is not None and event["set"] == "calib":
             gaze_angles.append([float(row["yaw"]), float(row["pitch"])])
             screen_percent.append([100 * event["fx"], 100 * event["fy"]])  # percent: fixations() rounds to 0.1
-    if len(gaze_angles) < 60:
+    if len(gaze_angles) < MIN_CALIB_FRAMES:
         sys.exit(f"calibration: only {len(gaze_angles)} calib frames with a face")
     return dec39.fit(np.array(gaze_angles), np.array(screen_percent)), len(gaze_angles)
 
@@ -42,17 +43,24 @@ def cell(x, y):
 
 def score_point(fixes, event):
     """Score one shown point: fixations whose middle falls in its window, duration-weighted."""
-    inside = [f for f in fixes if event["use_from_ms"] <= f["start_ms"] + f["dur_ms"] / 2 < event["offset_ms"]]
+    inside = [
+        fixation
+        for fixation in fixes
+        if event["use_from_ms"] <= fixation["start_ms"] + fixation["dur_ms"] / 2 < event["offset_ms"]
+    ]
     row = {"set": event["set"], "round": event["round"], "idx": event["idx"], "fx": event["fx"], "fy": event["fy"]}
     if not inside:
         row.update(n_fix=0)
         return row
-    weights = np.array([f["dur_ms"] for f in inside])
-    # x_px/y_px hold percent of screen here, see main()
-    fix_xy = np.array([[f["x_px"], f["y_px"]] for f in inside]) / 100
+    weights = np.array([fixation["dur_ms"] for fixation in inside])
+    fix_xy = np.array([[fixation["x_pct"], fixation["y_pct"]] for fixation in inside]) / 100
     mean_x, mean_y = (weights[:, None] * fix_xy).sum(0) / weights.sum()
     target_cell = cell(event["fx"], event["fy"])
-    hit_ms = sum(f["dur_ms"] for f in inside if cell(f["x_px"] / 100, f["y_px"] / 100) == target_cell)
+    hit_ms = sum(
+        fixation["dur_ms"]
+        for fixation in inside
+        if cell(fixation["x_pct"] / 100, fixation["y_pct"] / 100) == target_cell
+    )
     row.update(
         n_fix=len(inside),
         fix_ms=round(float(weights.sum())),
@@ -86,28 +94,34 @@ def add_degrees(rows, view, diag_in, dist_cm):
 
 def summary(rows, label):
     """One markdown table row: medians over the points that have fixations."""
-    with_fix = [r for r in rows if r["n_fix"]]
+    with_fix = [row for row in rows if row["n_fix"]]
     if not with_fix:
         return f"| {label} | {len(rows)} | 0 | - | - | - | - | - |"
 
     def median_of(key):
-        return np.median([r[key] for r in with_fix])
+        return np.median([row[key] for row in with_fix])
 
     deg = f"{median_of('err_deg'):.1f}" if "err_deg" in with_fix[0] else "-"
-    cells_ok = sum(r["cell_ok"] for r in with_fix)
+    cells_ok = sum(row["cell_ok"] for row in with_fix)
     return (
         f"| {label} | {len(rows)} | {len(with_fix)} | {median_of('err_x_pct'):.1f} | "
         f"{median_of('err_y_pct'):.1f} | {deg} | {cells_ok}/{len(with_fix)} | {median_of('time_in_cell_pct'):.0f} |"
     )
 
 
+def grid_points(fractions):
+    """Calibration points (fx, fy, "calib") on a grid of the given screen fractions, row by row."""
+    points = []
+    for fy in fractions:
+        for fx in fractions:
+            points.append((fx, fy, "calib"))
+    return points
+
+
 def selftest():
     """Check calibration + scoring on synthetic gaze that is linear in screen position."""
     events, rows, time_ms = [], [], 0.0
-    shown = [(fx, fy, "calib") for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)] + [
-        (0.43, 0.57, "eval"),
-        (0.83, 0.17, "eval"),
-    ]
+    shown = grid_points((0.1, 0.5, 0.9)) + [(0.43, 0.57, "eval"), (0.83, 0.17, "eval")]
     rng = np.random.default_rng(84)
     for idx, (fx, fy, point_set) in enumerate(shown):
         events.append(
@@ -126,11 +140,11 @@ def selftest():
             pitch = 12 - 25 * fy + rng.normal(0, 0.3)
             rows.append({"t_ms": time_ms + frame * 33.3, "yaw": yaw, "pitch": pitch})
         time_ms += 2000
-    to_frac, _ = fit_calibration(rows, events)
-    fixes = fx_mod.fixations(rows, to_frac)
+    to_percent, _ = fit_calibration(rows, events)
+    fixes = fx_mod.fixations(rows, to_percent)
     results = score(fixes, events)
-    assert len(results) == 2 and all(r["n_fix"] and r["cell_ok"] for r in results), results
-    assert all(r["err_x_pct"] < 2 and r["err_y_pct"] < 2 for r in results), results
+    assert len(results) == 2 and all(result["n_fix"] and result["cell_ok"] for result in results), results
+    assert all(result["err_x_pct"] < 2 and result["err_y_pct"] < 2 for result in results), results
     print("ok: eval fixations land on the held-out points and in the right cell")
     assert cell(0, 0) == 0 and cell(0.99, 0.99) == 8 and cell(1.0, 0.5) == 5
     print("ok: 3x3 cells\nall self-checks passed")
@@ -175,8 +189,8 @@ def main():
     rows = fx_mod.read_gaze_csv(gaze_csv)
     meta = dec39.load_meta(video)
     events = meta["events"]
-    to_frac, calib_frames = fit_calibration(rows, events)
-    fixes = fx_mod.fixations(rows, to_frac)  # x_px/y_px hold percent of screen here
+    to_percent, calib_frames = fit_calibration(rows, events)
+    fixes = fx_mod.fixations(rows, to_percent)
     results = {point_set: score(fixes, events, (point_set,)) for point_set in ("calib", "eval")}
     if args.diag_in and meta.get("distance_cm"):
         for point_rows in results.values():

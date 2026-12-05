@@ -27,7 +27,7 @@ def main():
             statistics.median(pitch for pitch, _ in gaze_angles),
             statistics.median(yaw for _, yaw in gaze_angles),
         )
-        jitter = np.array([run.ang_err(angles, median_gaze) for angles in gaze_angles])
+        jitter = np.array([run.angular_error_deg(angles, median_gaze) for angles in gaze_angles])
         iris_sizes = [row["iris_px"] for row in rows if row["mp_detected"]]
         print(
             f"| {path} | {len(rows)} | {len(gaze_angles) / len(rows):.0%} | {jitter.mean():.2f} "
