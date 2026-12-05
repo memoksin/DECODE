@@ -13,6 +13,7 @@ Run with the DEC-45 env (models + weights, see experiments/dec-45/README.md):
 
 import argparse
 import csv
+import io
 import json
 import sys
 import time
@@ -101,7 +102,7 @@ def calibration(video):
     F, XY = [], []
     for r in rows:
         e = dec39.point_at(meta["events"], r["t_ms"])
-        if r["yaw"] != "":
+        if e is not None and r["yaw"] != "":  # rounded t_ms can fall just past a window edge
             F.append([r["yaw"], r["pitch"]])
             XY.append([e["x_css"] * dpr, e["y_css"] * dpr])
     pts = {(e["round"], e["idx"]) for e in meta["events"] if e["set"] == "calib"}
@@ -122,7 +123,7 @@ def fixations(rows, to_px=None, disp=DISPERSION, min_dur=MIN_DUR):
         c = g[i0 : i1 + 1].mean(0)
         f = {
             "start_ms": t[i0],
-            "dur_ms": round(t[i1] - t[i0] + dt, 1),
+            "dur_ms": round(float(t[i1] - t[i0]) + dt, 1),
             "yaw": round(c[0], 2),
             "pitch": round(c[1], 2),
             "n": i1 - i0 + 1,
@@ -186,7 +187,8 @@ def main():
     ap.add_argument("--reuse", action="store_true", help="use the cached gaze CSV")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):  # Windows console: °
+        sys.stdout.reconfigure(encoding="utf-8")
     if a.test:
         return selftest()
     if not a.video:
