@@ -22,3 +22,24 @@ __pycache__/
 
 # Secrets
 .env
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Office lock files
+~$*
+
+# Editors (shared VS Code settings in .vscode/ stay tracked)
+.idea/

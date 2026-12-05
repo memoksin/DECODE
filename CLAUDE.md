@@ -68,6 +68,13 @@
 - `app/mirotalk/`: MiroTalk SFU 2.8.68 (`363cbe2`), git subtree, AGPL-3.0, version pinned (no `subtree pull`). Do not read or search it unless the task needs it
 - Pull with `git pull --no-rebase`: a rebase replays the subtree squash at repo root and fails
 
+## Python style
+
+- Ruff, config in `ruff.toml`; VS Code formats and sorts imports on save (`.vscode/`, Ruff extension)
+- Agents: run `uvx ruff check --fix` and `uvx ruff format` on files they touch; fix the rest by hand
+- Rule changes only by Mehmet; no `# noqa` or ignores without his OK
+- No mass reformat: old files get formatted when someone touches them
+
 ## Diagrams
 
 - Draw all diagrams in draw.io: keep the `.drawio` file and an exported PNG side by side
