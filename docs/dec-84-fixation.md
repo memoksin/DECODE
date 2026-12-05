@@ -99,11 +99,31 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - [ ] Gürültü koşulları (gözlük, baş hareketi, zaman): DEC-113.
 - [ ] DEC-66: fixation konumlarını (kod paneline göre %) 3×3 grid'e çevir.
 
+## Fikir: "magnetic gaze" (Mehmet, 5 Aralık; araştırıldı, denenmedi)
+
+Fikir: fixation'ı ham nokta yerine en olası 3×3 hücreye "yapıştır"; sınıra yakınsa yakın tarafı seç; sistematik kaymayı sonraki hareketlerden zamanla öğren.
+
+- Parçaları literatürde var, birleşimi (webcam + 3×3 grid) bulunamadı (sınırlı arama, web scout + ajan, 5 Aralık):
+  - En yakın hedefe yapıştırma = *Attach* (Carr et al., 2022; okuma ve kod için satıra yapıştırma).
+  - Olasılıklı hedef atama = HMM ile *fixation tracing* (Salvucci & Anderson, 2001): hücreler durum olur.
+  - Sonraki hareketlerden kaymayı öğrenme = SacCalib (Huang & Bulling, 2019; sakkadlardan kalibrasyon düzeltme) ve WebGazer tarzı tıklamayla örtük kalibrasyon.
+- Kod okumada en iyi sonuç (Al Madi, 2024; EMIP, 47 Java denemesi, 250 Hz): Warp %38,7, Warp + Attach %69,5 doğru satır ataması. Bu satır düzeyinde; 3×3 grid çok daha kaba, dolayısıyla daha kolay.
+- SacCalib'in kazancı küçük: 1,79° → 1,75° (Tobii TX300, çene desteği). Webcam'de denenmemiş.
+- **Risk (kaynak bulunamadı):** yapıştırma, STA trending path'lerini ve novice/experienced farkını yapay olarak değiştirebilir. Denemek için: aynı analizi ham, yapıştırılmış ve kayma düzeltilmiş veride çalıştır; bilinen kayma eklenmiş sentetik veride farkı ölç.
+- İlk denenecek: (1) en yakın hücreye yapıştırma + Carr'ın Warp düzeltmesi (açık kod: github.com/jwcarr/drift); (2) 3×3 hücreli HMM + yavaş değişen dikey kayma terimi.
+- Doğrulanmamış (yalnız arama özeti): Palmer & Sharif (2016) yöntem ayrıntıları; Guarnera et al. (ETRA 2025) sözdizimine duyarlı kod fixation düzeltmesi; Shamy & Feitelson (2023).
+
 ## SRS için cümle
 
 Developer'ın kaydedilen webcam videosunda her kare için L2CS-Net ile bakış açısı tahmin edilir. 5 karelik medyan yumuşatmadan sonra fixation'lar I-DT algoritmasıyla çıkarılır (en az 100 ms, en fazla 3° dağılım). Tek bir 35 saniyelik kayıtta (MacBook Pro dahili kamera, 1080p) 123 fixation bulunmuş, medyan fixation süresi 201 ms ölçülmüştür. Bilinen 8 ekran noktasına bakılan bir kayıtta (tek katılımcı, gözlüklü, kalibrasyonla aynı oturum) fixation konumu hedeften medyan 1,8° uzakta kalmış, 16 gösterimin 12'si doğru 3×3 hücreye düşmüştür.
 
 ## Kaynaklar
+
+- Al Madi, N. (2024). Advancing dynamic-time warp techniques for correcting eye tracking data in reading source code. *Journal of Eye Movement Research, 17*(1). https://doi.org/10.16910/jemr.17.1.4
+- Carr, J. W., Pescuma, V. N., Furlan, M., Ktori, M., & Crepaldi, D. (2022). Algorithms for the automated correction of vertical drift in eye-tracking data. *Behavior Research Methods, 54*(1), 287–310. https://doi.org/10.3758/s13428-021-01554-0 (makale açılmadı, künye arama özetinden)
+- Huang, M. X., & Bulling, A. (2019). SacCalib: Reducing calibration distortion for stationary eye trackers using saccadic eye movements. arXiv:1903.04047
+- Palmer, C., & Sharif, B. (2016). Towards automating fixation correction for source code. *ETRA '16*. https://doi.org/10.1145/2857491.2857544 (yalnız künye)
+- Salvucci, D. D., & Anderson, J. R. (2001). Automated eye-movement protocol analysis. *Human-Computer Interaction, 16*(1), 39–86. https://doi.org/10.1207/S15327051HCI1601_2 (tam metin açılmadı)
 
 - Rayner, K. (1998). Eye movements in reading and information processing: 20 years of research. *Psychological Bulletin, 124*(3), 372–422. https://doi.org/10.1037/0033-2909.124.3.372
 - Salvucci, D. D., & Goldberg, J. H. (2000). Identifying fixations and saccades in eye-tracking protocols. *Proceedings of the 2000 Symposium on Eye Tracking Research & Applications (ETRA '00)*, 71–78. https://doi.org/10.1145/355017.355028
