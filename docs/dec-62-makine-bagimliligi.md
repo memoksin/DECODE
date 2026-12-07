@@ -39,7 +39,7 @@ Yazılım (Makine A, `experiments/dec-45` ortamı, 7 Aralık 2026): Python 3.12 
 | Gereksinim | Ölçüm | Makine A | Makine B | Kaynak |
 |---|---|---|---|---|
 | PR-01 | Tarayıcı kaydı çözünürlük / fps | 1280×720, 30,0 fps (1920×1080 da 30,0 fps), 24 Kas, Mehmet | 1280×720, 29,83 fps (1080p istendi, kamera 720p verdi), 1 Ara, İrem | DEC-41, DEC-39 |
-| PR-03 | L2CS-Net kare başına süre (CPU) | 232 ms, 5 Ara, Mehmet | 745 ms, 2 Ara, İrem | DEC-84, DEC-39 |
+| PR-03 | L2CS-Net kare başına süre (CPU) | 232 ms (pilot, 720p) ve 344 ms (DEC-41 kaydı, 1080p), 5 Ara, Mehmet | 745 ms, 2 Ara, İrem | DEC-84, DEC-39 |
 | PR-03 | MediaPipe kare başına süre (CPU) | not recorded | 42 ms | DEC-39 |
 | PR-02 | Ağ gecikmesi | ölçülmedi | ölçülmedi | DEC-41 |
 | Kalibrasyon | Süre | ölçülmedi | ölçülmedi | — |
