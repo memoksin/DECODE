@@ -8,7 +8,7 @@ Input: fixations.py CSV run with --calib, so it has x_pct, y_pct (percent of scr
 The grid covers the code panel (--panel left top right bottom, screen %; default the whole screen)
 and is split into equal cells, AOI 0..8 = A..I row by row, as in experiments/dec-63.
 Fixations outside the panel are dropped and counted. Consecutive fixations in one cell are kept as
-separate rows: STA-DS reads them as they are, so the input stays the raw fixation list.
+separate rows: STA-DS merges them itself (getNumberedSequence gives them one number and sums durations).
 TODO(DEC-64): equal cells until Burcu's cell coordinates for the shared Java code are ready.
 """
 
