@@ -22,7 +22,7 @@ The system uses a relational database to store interviewers, sessions, candidate
 
 ### Entity Relationship Diagram
 
-![ERD](erd.png)
+![ERD](erd.drawio.png)
 
 ### Entity Summary
 

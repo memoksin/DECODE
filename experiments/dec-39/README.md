@@ -4,7 +4,7 @@ Plan and results: [docs/dec-39-gaze-pilot.md](../../docs/dec-39-gaze-pilot.md).
 
 ## Record
 
-`pilot.html` shows 9 calibration + 8 evaluation points (2 s each, 2 rounds, ~80 s) and records the webcam
+`pilot.html` shows 9 calibration + 16 evaluation points (8 inner, 8 on edges and corners since 5 Dec 2026; 2 s each, 2 rounds, ~110 s) and records the webcam
 in the browser with `MediaRecorder` (same path as DEC-44). It downloads `pilot-<time>.webm` and `pilot-<time>.json`
 (point positions and times, camera settings, screen, browser, measured fps).
 
@@ -33,6 +33,8 @@ quadratic fitted on the 9 `calib` points, and measures the error on the 8 `eval`
 
 - MediaPipe features: iris position inside each eye (along the eye corners and vs. lid centre, both eyes averaged) + head yaw/pitch from the face transformation matrix.
 - L2CS features: pitch/yaw from L2CS-Net Gaze360 ResNet50.
+- Blinks: MediaPipe eye opening (lid gap / eye width) below 60 % of the recording's median marks a frame as blink; an extra `eval, no blink` row leaves those frames out of the error (the fit is unchanged).
+- Page size is taken from the dots (`x_css / fx`), because pilot.html v1 read `inner_w/h` after leaving fullscreen. pilot.html now also writes `view_w/h`.
 - Errors in physical px and degrees (needs `--diag-in` and the distance typed into the page), per frame and per shown point (median of its frames).
 
 Uses the DEC-45 environment and weights (set them up first as in `experiments/dec-45/README.md`):

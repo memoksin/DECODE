@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Linear save_issue rules from CLAUDE.md. Python stdlib only, so it also runs on Windows.
-Used by Claude Code (PreToolUse) and OpenCode (.claude/plugins/linear-time.ts).
-Self-check: python3 .claude/hooks/linear-time-rules.py --test"""
+"""Linear save_issue rules from AGENTS.md. Python stdlib only, so it also runs on Windows.
+
+Used by Claude Code as a PreToolUse hook (.claude/settings.json).
+Self-check: python3 .claude/hooks/linear-time-rules.py --test
+"""
+
 import json
 import sys
 
@@ -19,17 +22,25 @@ def decide(tool_input):
     if is_new and estimate is None:
         return "deny", "New Linear issues need an estimate in hours (1 point = 1 hour). Set estimate and retry.", None
     if estimate is not None and (isinstance(estimate, bool) or not isinstance(estimate, (int, float)) or estimate % 1):
-        return "deny", f"Linear estimates are whole numbers. For 30 minutes use estimate 1 and label {HALF_HOUR_LABEL}.", None
+        return (
+            "deny",
+            f"Linear estimates are whole numbers. For 30 minutes use estimate 1 and label {HALF_HOUR_LABEL}.",
+            None,
+        )
     if half and estimate is not None and estimate != 1:
         return "deny", f"Label {HALF_HOUR_LABEL} needs estimate 1.", None
 
     note = None
     if state == "in progress":
-        note = ("Timer starts now. Only one In Progress issue per person: move the assignee's other In Progress "
-                "issues to Paused. The timer stops by itself at 23:00; next day set In Progress again.")
+        note = (
+            "Timer starts now. Only one In Progress issue per person: move the assignee's other In Progress "
+            "issues to Paused. The timer stops by itself at 23:00; next day set In Progress again."
+        )
     elif state == "done":
-        note = ("Timer stops. Post a comment '⏱ Xh — note' on the issue; X = Actual from: "
-                "python3 experiments/time/hours.py --cycle N. The issue needs an estimate.")
+        note = (
+            "Timer stops. Post a comment '⏱ Xh — note' on the issue; X = Actual from: "
+            "python3 experiments/time/hours.py --cycle N. The issue needs an estimate."
+        )
     if is_new:
         plan = "30 minutes" if half else f"{estimate:g} h"
         return "ask", f"New Linear issue: {tool_input.get('title', '?')}. Plan: {plan}. Accept this estimate?", note
@@ -49,6 +60,7 @@ def output(decision, reason, note):
 
 
 def test():
+    """Self-check of the rules and the hook JSON."""
     assert decide({"title": "a"})[0] == "deny"
     assert decide({"title": "a", "estimate": 0.5})[0] == "deny"
     assert decide({"title": "a", "estimate": 2, "labels": ["30dk"]})[0] == "deny"
@@ -69,10 +81,11 @@ def test():
 
 
 def main():
+    """Read the hook JSON from stdin, print the decision JSON if any."""
     try:
         tool_input = json.load(sys.stdin.buffer).get("tool_input") or {}
-    except ValueError as e:
-        print(f"linear-time-rules: bad hook input: {e}", file=sys.stderr)
+    except ValueError as error:
+        print(f"linear-time-rules: bad hook input: {error}", file=sys.stderr)
         return
     result = output(*decide(tool_input))
     if result:
@@ -80,4 +93,7 @@ def main():
 
 
 if __name__ == "__main__":
-    test() if "--test" in sys.argv else main()
+    if "--test" in sys.argv:
+        test()
+    else:
+        main()

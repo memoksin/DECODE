@@ -1,23 +1,41 @@
 """DEC-59: IFPUG Function Point cross-check of the SRS 3 size estimate.
 
-Run: python3 experiments/dec-59/fp.py
+Run: python3 experiments/dec-59/fp.py   (--test: check the FP totals)
 """
 
+import argparse
+
 WEIGHTS = {"EI": (3, 4, 6), "EO": (4, 5, 7), "EQ": (3, 4, 6), "ILF": (7, 10, 15), "EIF": (5, 7, 10)}
-L, A, H = 0, 1, 2
+LOW, AVERAGE, HIGH = 0, 1, 2  # complexity level, index into WEIGHTS
 
 # Complexity from IFPUG DET/RET/FTR matrices, using ERD attributes and UI-1..UI-5 fields.
 ITEMS = [
-    ("ILF", "Interviewer", L), ("ILF", "Session", L), ("ILF", "Candidate", L),
-    ("ILF", "CodeStimulus + AOI blocks", L), ("ILF", "Scanpath + result", L),
-    ("ILF", "Dataset", L), ("ILF", "Trending path (F9)", L),
-    ("EIF", "Public dataset raw files", L), ("EIF", "MiroTalk room/participants", L),
-    ("EI", "Create session", L), ("EI", "End session", L), ("EI", "Consent", L),
-    ("EI", "Calibration + validation", L), ("EI", "Upload + analyse recording", H),
-    ("EI", "Import dataset", A), ("EI", "Build trending paths (STA)", A), ("EI", "Add code stimulus", L),
-    ("EO", "Classification report", H), ("EO", "Live session status", A),
-    ("EO", "Calibration feedback", L), ("EO", "Camera quality check", L), ("EO", "Model evaluation", A),
-    ("EQ", "Session list", L), ("EQ", "Candidates joined", L), ("EQ", "Code view", L), ("EQ", "Stimulus list", L),
+    ("ILF", "Interviewer", LOW),
+    ("ILF", "Session", LOW),
+    ("ILF", "Candidate", LOW),
+    ("ILF", "CodeStimulus + AOI blocks", LOW),
+    ("ILF", "Scanpath + result", LOW),
+    ("ILF", "Dataset", LOW),
+    ("ILF", "Trending path (F9)", LOW),
+    ("EIF", "Public dataset raw files", LOW),
+    ("EIF", "MiroTalk room/participants", LOW),
+    ("EI", "Create session", LOW),
+    ("EI", "End session", LOW),
+    ("EI", "Consent", LOW),
+    ("EI", "Calibration + validation", LOW),
+    ("EI", "Upload + analyse recording", HIGH),
+    ("EI", "Import dataset", AVERAGE),
+    ("EI", "Build trending paths (STA)", AVERAGE),
+    ("EI", "Add code stimulus", LOW),
+    ("EO", "Classification report", HIGH),
+    ("EO", "Live session status", AVERAGE),
+    ("EO", "Calibration feedback", LOW),
+    ("EO", "Camera quality check", LOW),
+    ("EO", "Model evaluation", AVERAGE),
+    ("EQ", "Session list", LOW),
+    ("EQ", "Candidates joined", LOW),
+    ("EQ", "Code view", LOW),
+    ("EQ", "Stimulus list", LOW),
 ]
 
 # 14 General System Characteristics, 0-5, in IFPUG order.
@@ -35,6 +53,7 @@ ANALOGY_KSLOC, HOURS_PER_PM = 2.81, 152
 
 
 def function_points():
+    """Return (UFP per type, unadjusted FP, value adjustment factor, adjusted FP)."""
     by_type = {}
     for kind, _, level in ITEMS:
         by_type[kind] = by_type.get(kind, 0) + WEIGHTS[kind][level]
@@ -44,17 +63,31 @@ def function_points():
 
 
 def main():
+    """Print the FP total and the COCOMO estimate for each LOC-per-FP scenario."""
     by_type, utfp, vaf, afp = function_points()
-    assert utfp == 125 and len(GSC) == 14 and abs(vaf - 1.06) < 1e-9
     print(f"{by_type}  UTFP {utfp}  VAF {vaf:.2f}  AFP {afp:.1f}")
     for name, js, py in SCENARIOS:
         loc_per_fp = JS_SHARE * js + PY_SHARE * py
         ksloc = afp * loc_per_fp / 1000
-        basic = 2.4 * ksloc ** 1.05
-        c2 = 2.94 * ksloc ** EXP * EAF
-        print(f"{name}: {loc_per_fp:.1f} LOC/FP -> {ksloc:.2f} KSLOC ({ksloc / ANALOGY_KSLOC:.1f}x analogy) | "
-              f"Basic {basic:.1f} PM {basic * HOURS_PER_PM:.0f} h | COCOMO II {c2:.1f} PM {c2 * HOURS_PER_PM:.0f} h")
+        basic = 2.4 * ksloc**1.05
+        c2 = 2.94 * ksloc**EXP * EAF
+        print(
+            f"{name}: {loc_per_fp:.1f} LOC/FP -> {ksloc:.2f} KSLOC ({ksloc / ANALOGY_KSLOC:.1f}x analogy) | "
+            f"Basic {basic:.1f} PM {basic * HOURS_PER_PM:.0f} h | COCOMO II {c2:.1f} PM {c2 * HOURS_PER_PM:.0f} h"
+        )
+
+
+def selftest():
+    """Check the totals that SRS 3 quotes: 125 UTFP, 14 GSCs, VAF 1.06."""
+    _, utfp, vaf, _ = function_points()
+    assert utfp == 125 and len(GSC) == 14 and abs(vaf - 1.06) < 1e-9
+    print("ok: UTFP 125, VAF 1.06")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true")
+    if parser.parse_args().test:
+        selftest()
+    else:
+        main()

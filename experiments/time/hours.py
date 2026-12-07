@@ -1,4 +1,5 @@
 """Actual hours per Linear issue (DEC time tracking).
+
 Counts the time an issue sits in "In Progress", from Linear status history.
 Works even when people forget the rules:
 - forgot Paused at night: timer stops at 23:00 of the day it started
@@ -7,7 +8,9 @@ Works even when people forget the rules:
 - Done but never In Progress and no comment: estimate is used, marked "estimate"
 - label 30dk: the plan is 0.5 h (Linear estimates are whole numbers, so the estimate stays 1)
 Run: python3 experiments/time/hours.py [--cycle N]   (needs LINEAR_API_KEY in .env)
-Self-check: python3 experiments/time/hours.py --test"""
+Self-check: python3 experiments/time/hours.py --test
+"""
+
 import argparse
 import json
 import os
@@ -16,36 +19,47 @@ import sys
 import urllib.request
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone, tzinfo
+from itertools import pairwise
 from pathlib import Path
 
 
-
 def _last_sunday(year, month):
-    d = datetime(year, month, 31)
-    return d - timedelta(days=(d.weekday() + 1) % 7)
+    """Date (midnight) of the last Sunday of a 31-day month."""
+    last_day = datetime(year, month, 31)
+    return last_day - timedelta(days=(last_day.weekday() + 1) % 7)
 
 
 class Bucharest(tzinfo):
-    """Europe/Bucharest (Cyprus uses it too): UTC+2, UTC+3 from last Sun of March to last Sun of Oct, 01:00 UTC.
-    Own class because zoneinfo needs tzdata on Windows. Transition hours (03:00-04:00) are outside the counted window."""
+    """Europe/Bucharest (Cyprus uses it too).
+
+    UTC+2, UTC+3 from last Sun of March to last Sun of Oct, 01:00 UTC.
+    Own class because zoneinfo needs tzdata on Windows.
+    Transition hours (03:00-04:00) are outside the counted window.
+    """
 
     def _dst_utc(self, year):
+        """UTC moments where summer time starts and ends in this year."""
         return (_last_sunday(year, 3) + timedelta(hours=1), _last_sunday(year, 10) + timedelta(hours=1))
 
     def fromutc(self, dt):
-        n = dt.replace(tzinfo=None)
-        start, end = self._dst_utc(n.year)
-        return (n + timedelta(hours=3 if start <= n < end else 2)).replace(tzinfo=self)
+        """Convert a UTC datetime to Bucharest local time."""
+        naive = dt.replace(tzinfo=None)
+        start, end = self._dst_utc(naive.year)
+        return (naive + timedelta(hours=3 if start <= naive < end else 2)).replace(tzinfo=self)
 
     def utcoffset(self, dt):
-        n = dt.replace(tzinfo=None)
-        start, end = self._dst_utc(n.year)
-        return timedelta(hours=3 if start + timedelta(hours=2) <= n < end + timedelta(hours=3) else 2)
+        """Offset from UTC for a local datetime."""
+        naive = dt.replace(tzinfo=None)
+        start, end = self._dst_utc(naive.year)
+        is_summer = start + timedelta(hours=2) <= naive < end + timedelta(hours=3)
+        return timedelta(hours=3 if is_summer else 2)
 
     def dst(self, dt):
+        """Summer-time part of the offset."""
         return self.utcoffset(dt) - timedelta(hours=2)
 
     def tzname(self, dt):
+        """EEST in summer, EET otherwise."""
         return "EEST" if self.dst(dt) else "EET"
 
 
@@ -72,6 +86,7 @@ query($cycle: Float!, $after: String) {
 
 
 def load_env():
+    """Copy KEY=value lines of the repo .env into os.environ (existing values win)."""
     path = ROOT / ".env"
     if not path.exists():
         return
@@ -82,6 +97,7 @@ def load_env():
 
 
 def gql(key, variables):
+    """Run QUERY against the Linear API and return the `issues` page."""
     req = urllib.request.Request(
         "https://api.linear.app/graphql",
         data=json.dumps({"query": QUERY, "variables": variables}).encode(),
@@ -95,6 +111,7 @@ def gql(key, variables):
 
 
 def fetch_issues(key, cycle):
+    """All issues of one cycle, following pagination."""
     issues, after = [], None
     while True:
         page = gql(key, {"cycle": cycle, "after": after})
@@ -104,23 +121,39 @@ def fetch_issues(key, cycle):
         after = page["pageInfo"]["endCursor"]
 
 
-def ts(s):
-    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+def parse_time(text):
+    """Parse a Linear ISO timestamp (a trailing Z means UTC)."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def issue_number(identifier):
+    """Sort key: the number of an issue id such as 'DEC-12'."""
+    return int(identifier.split("-")[1])
+
+
+def row_issue_number(row):
+    """Sort key for compute() rows: the issue number."""
+    return issue_number(row[0]["identifier"])
+
+
+def first_item(pair):
+    """Sort key: the first element of a pair."""
+    return pair[0]
 
 
 def intervals(issue, now):
     """(start, end, still_open) spans spent in ACTIVE, from status-change events."""
     events = sorted(
-        ((ts(h["createdAt"]), h) for h in issue["history"]["nodes"] if h["toState"]),
-        key=lambda e: e[0],
+        ((parse_time(change["createdAt"]), change) for change in issue["history"]["nodes"] if change["toState"]),
+        key=first_item,
     )
     spans, start = [], None
     # created directly in In Progress: the first change leaves it, or there is no change yet
     first_from = (events[0][1].get("fromState") or {}).get("name") if events else issue["state"]["name"]
     if first_from == ACTIVE:
-        start = ts(issue["createdAt"])
-    for at, h in events:
-        state = h["toState"]["name"]
+        start = parse_time(issue["createdAt"])
+    for at, change in events:
+        state = change["toState"]["name"]
         if state == ACTIVE and start is None:
             start = at
         elif state != ACTIVE and start is not None:
@@ -132,8 +165,11 @@ def intervals(issue, now):
 
 
 def day_bounds(day):
-    return (datetime(day.year, day.month, day.day, DAY_START, tzinfo=TZ),
-            datetime(day.year, day.month, day.day, DAY_END, tzinfo=TZ))
+    """(DAY_START, DAY_END) as Bucharest datetimes for one date."""
+    return (
+        datetime(day.year, day.month, day.day, DAY_START, tzinfo=TZ),
+        datetime(day.year, day.month, day.day, DAY_END, tzinfo=TZ),
+    )
 
 
 def cut_at_night(start, end):
@@ -144,14 +180,32 @@ def cut_at_night(start, end):
     return min(end, stop), end > next_start
 
 
+def _boundary_times(spans):
+    """Sorted distinct start and end times of all spans."""
+    times = set()
+    for issue_spans in spans.values():
+        for start, end in issue_spans:
+            times.add(start)
+            times.add(end)
+    return sorted(times)
+
+
 def split_shared(spans):
-    """spans: {issue_id: [(start, end)]} of one person -> ({issue_id: [(start, end, weight)]}, shared_ids)."""
-    points = sorted({t for sp in spans.values() for s, e in sp for t in (s, e)})
+    """Split time between issues that are In Progress together.
+
+    spans: {issue_id: [(start, end)]} of one person
+    returns ({issue_id: [(start, end, weight)]}, shared_ids)
+    """
+    points = _boundary_times(spans)
     pieces, shared = defaultdict(list), set()
-    for a, b in zip(points, points[1:]):
-        active = [i for i, sp in spans.items() if any(s <= a and b <= e for s, e in sp)]
-        for i in active:
-            pieces[i].append((a, b, 1 / len(active)))
+    for slice_start, slice_end in pairwise(points):
+        active = [
+            issue_id
+            for issue_id, issue_spans in spans.items()
+            if any(start <= slice_start and slice_end <= end for start, end in issue_spans)
+        ]
+        for issue_id in active:
+            pieces[issue_id].append((slice_start, slice_end, 1 / len(active)))
         if len(active) > 1:
             shared.update(active)
     return pieces, shared
@@ -168,22 +222,23 @@ def counted(pieces):
             if overlap > timedelta(0):
                 per_day[day] += overlap * weight
             day += timedelta(days=1)
-    return sum((min(t, DAY_CAP) for t in per_day.values()), timedelta(0)).total_seconds() / 3600
+    return sum((min(day_time, DAY_CAP) for day_time in per_day.values()), timedelta(0)).total_seconds() / 3600
 
 
 def logged(issue):
     """Hours from the latest '⏱ Xh' comment, or None."""
-    logs = sorted(
-        (c["createdAt"], float(m.group(1).replace(",", ".")))
-        for c in (issue.get("comments") or {}).get("nodes", [])
-        if (m := LOG_RE.search(c["body"]))
-    )
+    logs = []
+    for comment in (issue.get("comments") or {}).get("nodes", []):
+        match = LOG_RE.search(comment["body"])
+        if match:
+            logs.append((comment["createdAt"], float(match.group(1).replace(",", "."))))
+    logs.sort()
     return logs[-1][1] if logs else None
 
 
 def planned(issue):
     """Planned hours, None if the issue has no estimate."""
-    labels = [l["name"] for l in (issue.get("labels") or {}).get("nodes", [])]
+    labels = [label["name"] for label in (issue.get("labels") or {}).get("nodes", [])]
     if HALF_HOUR_LABEL in labels:
         return 0.5
     return None if issue["estimate"] is None else float(issue["estimate"])
@@ -202,22 +257,29 @@ def resolve(issue, timer):
     return 0.0, "-"
 
 
+def issue_spans(issue, now, flags):
+    """Counted (start, end) spans of one issue; records overnight/running flags."""
+    iid = issue["identifier"]
+    spans = []
+    for start, end, still_open in intervals(issue, now):
+        end, forgot = cut_at_night(start, end)
+        if forgot:
+            flags["overnight"].append(iid)
+        if still_open and not forgot:
+            flags["running"].append(iid)
+        if end > start:
+            spans.append((start, end))
+    return spans
+
+
 def compute(issues, now):
+    """Rows (issue, timer_h, actual_h, source) sorted by number, plus warning flags."""
     flags = defaultdict(list)
     by_owner = defaultdict(dict)
     for issue in issues:
         iid = issue["identifier"]
-        spans = []
-        for s, e, still_open in intervals(issue, now):
-            e, forgot = cut_at_night(s, e)
-            if forgot:
-                flags["overnight"].append(iid)
-            if still_open and not forgot:
-                flags["running"].append(iid)
-            if e > s:
-                spans.append((s, e))
         owner = (issue["assignee"] or {}).get("name") or iid
-        by_owner[owner][iid] = spans
+        by_owner[owner][iid] = issue_spans(issue, now, flags)
     timer = {}
     for spans in by_owner.values():
         pieces, shared = split_shared(spans)
@@ -232,23 +294,28 @@ def compute(issues, now):
             flags["estimate"].append(issue["identifier"])
         if issue["state"]["type"] == "completed" and source != "comment":
             flags["no_log"].append(issue["identifier"])
-    rows.sort(key=lambda r: int(r[0]["identifier"].split("-")[1]))
+    rows.sort(key=row_issue_number)
     return rows, flags
 
 
 def report(issues, now):
+    """Print the markdown table, totals and warnings."""
     rows, flags = compute(issues, now)
     print("| Issue | Title | Owner | State | Estimate (h) | Timer (h) | Actual (h) | Source |")
     print("|---|---|---|---|---|---|---|---|")
     for issue, timer, hours, source in rows:
         owner = (issue["assignee"] or {}).get("name", "-")
-        est = planned(issue)
-        print(f"| {issue['identifier']} | {issue['title'][:50]} | {owner} | {issue['state']['name']} | "
-              f"{'-' if est is None else f'{est:g}'} | {timer:.1f} | {hours:.1f} | {source} |")
-    total_est = sum(planned(i) or 0 for i, *_ in rows)
-    print(f"\nTotal: estimate {total_est:g} h, actual {sum(r[2] for r in rows):.1f} h")
-    missing = [i["identifier"] for i, *_ in rows if i["estimate"] is None]
-    bad_half = [i["identifier"] for i, *_ in rows if planned(i) == 0.5 and i["estimate"] != 1]
+        estimate = planned(issue)
+        print(
+            f"| {issue['identifier']} | {issue['title'][:50]} | {owner} | {issue['state']['name']} | "
+            f"{'-' if estimate is None else f'{estimate:g}'} | {timer:.1f} | {hours:.1f} | {source} |"
+        )
+    total_est = sum(planned(row_issue) or 0 for row_issue, *_ in rows)
+    print(f"\nTotal: estimate {total_est:g} h, actual {sum(row[2] for row in rows):.1f} h")
+    missing = [row_issue["identifier"] for row_issue, *_ in rows if row_issue["estimate"] is None]
+    bad_half = [
+        row_issue["identifier"] for row_issue, *_ in rows if planned(row_issue) == 0.5 and row_issue["estimate"] != 1
+    ]
     notes = [
         ("No estimate", missing),
         (f"Label {HALF_HOUR_LABEL} needs estimate 1", bad_half),
@@ -260,87 +327,128 @@ def report(issues, now):
     ]
     for label, ids in notes:
         if ids:
-            print(f"{label}: {', '.join(sorted(set(ids), key=lambda x: int(x.split('-')[1])))}")
+            print(f"{label}: {', '.join(sorted(set(ids), key=issue_number))}")
 
 
-def test():
+def selftest():
+    """Self-check on made-up issues (no network)."""
     utc = timezone.utc
     now = datetime(2026, 10, 30, 12, tzinfo=utc)
 
-    def issue(iid, *ev, owner="A", state=("Todo", "unstarted"), est=2, created="2026-10-25T00:00:00Z", logs=(), labels=()):
+    def issue(
+        iid, *ev, owner="A", state=("Todo", "unstarted"), est=2, created="2026-10-25T00:00:00Z", logs=(), labels=()
+    ):
         return {
-            "identifier": iid, "title": "t", "estimate": est, "createdAt": created,
-            "assignee": {"name": owner}, "state": {"name": state[0], "type": state[1]},
-            "labels": {"nodes": [{"name": n} for n in labels]},
-            "history": {"nodes": [{"createdAt": t, "fromState": {"name": f} if f else None,
-                                   "toState": {"name": s} if s else None} for t, f, s in ev]},
-            "comments": {"nodes": [{"body": b, "createdAt": t} for t, b in logs]},
+            "identifier": iid,
+            "title": "t",
+            "estimate": est,
+            "createdAt": created,
+            "assignee": {"name": owner},
+            "state": {"name": state[0], "type": state[1]},
+            "labels": {"nodes": [{"name": label} for label in labels]},
+            "history": {
+                "nodes": [
+                    {
+                        "createdAt": at,
+                        "fromState": {"name": from_name} if from_name else None,
+                        "toState": {"name": to_name} if to_name else None,
+                    }
+                    for at, from_name, to_name in ev
+                ]
+            },
+            "comments": {"nodes": [{"body": body, "createdAt": at} for at, body in logs]},
         }
 
     def hours(*issues):
-        return {i["identifier"]: (h, src) for i, _, h, src in compute(list(issues), now)[0]}
+        result = {}
+        for found, _, hours_value, source in compute(list(issues), now)[0]:
+            result[found["identifier"]] = (hours_value, source)
+        return result
 
     # 08:00-10:00 Bucharest (UTC+2 in late Oct) = 2 h
-    i = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Paused"))
-    assert abs(hours(i)["DEC-1"][0] - 2) < 1e-6
+    test_issue = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Paused"))
+    assert abs(hours(test_issue)["DEC-1"][0] - 2) < 1e-6
     # forgot Paused overnight: only 22:00-23:00 counts, next morning does not
-    i = issue("DEC-1", ("2026-10-26T20:00:00Z", "Todo", ACTIVE), ("2026-10-27T09:00:00Z", ACTIVE, "Done"))
-    rows, flags = compute([i], now)
+    test_issue = issue("DEC-1", ("2026-10-26T20:00:00Z", "Todo", ACTIVE), ("2026-10-27T09:00:00Z", ACTIVE, "Done"))
+    rows, flags = compute([test_issue], now)
     assert abs(rows[0][1] - 1) < 1e-6 and flags["overnight"] == ["DEC-1"]
     # long day capped at 8 h
-    i = issue("DEC-1", ("2026-10-26T05:00:00Z", "Todo", ACTIVE), ("2026-10-26T19:00:00Z", ACTIVE, "Paused"))
-    assert abs(hours(i)["DEC-1"][0] - 8) < 1e-6
+    test_issue = issue("DEC-1", ("2026-10-26T05:00:00Z", "Todo", ACTIVE), ("2026-10-26T19:00:00Z", ACTIVE, "Paused"))
+    assert abs(hours(test_issue)["DEC-1"][0] - 8) < 1e-6
     # two issues In Progress at once for one person: 09-11 shared -> 1 h each, 11-12 only DEC-2
-    a = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Paused"))
-    b = issue("DEC-2", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T09:00:00Z", ACTIVE, "Paused"))
-    h = hours(a, b)
-    assert abs(h["DEC-1"][0] - 1) < 1e-6 and abs(h["DEC-2"][0] - 2) < 1e-6
+    issue_a = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Paused"))
+    issue_b = issue("DEC-2", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T09:00:00Z", ACTIVE, "Paused"))
+    by_id = hours(issue_a, issue_b)
+    assert abs(by_id["DEC-1"][0] - 1) < 1e-6 and abs(by_id["DEC-2"][0] - 2) < 1e-6
     # different people are not split
-    b["assignee"] = {"name": "B"}
-    h = hours(a, b)
-    assert abs(h["DEC-1"][0] - 2) < 1e-6 and abs(h["DEC-2"][0] - 3) < 1e-6
+    issue_b["assignee"] = {"name": "B"}
+    by_id = hours(issue_a, issue_b)
+    assert abs(by_id["DEC-1"][0] - 2) < 1e-6 and abs(by_id["DEC-2"][0] - 3) < 1e-6
     # created directly in In Progress (09:00), paused 10:00
-    i = issue("DEC-1", ("2026-10-26T07:00:00Z", ACTIVE, "Paused"), created="2026-10-26T06:00:00Z")
-    assert abs(hours(i)["DEC-1"][0] - 1) < 1e-6
+    test_issue = issue("DEC-1", ("2026-10-26T07:00:00Z", ACTIVE, "Paused"), created="2026-10-26T06:00:00Z")
+    assert abs(hours(test_issue)["DEC-1"][0] - 1) < 1e-6
     # latest ⏱ comment overrides the timer
-    i = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Done"),
-              logs=[("2026-10-26T09:00:00Z", "⏱ 3h — x"), ("2026-10-26T10:00:00Z", "⏱ 1,5h — fix")])
-    assert hours(i)["DEC-1"] == (1.5, "comment")
+    test_issue = issue(
+        "DEC-1",
+        ("2026-10-26T06:00:00Z", "Todo", ACTIVE),
+        ("2026-10-26T08:00:00Z", ACTIVE, "Done"),
+        logs=[("2026-10-26T09:00:00Z", "⏱ 3h — x"), ("2026-10-26T10:00:00Z", "⏱ 1,5h — fix")],
+    )
+    assert hours(test_issue)["DEC-1"] == (1.5, "comment")
     # Done but never In Progress: estimate fallback; not Done: 0
-    i = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", "Done"), state=("Done", "completed"), est=3)
-    assert hours(i)["DEC-1"] == (3.0, "estimate")
-    i["state"] = {"name": "Todo", "type": "unstarted"}
-    assert hours(i)["DEC-1"] == (0.0, "-")
+    test_issue = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", "Done"), state=("Done", "completed"), est=3)
+    assert hours(test_issue)["DEC-1"] == (3.0, "estimate")
+    test_issue["state"] = {"name": "Todo", "type": "unstarted"}
+    assert hours(test_issue)["DEC-1"] == (0.0, "-")
     # label 30dk: plan is 0.5 h, also as the Done fallback; other labels change nothing
-    i = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", "Done"), state=("Done", "completed"), est=1, labels=["30dk"])
-    assert planned(i) == 0.5 and hours(i)["DEC-1"] == (0.5, "estimate")
+    test_issue = issue(
+        "DEC-1", ("2026-10-26T06:00:00Z", "Todo", "Done"), state=("Done", "completed"), est=1, labels=["30dk"]
+    )
+    assert planned(test_issue) == 0.5 and hours(test_issue)["DEC-1"] == (0.5, "estimate")
     assert planned(issue("DEC-1", est=1, labels=["teknik-lider"])) == 1
     # the label never touches measured time
-    i = issue("DEC-1", ("2026-10-26T06:00:00Z", "Todo", ACTIVE), ("2026-10-26T08:00:00Z", ACTIVE, "Paused"), est=1, labels=["30dk"])
-    assert abs(hours(i)["DEC-1"][0] - 2) < 1e-6
+    test_issue = issue(
+        "DEC-1",
+        ("2026-10-26T06:00:00Z", "Todo", ACTIVE),
+        ("2026-10-26T08:00:00Z", ACTIVE, "Paused"),
+        est=1,
+        labels=["30dk"],
+    )
+    assert abs(hours(test_issue)["DEC-1"][0] - 2) < 1e-6
     # still running today, started 12:00 Bucharest, now 14:00
-    i = issue("DEC-1", ("2026-10-30T10:00:00Z", "Todo", ACTIVE))
-    rows, flags = compute([i], now)
+    test_issue = issue("DEC-1", ("2026-10-30T10:00:00Z", "Todo", ACTIVE))
+    rows, flags = compute([test_issue], now)
     assert abs(rows[0][1] - 2) < 1e-6 and flags["running"] == ["DEC-1"]
     # DST: 24 Oct is still UTC+3, so 19:00Z = 22:00 local and the 23:00 cut gives 1 h; 26 Oct is UTC+2
-    assert (TZ.utcoffset(datetime(2026, 10, 24, 12)), TZ.utcoffset(datetime(2026, 10, 26, 12))) == (timedelta(hours=3), timedelta(hours=2))
-    assert datetime(2026, 7, 1, 6, tzinfo=utc).astimezone(TZ).hour == 9 and datetime(2026, 12, 1, 6, tzinfo=utc).astimezone(TZ).hour == 8
-    i = issue("DEC-1", ("2026-10-24T19:00:00Z", "Todo", ACTIVE), ("2026-10-24T21:00:00Z", ACTIVE, "Paused"))
-    assert abs(hours(i)["DEC-1"][0] - 1) < 1e-6
+    assert (TZ.utcoffset(datetime(2026, 10, 24, 12)), TZ.utcoffset(datetime(2026, 10, 26, 12))) == (
+        timedelta(hours=3),
+        timedelta(hours=2),
+    )
+    assert (
+        datetime(2026, 7, 1, 6, tzinfo=utc).astimezone(TZ).hour == 9
+        and datetime(2026, 12, 1, 6, tzinfo=utc).astimezone(TZ).hour == 8
+    )
+    test_issue = issue("DEC-1", ("2026-10-24T19:00:00Z", "Todo", ACTIVE), ("2026-10-24T21:00:00Z", ACTIVE, "Paused"))
+    assert abs(hours(test_issue)["DEC-1"][0] - 1) < 1e-6
     print("ok")
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--cycle", type=int, default=1)
-    ap.add_argument("--test", action="store_true")
-    args = ap.parse_args()
+def main():
+    """Command line entry: print the hours table of one cycle, or run the self-check."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cycle", type=int, default=1)
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if args.test:
-        test()
-        sys.exit()
+        selftest()
+        return
     load_env()
     key = os.environ.get("LINEAR_API_KEY")
     if not key:
         sys.exit("Set LINEAR_API_KEY in .env (see .env.example)")
     report(fetch_issues(key, args.cycle), datetime.now(timezone.utc))
+
+
+if __name__ == "__main__":
+    main()

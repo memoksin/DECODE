@@ -2,7 +2,7 @@
 
 Projenin gidişatını anlamak için incelenecek konular. Bulgular her maddenin altına not edilir.
 
-Kaynak: [Proposal.md](../marker_out/Proposal/Proposal.md)
+Kaynak: [Proposal.md](proposal/proposal.md)
 
 ## 0. İlk Toplantı Hazırlığı (8 Ekim 2026)
 

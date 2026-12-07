@@ -1,6 +1,6 @@
 # 1.2, 1.4.1, 2.1 — MiroTalk güncellemesi (bekliyor)
 
-Durum: hocaya sorulacak (26 Ekim). Cevap gelince seçilen seçeneğe göre `1.1-1.2.md`, `1.4.1-2.1.md` ve `context-diagram.puml` güncellenir. Kontrol listesi: [dec-20-tutarlilik-listesi.md](dec-20-tutarlilik-listesi.md).
+Durum: hocaya sorulacak (26 Ekim). Cevap gelince seçilen seçeneğe göre `1.1-1.2.md`, `1.4.1-2.1.md` ve `context-diagram.drawio` güncellenir. Kontrol listesi: [dec-20-tutarlilik-listesi.md](dec-20-tutarlilik-listesi.md).
 
 ## Hocaya soru
 

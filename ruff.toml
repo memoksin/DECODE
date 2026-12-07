@@ -1,0 +1,17 @@
+# Python lint + format for DECODE. New rules: Mehmet decides.
+# Default rules change between Ruff minor versions: everyone (VS Code extension, uvx) on 0.17.x
+required-version = ">=0.17.6,<0.18"
+line-length = 120
+target-version = "py310"
+extend-exclude = ["app/mirotalk"]
+
+[lint]
+# I imports, B bugbear, UP pyupgrade, N naming, C90 complexity, D docstrings on every module and function
+extend-select = ["I", "B", "UP", "N", "C90", "D"]
+
+[lint.mccabe]
+# Branching, not length: a long function that does one thing is fine
+max-complexity = 10
+
+[lint.pydocstyle]
+convention = "google"

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Agent inbox: prints this user's new Linear mentions and assignments, each one once.
+
 Runs as a hook: SessionStart (--session) and UserPromptSubmit (at most every 5 min).
 Prints nothing if there is nothing new, no key, or the request fails.
 Needs the user's own LINEAR_API_KEY in .env (notifications are per user).
-Self-check: python3 .claude/hooks/inbox.py --test"""
+Self-check: python3 .claude/hooks/inbox.py --test
+"""
+
 import contextlib
 import io
 import json
@@ -22,7 +25,7 @@ THROTTLE = 300
 LOCK_MAX_AGE = 30
 MAX_MESSAGES = 10
 MAX_CHARS = 400
-WANTED = re.compile(r"mention|assigned", re.I)
+WANTED = re.compile(r"mention|assigned", re.IGNORECASE)
 
 QUERY = """
 query($since: DateTimeOrDuration!) {
@@ -37,6 +40,7 @@ query($since: DateTimeOrDuration!) {
 
 
 def api_key():
+    """LINEAR_API_KEY from the environment or the repo .env, else None."""
     key = os.environ.get("LINEAR_API_KEY")
     env = ROOT / ".env"
     if key or not env.exists():
@@ -49,6 +53,7 @@ def api_key():
 
 
 def fetch(key, since):
+    """Notification nodes created after `since` (ISO time) from the Linear API."""
     req = urllib.request.Request(
         "https://api.linear.app/graphql",
         data=json.dumps({"query": QUERY, "variables": {"since": since}}).encode(),
@@ -61,12 +66,19 @@ def fetch(key, since):
     return body["data"]["notifications"]["nodes"]
 
 
+def created_at(node):
+    """Sort key: creation time of a notification."""
+    return node["createdAt"]
+
+
 def select(nodes, since):
-    new = [n for n in nodes if WANTED.search(n["type"]) and n["createdAt"] > since]
-    return sorted(new, key=lambda n: n["createdAt"])[:MAX_MESSAGES]
+    """Oldest-first mentions/assignments newer than `since`, at most MAX_MESSAGES."""
+    new = [node for node in nodes if WANTED.search(node["type"]) and node["createdAt"] > since]
+    return sorted(new, key=created_at)[:MAX_MESSAGES]
 
 
 def render(node):
+    """One notification as text for the agent."""
     issue = node.get("issue") or {}
     actor = (node.get("actor") or {}).get("displayName", "?")
     comment = node.get("comment") or {}
@@ -77,14 +89,19 @@ def render(node):
 
 
 def state_dir():
+    """Folder for inbox state, inside the shared git dir (same for all worktrees)."""
     out = subprocess.run(
         ["git", "rev-parse", "--git-common-dir"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     return ROOT / out / "agent-inbox"
 
 
 def load(path):
+    """Saved state dict, empty when there is none yet."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -92,6 +109,7 @@ def load(path):
 
 
 def save(path, state):
+    """Write state atomically (temp file, then replace)."""
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(state), encoding="utf-8")
     os.replace(tmp, path)
@@ -116,6 +134,7 @@ def locked(folder):
 
 
 def check(folder, get_nodes, session, now):
+    """Print new messages once; `session` skips the throttle."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "state.json"
     with locked(folder) as owner:
@@ -139,6 +158,7 @@ def check(folder, get_nodes, session, now):
 
 
 def main():
+    """Hook entry point; never raises."""
     # Headless workers (claude -p) must not use up messages meant for the person.
     if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
         return
@@ -148,11 +168,15 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         check(state_dir(), lambda since: fetch(key, since), "--session" in sys.argv, time.time())
-    except Exception as e:  # a broken inbox must never block the user's prompt
-        print(f"inbox.py: {e}", file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        # A broken inbox must never block the user's prompt. URLError is an OSError,
+        # JSONDecodeError a ValueError; KeyError/TypeError cover an unexpected API shape.
+        print(f"inbox.py: {error}", file=sys.stderr)
 
 
 def test():
+    """Self-check with fake notifications in a temp folder."""
+
     def note(minute, kind="issueCommentMention", body="soru"):
         return {
             "type": kind,
@@ -209,4 +233,7 @@ def test():
 
 
 if __name__ == "__main__":
-    test() if "--test" in sys.argv else main()
+    if "--test" in sys.argv:
+        test()
+    else:
+        main()

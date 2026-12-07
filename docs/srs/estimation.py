@@ -1,12 +1,16 @@
-"""SRS 3 Software Estimation (DEC-19, DEC-61). Run: python3 docs/srs/estimation.py
+"""SRS 3 Software Estimation (DEC-19, DEC-61).
+
+Run: python3 docs/srs/estimation.py   (--test: self-check of the COCOMO formulas)
 
 Only methods from CNG491 Lecture 3: FP -> LOC -> Basic COCOMO, Jones First-Order, analogy.
 """
+
+import argparse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "dec-59"))
-from fp import function_points  # noqa: E402
+from fp import function_points
 
 # UTFP of the items mostly done by ready code (MiroTalk room, upload, live status,
 # camera check, dataset import, STA trending paths), see docs/dec-61-fp-cocomo.md.
@@ -38,48 +42,65 @@ TEAM_SIZE, WEEKS, HOURS_PER_WEEK = 4, 28, 8.5  # 8.5 h from the Sprint 1 plan (1
 
 
 def loc_per_fp():
-    total = sum(s for _, s, _ in NEW_MODULES.values())
-    return sum(LOC_PER_FP[lang] * s / total for lang, s, _ in NEW_MODULES.values())
+    """Average LOC per FP, weighted by each language's share of the new SLOC."""
+    total_sloc = sum(sloc for _, sloc, _ in NEW_MODULES.values())
+    return sum(LOC_PER_FP[language] * sloc / total_sloc for language, sloc, _ in NEW_MODULES.values())
 
 
 def basic_cocomo(kdsi):
+    """Basic COCOMO, organic mode. Return (effort in person-months, schedule in months)."""
+    # Names a, b, c, d follow Boehm's formulas: effort = a * KDSI^b, schedule = c * effort^d.
     a, b, c, d = BASIC_ORGANIC
-    mm = a * kdsi**b
-    return mm, c * mm**d
+    effort = a * kdsi**b
+    return effort, c * effort**d
 
 
-def jones(atfp, exp):
-    return atfp ** (3 * exp) / 27, atfp**exp  # effort PM, schedule months
+def jones(atfp, exponent):
+    """Jones first-order estimate. Return (effort in person-months, schedule in months)."""
+    return atfp ** (3 * exponent) / 27, atfp**exponent
 
 
 def main():
+    """Print the FP, COCOMO, Jones and analogy estimates and the team capacity."""
     _, utfp, vaf, _ = function_points()
     lpf = loc_per_fp()
     print(f"LOC/FP (weighted by analogy share): {lpf:.2f}")
-    for name, u in [("ready code counted", utfp), ("ready code not counted", utfp - READY_UTFP)]:
-        atfp = u * vaf
+    for name, unit_utfp in [("ready code counted", utfp), ("ready code not counted", utfp - READY_UTFP)]:
+        atfp = unit_utfp * vaf
         kdsi = atfp * lpf / 1000
         mm, tdev = basic_cocomo(kdsi)
-        print(f"\n{name}: UTFP {u}, ATFP {atfp:.1f}, {kdsi:.2f} KDSI")
+        print(f"\n{name}: UTFP {unit_utfp}, ATFP {atfp:.1f}, {kdsi:.2f} KDSI")
         print(f"  Basic COCOMO: {mm:.1f} PM, {mm * HOURS_PER_PM:.0f} h, {tdev:.1f} months")
-        for label, e in JONES_BUSINESS.items():
-            pm, months = jones(atfp, e)
-            print(f"  Jones {label} ({e}): {pm:.1f} PM, {pm * HOURS_PER_PM:.0f} h, {months:.1f} months")
+        for label, exponent in JONES_BUSINESS.items():
+            pm, months = jones(atfp, exponent)
+            print(f"  Jones {label} ({exponent}): {pm:.1f} PM, {pm * HOURS_PER_PM:.0f} h, {months:.1f} months")
 
-    new = sum(s for _, s, _ in NEW_MODULES.values())
+    new = sum(sloc for _, sloc, _ in NEW_MODULES.values())
     for name, sloc in [("MiroTalk counted", new + MIROTALK_SLOC), ("MiroTalk not counted", new)]:
         mm, tdev = basic_cocomo(sloc / 1000)
         print(f"\nAnalogy, {name}: {sloc} SLOC -> {mm:.1f} PM, {mm * HOURS_PER_PM:.0f} h, {tdev:.1f} months")
 
     hours = TEAM_SIZE * WEEKS * HOURS_PER_WEEK
-    print(f"\nCapacity: {TEAM_SIZE} x {WEEKS} weeks x {HOURS_PER_WEEK} h = {hours:.0f} h = {hours / HOURS_PER_PM:.1f} PM")
+    print(
+        f"\nCapacity: {TEAM_SIZE} x {WEEKS} weeks x {HOURS_PER_WEEK} h = {hours:.0f} h = {hours / HOURS_PER_PM:.1f} PM"
+    )
 
 
-if __name__ == "__main__":
+def selftest():
+    """Check Basic COCOMO against two published examples."""
     # Boehm organic example: 32 KDSI -> ~91 PM, ~14 months
     mm, tdev = basic_cocomo(32)
     assert 90 < mm < 92 and 13.5 < tdev < 14.5, (mm, tdev)
     # Slide 47 example: 350 ATFP x 128 LOC/FP (C) = 44.8 KDSI
     mm, tdev = basic_cocomo(350 * 128 / 1000)
     assert 130 < mm < 132 and 15.5 < tdev < 16.5, (mm, tdev)
-    main()
+    print("ok: Basic COCOMO examples")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true")
+    if parser.parse_args().test:
+        selftest()
+    else:
+        main()
