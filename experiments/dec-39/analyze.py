@@ -303,11 +303,20 @@ def evaluate(rows, meta, diag_in=None):
 
 
 def load_meta(video):
-    """Read the pilot.html JSON that sits next to the video."""
+    """Read the pilot.html JSON that sits next to the video.
+
+    Only shown-point events (calib/eval, with fx/fy) stay in meta["events"]. The DEC-115 head-movement
+    mode also logs instruction and look-away windows; they go to meta["screen_events"], so every reader
+    of meta["events"] keeps working unchanged.
+    """
     meta_path = video.with_suffix(".json")
     if not meta_path.exists():
         sys.exit(f"missing {meta_path.name} next to the video")
-    return json.loads(meta_path.read_text(encoding="utf-8-sig"))
+    meta = json.loads(meta_path.read_text(encoding="utf-8-sig"))
+    all_events = meta.get("events", [])
+    meta["events"] = [event for event in all_events if "fx" in event]
+    meta["screen_events"] = [event for event in all_events if "fx" not in event]
+    return meta
 
 
 def point_at(events, time_ms):
@@ -565,9 +574,28 @@ def check_eval_error(rows, predictions):
         print(f"ok {model}: eval median {median_error:.1f} px")
 
 
+def check_load_meta_split():
+    """load_meta keeps only shown-point events in "events" (DEC-115 instruction windows go aside)."""
+    import tempfile
+
+    events = [
+        {"set": "calib", "fx": 0.1, "fy": 0.1, "use_from_ms": 500, "offset_ms": 2000},
+        {"set": "instr", "move": "closer", "onset_ms": 2000, "offset_ms": 6000},
+        {"set": "away", "move": "away-left", "onset_ms": 6000, "offset_ms": 14000},
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+        video = Path(folder) / "pilot-test.webm"
+        video.with_suffix(".json").write_text(json.dumps({"events": events}), encoding="utf-8")
+        meta = load_meta(video)
+    assert [event["set"] for event in meta["events"]] == ["calib"], meta["events"]
+    assert [event["set"] for event in meta["screen_events"]] == ["instr", "away"]
+    assert point_at(meta["events"], 3000) is None
+
+
 def selftest():
     """Check the maths on synthetic data: fit quality, held-out eval, blinks, missing faces."""
     rng = np.random.default_rng(39)
+    check_load_meta_split()
     # px_to_deg: 1 cm off-centre at 60 cm, 40 px/cm -> atan(1/60) = 0.955 deg
     angle = px_to_deg(np.array([[1040.0, 500.0]]), np.array([[1000.0, 500.0]]), 40, 60, np.array([1000.0, 500.0]))
     assert abs(angle[0] - math.degrees(math.atan(1 / 60))) < 1e-6, angle

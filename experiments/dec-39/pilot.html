@@ -26,6 +26,8 @@
     border-radius: 50%; background: var(--accent); }
   #count { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     font-size: 64px; font-weight: 700; display: none; }
+  #instr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%;
+    text-align: center; font-size: 40px; font-weight: 700; white-space: pre-line; display: none; }
 </style>
 </head>
 <body>
@@ -43,6 +45,9 @@
     <div><label for="light">Işık</label>
       <select id="light"><option value="">seç</option><option>normal oda ışığı</option><option>loş</option><option>gün ışığı</option></select></div>
   </div>
+  <label for="mode">Mod</label>
+  <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
+    <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option></select>
   <label for="note">Not (kamera konumu, ekran ölçeği vb.)</label><input id="note">
   <button id="camBtn">1. Kamerayı aç</button>
   <video id="preview" autoplay muted playsinline></video>
@@ -50,11 +55,26 @@
   <button id="startBtn" disabled>2. Kaydı başlat (tam ekran)</button>
   <div id="msg"></div>
 </div>
-<div id="stage"><div id="dot"></div><div id="count"></div></div>
+<div id="stage"><div id="dot"></div><div id="count"></div><div id="instr"></div></div>
 
 <script>
 "use strict";
 const DOT_MS = 2000, DISCARD_MS = 500, COUNTDOWN = 3, SEED = 39, ROUNDS = 2;
+// DEC-115 head-movement mode: calibration only in round 1 (head still); later rounds are eval only,
+// each after an on-screen instruction. INSTR_MS gives time to move before the first dot.
+const INSTR_MS = 4000, AWAY_MS = 8000;
+const HEAD_ROUNDS = [
+  { move: "still", text: "" },
+  { move: "lean-left", text: "Sola yaslan ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "closer", text: "Ekrana yaklaş ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "farther", text: "Ekrandan uzaklaş ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "turn-right", text: "Başını hafifçe sağa çevir ve öyle kal.\nGözünle noktaları takip et." },
+];
+// Off-screen check: no dot, the person looks away from the screen; tests "outside the panel" detection
+const AWAY = [
+  { move: "away-left", text: "Başını sola çevir, ekranın dışına bak.\nSes gelince geri dön." },
+  { move: "away-right", text: "Başını sağa çevir, ekranın dışına bak.\nSes gelince geri dön." },
+];
 const CALIB = [];
 for (const y of [0.1, 0.5, 0.9]) for (const x of [0.1, 0.5, 0.9]) CALIB.push([x, y]);
 const EVAL = [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7],
@@ -73,7 +93,26 @@ function shuffled(arr, seed) { const r = mulberry32(seed), a = arr.slice();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const now = () => performance.now() - t0;
 
+function headSchedule() {
+  const s = [];
+  HEAD_ROUNDS.forEach((step, index) => {
+    const r = index + 1;
+    if (step.text) s.push({ round: r, set: "instr", move: step.move, text: step.text });
+    if (r === 1) CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1], move: step.move }));
+    shuffled(EVAL.map((p, i) => ({ p, i })), SEED + r)
+      .forEach(({ p, i }) => s.push({ round: r, set: "eval", idx: i, fx: p[0], fy: p[1], move: step.move }));
+  });
+  AWAY.forEach(step => s.push({ round: HEAD_ROUNDS.length + 1, set: "away", move: step.move, text: step.text }));
+  return s;
+}
+
+function beep() {
+  const audio = new AudioContext(), osc = audio.createOscillator();
+  osc.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + 0.2);
+}
+
 function schedule() {
+  if ($("mode").value === "head") return headSchedule();
   const s = [];
   for (let r = 1; r <= ROUNDS; r++) {
     CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1] }));
@@ -114,10 +153,10 @@ function showDot(fx, fy) { const d = $("dot");
 
 async function run() {
   const meta = {
-    issue: "DEC-39", version: 1, created: new Date().toISOString(),
+    issue: "DEC-39", version: 2, mode: $("mode").value, created: new Date().toISOString(),
     who: $("who").value, distance_cm: +$("dist").value || null,
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
-    params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS },
+    params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
   const missing = ["who", "dist", "glasses", "light"].filter(k => !$(k).value);
   if (missing.length && !confirm("Boş alanlar var: " + missing.join(", ") + ". Yine de başlansın mı?")) return;
@@ -147,6 +186,17 @@ async function run() {
 
   for (const p of schedule()) {
     if (aborted) break;
+    if (p.set === "instr" || p.set === "away") {
+      // instruction text alone on screen; recorded as an event so analysis can skip these windows
+      $("dot").style.display = "none";
+      const instr = $("instr"); instr.textContent = p.text; instr.style.display = "block";
+      const on = now();
+      await sleep(p.set === "away" ? AWAY_MS : INSTR_MS);
+      instr.style.display = "none";
+      if (p.set === "away") beep();
+      events.push({ ...p, onset_ms: +on.toFixed(1), offset_ms: +now().toFixed(1) });
+      continue;
+    }
     showDot(p.fx, p.fy);
     const on = now();
     await sleep(DOT_MS);
