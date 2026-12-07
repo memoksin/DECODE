@@ -1,0 +1,73 @@
+# DEC-87 — Kod seçimi ve gruplar (Peitek 2022)
+
+Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code A/B): Sude, 7 Aralık 2026.
+
+## Sonuç
+
+- **Code A: `LengthOfLast`** — 747×435 px, 27 dolu satır. Atlamadan okuyan: 19 experienced / 18 novice.
+- **Code B: `Palindrome`** — 791×210 px, 13 dolu satır. Atlamadan okuyan: 18 experienced / 18 novice.
+- Gruplar: `yearsOfProgramming` medyanı **6,0 yıl**. 6'dan fazla → experienced (**19 kişi**), diğerleri → novice (**20 kişi**). Toplam 39 katılımcı.
+- Dataset'te hazır experienced/novice klasörü **yok** (DEC-87 açıklamasındaki "iki klasör, 19+19" veride bulunmadı). Gruplar `ProgrammingExperience.csv` anketinden kuruldu.
+- Herkes 32 kodun hepsini okumadı: 39 kişinin 22'si 16–30 kod okudu (oturum süresi bitti). Bu yüzden kodlar arasında gerçek bir sayı farkı var.
+- Koordinatlar (DEC-87 madde 3): bakış noktası ekranın **0–1 normalize** konumu (Tobii "display area"). Ekran 1920×1080. Kod görüntüsü ekran ortasında, **1:1 piksel** (PsychoPy `units='pix'`, `pos=(0,0)`). Dönüşüm: `x_kod = x·1920 − (960 − genişlik/2)`, `y_kod = y·1080 − (540 − yükseklik/2)`. Dataset'te satır/kelime koordinatı **yok**; satır sınırları görüntüden çıkarılmalı.
+
+## Yöntem
+
+1. Veri: OSF `4hjbd`, klasör `raw_data/` (7 Aralık 2026'da indirildi). Yalnızca küçük dosyalar: `ProgrammingExperience.csv`, `Demographics.csv`, her katılımcının PsychoPy kaydı `<id>_test_<tarih>.csv`. Göz verisi (`experiment_data.csv`) yalnızca Participant01 için incelendi; EEG (`.fif`) indirilmedi.
+2. Gruplar: 39 katılımcının `yearsOfProgramming` medyanı; medyandan büyük → experienced.
+3. Geçerli deneme: kod ekranda gösterilmiş ve cevap "Skipped" değil.
+4. Kod puanı = min(experienced geçerli, novice geçerli). Eşitlikte: toplam geçerli, sonra medyan okuma süresi (kodun ekrana gelişinden input ekranına kadar).
+5. Script: `experiments/dec-87/select_code.py` (stdlib, `--test` öz-kontrolü). Çıktı: `experiments/dec-87/ranking.csv` (yalnızca sayılar, kişisel veri yok).
+   ```
+   python3 experiments/dec-87/select_code.py <raw_data klasörü> experiments/dec-87/ranking.csv
+   ```
+6. Kaynak kod ve görüntü boyutları: GitHub `brains-on-code/NoviceVsExpert`, commit `4e99950` (2 Mart 2026), `CodeSnippets/Source`, `CodeSnippets/Snippets`.
+
+## Ölçümler
+
+İlk 7 ve son 4 kod (tamamı `experiments/dec-87/ranking.csv`):
+
+| Kod | Gördü (E/N) | Atlamadı (E/N) | Puan | Medyan okuma (sn) |
+|---|---|---|---|---|
+| **LengthOfLast** | 19/19 | 19/18 | **18** | 63,0 |
+| **Palindrome** | 18/18 | 18/18 | **18** | 25,1 |
+| InsertSort | 18/18 | 18/17 | 17 | 60,4 |
+| ArrayAverage | 19/18 | 17/17 | 17 | 25,3 |
+| Power | 16/19 | 16/19 | 16 | 32,5 |
+| DumpSorting | 18/17 | 18/16 | 16 | 56,6 |
+| CheckIfLettersOnly | 16/18 | 16/18 | 16 | 30,7 |
+| … | | | | |
+| SiebDesEratosthenes | 19/15 | 17/10 | 10 | 98,8 |
+| BinomialCoefficient | 17/16 | 8/8 | 8 | 71,1 |
+| RabbitTortoise | 18/17 | 9/7 | 7 | 89,2 |
+| Ackerman | 19/17 | 6/14 | 6 | 88,4 |
+
+- Duyarlılık: grup ölçütü `yearsOfJava` medyanı (3 yıl, 19/20) alınınca da ilk iki kod aynı (LengthOfLast 18/19, Palindrome 18/18).
+- Participant01 göz verisi: 1.018.345 örnek, 4.073,5 sn, örnek arası 4 ms (~250 Hz). En az bir göz geçerli %98,1, iki göz %96,6.
+- PsychoPy 2021.1.4, ekran yenileme ~60 Hz (PsychoPy kaydından).
+
+## Sınırlamalar
+
+- Sonuç makineye/sisteme bağlı değil: sayım saf Python, aynı girdi aynı çıktıyı verir.
+- Sayım, "kodu gördü ve atlamadı" ölçütüne dayanır; her denemenin **göz verisi kalitesi** henüz kontrol edilmedi. Göz verisini kodlara bölmek için zaman işaretleri EEG `.fif` dosyalarında (yazarların `dataEvaluation/utils/preparers.py` kodu). Seçilen iki kod için bu kontrol ayrıca yapılmalı.
+- Grup sınırı kendi seçimimiz (medyan); dataset'in hazır etiketi yok. Yıl sayısı kendi beyanı.
+- Kimlik tutarsızlığı: `Participant46` klasöründeki kayıt `048_test_...`, ankette 46 var, 48 yok → 46 kabul edildi. `Participant18` klasöründeki kayıt `019_test_...` ve ankette 19 var → 19 kabul edildi.
+- 15 katılımcının son denemesinde PsychoPy `participant` alanını boş bırakmış (oturum süre dolunca kapanmış). Bu denemeler tam (okundu + cevaplandı); kimlik dosyanın diğer satırlarından alındı.
+- Göz takipçisi modeli doğrulanmadı (veri biçimi Tobii Pro SDK'sı ile uyumlu; model "not recorded").
+- Palindrome kısa ve geniş (210 px yükseklik): 3×3 grid'de her satır bandına 4–5 kod satırı düşer.
+
+## Todo
+
+- [ ] Seçilen iki kod için göz verisi kalitesi: `.fif` olay zamanları + geçerli örnek oranı (DEC-87 / DEC-104).
+- [ ] 3×3 grid koordinatları (DEC-64): LengthOfLast 747×435, Palindrome 791×210.
+- [ ] Final rapor dataset ve grup yöntemi metni (DEC-100) bu dosyadan alınır.
+
+## SRS için cümle
+
+> We used the eye-tracking data of Peitek et al. (2022), in which 39 programmers read up to 32 Java snippets. We split participants at the median of their self-reported years of programming (6 years; 19 experienced, 20 novice) and chose the two snippets read without skipping by the most participants in both groups, LengthOfLast (19/18) and Palindrome (18/18), because each snippet needs a novice and an experienced trending path and the smaller group limits both.
+
+## Kaynaklar
+
+1. Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of ESEC/FSE 2022*. ACM. https://doi.org/10.1145/3540250.3549084
+2. Peitek, N., et al. (2022). *NoviceVsExpert* [Replication package]. GitHub. https://github.com/brains-on-code/NoviceVsExpert (commit 4e99950, 2 Mar 2026). CC BY-SA 4.0
+3. Peitek, N., et al. (2022). *Raw data* [Data set]. OSF. https://osf.io/4hjbd (indirme: 7 Aralık 2026)
