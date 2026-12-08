@@ -9,7 +9,8 @@ A trial counts when the snippet was shown and the answer was not "Skipped".
 Score of a snippet = min(experienced count, novice count); ties: total count, then median
 reading time (code on screen until the input screen appears).
 
-Run:  python3 experiments/dec-87/select_code.py <raw_data folder> [out.csv]
+Run:  python3 experiments/dec-87/select_code.py <raw_data folder> [output folder]
+Outputs (counts and anonymous participant ids only): ranking.csv, groups.csv, code_participants.csv
 Self-check: python3 experiments/dec-87/select_code.py --test
 """
 
@@ -88,25 +89,60 @@ def self_test():
     assert [r[0] for r in rows] == ["A", "B", "C"], rows
     assert rows[0][5] == 2 and rows[1][5] == 1 and rows[1][3] == 1
     assert ID_FIX.get(48) == 46
+    lists = participant_rows(trials, {1: 1, 2: 2, 3: 8, 4: 9}, experienced, ("A", "B"))
+    assert [(r[0], r[2], r[3]) for r in lists][:4] == [
+        ("A", 1, "novice"),
+        ("A", 2, "novice"),
+        ("A", 3, "experienced"),
+        ("A", 4, "experienced"),
+    ]
+    assert all(r[2] != 4 for r in lists if r[0] == "B"), "skipped trial must not be listed"
     print("ok")
 
 
-def main(folder, out=None):
-    """Print the ranking and optionally write it as CSV (counts only, no personal data)."""
+CHOSEN = ("LengthOfLast", "Palindrome")  # Code A, Code B (Sude, 7 Dec 2026)
+
+
+def participant_rows(trials, experience, experienced, snippets=CHOSEN):
+    """One row per participant who read a chosen snippet without skipping."""
+    rows = []
+    for code, name in zip("AB", snippets, strict=True):
+        for pid, (seconds, answer) in sorted(trials[name].items()):
+            if answer == "Skipped":
+                continue
+            group = "experienced" if pid in experienced else "novice"
+            rows.append([code, name, pid, group, experience[pid], answer, round(seconds, 1)])
+    return rows
+
+
+def main(folder, outdir=None):
+    """Print the ranking; with outdir write ranking.csv, groups.csv and code_participants.csv."""
     experience = read_experience(os.path.join(folder, "ProgrammingExperience.csv"))
-    logs = [p for p in glob.glob(os.path.join(folder, "**", "*_test_*.csv"), recursive=True)]
+    logs = list(glob.glob(os.path.join(folder, "**", "*_test_*.csv"), recursive=True))
     trials = read_trials(logs)
     pids = sorted({p for t in trials.values() for p in t})
     experienced, novice, median = split_groups(experience, pids)
     print(f"participants {len(pids)}, median yearsOfProgramming {median}")
     print(f"experienced (> median) {len(experienced)}, novice {len(novice)}")
-    header = ["snippet", "seen_exp", "seen_nov", "kept_exp", "kept_nov", "score", "median_s"]
     rows = rank(trials, experienced, novice)
     for r in rows:
         print(*r, sep="\t", flush=True)
-    if out:
-        with open(out, "w", newline="", encoding="utf-8") as fh:
-            csv.writer(fh).writerows([header, *rows])
+    if not outdir:
+        return
+    tables = {
+        "ranking.csv": [["snippet", "seen_exp", "seen_nov", "kept_exp", "kept_nov", "score", "median_s"], *rows],
+        "groups.csv": [
+            ["participant", "years_of_programming", "group"],
+            *[[p, experience[p], "experienced" if p in experienced else "novice"] for p in pids],
+        ],
+        "code_participants.csv": [
+            ["code", "snippet", "participant", "group", "years_of_programming", "answer", "reading_s"],
+            *participant_rows(trials, experience, experienced),
+        ],
+    }
+    for name, table in tables.items():
+        with open(os.path.join(outdir, name), "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows(table)
 
 
 if __name__ == "__main__":

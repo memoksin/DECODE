@@ -17,10 +17,14 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 2. Gruplar: 39 katılımcının `yearsOfProgramming` medyanı; medyandan büyük → experienced.
 3. Geçerli deneme: kod ekranda gösterilmiş ve cevap "Skipped" değil.
 4. Kod puanı = min(experienced geçerli, novice geçerli). Eşitlikte: toplam geçerli, sonra medyan okuma süresi (kodun ekrana gelişinden input ekranına kadar).
-5. Script: `experiments/dec-87/select_code.py` (stdlib, `--test` öz-kontrolü). Çıktı: `experiments/dec-87/ranking.csv` (yalnızca sayılar, kişisel veri yok).
+5. Script: `experiments/dec-87/select_code.py` (stdlib, `--test` öz-kontrolü). Çıktılar (yalnızca anonim katılımcı numaraları ve sayılar):
+   - `experiments/dec-87/ranking.csv`: 32 kodun sıralaması.
+   - `experiments/dec-87/groups.csv`: 39 katılımcı, programlama yılı, grup.
+   - `experiments/dec-87/code_participants.csv`: Code A/B'yi atlamadan okuyan her katılımcı (kod, grup, cevap, okuma süresi). DEC-104 bu listeyi kullanır.
    ```
-   python3 experiments/dec-87/select_code.py <raw_data klasörü> experiments/dec-87/ranking.csv
+   python3 experiments/dec-87/select_code.py <raw_data klasörü> experiments/dec-87
    ```
+   Katılımcı numarası = anket numarası. OSF klasörü genelde `ParticipantNN` (NN = numara); iki istisna: 19 → `Participant18`, 46 → `Participant46` (kayıt adı `048_test_...`).
 6. Kaynak kod ve görüntü boyutları: GitHub `brains-on-code/NoviceVsExpert`, commit `4e99950` (2 Mart 2026), `CodeSnippets/Source`, `CodeSnippets/Snippets`.
 
 ## Ölçümler
@@ -58,6 +62,9 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 
 ## Todo
 
+- [x] Code A/B katılımcı listesi grup başına (`code_participants.csv`, 8 Aralık 2026).
+- [ ] Göz verisini koda bölme: `.fif` olay zamanları (sonra bakılacak, Sude 8 Aralık).
+- [ ] Fixation tespiti kimde? Mehmet'e soruldu (8 Aralık).
 - [ ] Seçilen iki kod için göz verisi kalitesi: `.fif` olay zamanları + geçerli örnek oranı (DEC-87 / DEC-104).
 - [ ] 3×3 grid koordinatları (DEC-64): LengthOfLast 747×435, Palindrome 791×210.
 - [ ] Final rapor dataset ve grup yöntemi metni (DEC-100) bu dosyadan alınır.
