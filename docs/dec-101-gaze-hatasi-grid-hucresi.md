@@ -4,11 +4,11 @@ Durum: hesap yapıldı (9 Aralık 2026, İrem + agent). Grid ekranın tamamına 
 
 ## Sonuç
 
-- **L2CS için evet, grid ekranın tamamını kaplıyorsa hata hücreden küçük.** Pilot ekranında (HP 15.6", 60 cm) bir 3×3 hücre **10,9° × 6,2°**. L2CS hatası 0,9°–2,2°, yani hücre yüksekliğinin %15–36'sı. Hata hiçbir durumda yarım hücreyi geçmiyor, bu yüzden fixation en fazla **1 komşu hücreye** kayabilir.
+- **L2CS için evet, grid ekranın tamamını kaplıyorsa hata hücreden küçük.** Pilot ekranında (HP 15.6", 60 cm) bir 3×3 hücre **10,9° × 6,2°**. L2CS hatası 0,9°–2,2°, yani hücre yüksekliğinin %15–36'sı. AOI eşlemesi fixation'larla yapılacağı için geçerli değer DEC-84'ün fixation hatası: **1,8–2,2°** (hücre yüksekliğinin %29–36'sı). Hata hiçbir durumda yarım hücreyi geçmiyor, bu yüzden fixation en fazla **1 komşu hücreye** kayabilir.
 - **Kayma yalnızca sınıra yakın fixation'larda olur.** Hücre ortasındaki fixation'lar doğru hücrede kalır. DEC-84'teki ölçüm de bunu gösteriyor: 16 gösterimin 12–13'ü doğru hücreye düştü, kaçanlar sınıra %3,3 uzaklıktaki noktalardı.
 - **MediaPipe yetmez:** 3,4° hata, hücre yüksekliğinin yarısından büyük (0,55). Orta hücrede bile güvenli alan kalmıyor.
 - **Asıl risk kod panelinin boyutu.** Grid ekranın yarısına (her iki yönde %50) kurulursa hücre 5,5° × 3,1° olur. O zaman DEC-84'ün fixation hatası (1,8–2,2°) yarım hücreyi geçer. L2CS fixation hatası için kod paneli ekranın en az **%60–75'i** olmalı.
-- **Grid kararı şimdilik değişmez.** Ama DEC-64'teki kod paneli ekranın %60'ından küçükse ekip bunu tekrar konuşmalı.
+- **Karar (şartlı):** 3×3 grid, kod paneli ekranın en az **%60**'ı olursa yeterli. SRS taslağında DECODE, MiroTalk içinde kameraların yanında bir yan panel olarak çizildi (`docs/srs/srs-1.4.1.2-taslak.md`). Böyle dar bir panelde hata yarım hücreyi geçebilir. Bu yüzden kod paneli boyutu DEC-83 (Code View) tasarımının girdisi. Panel %60'tan küçük kalırsa grid kararı (DEC-110) tekrar konuşulmalı.
 
 ## Yöntem
 
@@ -61,9 +61,10 @@ Hatanın yarım hücreden küçük kaldığı en küçük kod paneli (ekranın o
 ## Todo
 
 - [x] DEC-39 ve DEC-84 hatalarını al, hücre boyutunu dereceye çevir, yan yana yaz.
+- [ ] DEC-83'te kod panelini en az ekranın %60'ı olacak şekilde tasarla.
 - [ ] DEC-64 gelince kod panelinin gerçek boyutuyla tabloyu güncelle (`cell_size.py` içinde panel oranı).
 - [ ] Panel ekranın %60'ından küçükse ekibe haber ver: grid kararı (DEC-110: 2×2 / 3×3 / 4×4) etkilenir.
 
 ## SRS için cümle
 
-Pilot ekranında (15.6", ~60 cm) ekranın tamamına kurulan 3×3 grid'in bir hücresi 10,9° × 6,2° görüş açısına denk gelir. L2CS-Net'in ölçülen hatası (0,9°–2,2°) hücre yüksekliğinin %15–36'sı olduğu için bir fixation en fazla komşu hücreye kayabilir ve bu yalnızca hücre sınırına yakın fixation'larda olur. MediaPipe'ın hatası (3,4°) ise yarım hücreden büyüktür.
+Pilot ekranında (15.6", ~60 cm) ekranın tamamına kurulan 3×3 grid'in bir hücresi 10,9° × 6,2° görüş açısına denk gelir. L2CS-Net'in ölçülen hatası (0,9°–2,2°) hücre yüksekliğinin %15–36'sı olduğu için bir fixation en fazla komşu hücreye kayabilir ve bu yalnızca hücre sınırına yakın fixation'larda olur. MediaPipe'ın hatası (3,4°) ise yarım hücreden büyüktür. Bu nedenle kod paneli ekranın en az %60'ını kaplamalıdır. (DEC-83 bitince "tasarlanmıştır" olarak güncellenecek.)
