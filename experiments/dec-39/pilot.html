@@ -27,14 +27,36 @@
   #count { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     font-size: 64px; font-weight: 700; display: none; }
   #instr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%;
-    text-align: center; font-size: 40px; font-weight: 700; white-space: pre-line; display: none; }
+    text-align: center; display: none; }
+  #instrText { font-size: 36px; font-weight: 700; white-space: pre-line; margin-top: 24px; }
+  #instrKey { font-size: 20px; color: var(--muted); margin-top: 20px; }
+  /* Small head figure that acts out the requested move; seen from the front, as in a mirror */
+  #head { position: relative; width: 90px; height: 110px; margin: 0 auto; border: 4px solid #111;
+    border-radius: 45% 45% 40% 40%; }
+  #head .eye { position: absolute; top: 40px; width: 12px; height: 12px; border-radius: 50%; background: #111; }
+  #head .eye.l { left: 20px; } #head .eye.r { right: 20px; }
+  #head .nose { position: absolute; top: 58px; left: 40px; width: 6px; height: 18px; background: #111; }
+  #head.still { animation: none; }
+  #head.lean-left { animation: leanLeft 2s ease-in-out infinite alternate; }
+  #head.closer { animation: closer 2s ease-in-out infinite alternate; }
+  #head.farther { animation: farther 2s ease-in-out infinite alternate; }
+  #head.turn-right .eye, #head.turn-right .nose { animation: turnRight 2s ease-in-out infinite alternate; }
+  #head.away-left .eye, #head.away-left .nose { animation: awayLeft 2s ease-in-out infinite alternate; }
+  #head.away-right .eye, #head.away-right .nose { animation: awayRight 2s ease-in-out infinite alternate; }
+  @keyframes leanLeft { to { transform: translateX(-70px) rotate(-8deg); } }
+  @keyframes closer { to { transform: scale(1.4); } }
+  @keyframes farther { to { transform: scale(0.65); } }
+  @keyframes turnRight { to { transform: translateX(12px); } }
+  @keyframes awayLeft { to { transform: translateX(-26px); } }
+  @keyframes awayRight { to { transform: translateX(26px); } }
 </style>
 </head>
 <body>
 <div id="setup">
   <h1>DEC-39 gaze pilot kaydı</h1>
-  <p>Ekranda sırayla noktalar çıkacak. Her noktanın ortasındaki kırmızıya bak, başını sabit tut.
-     Yaklaşık 80 sn sürer. Çıkmak için <b>Esc</b>.</p>
+  <p>Ekranda sırayla noktalar çıkacak. Her noktanın ortasındaki kırmızıya bak.
+     Standart mod: başını sabit tut (~80 sn). Baş hareketi modu: her turdan önce ekrandaki yönergeyi oku,
+     hazır olunca <b>Boşluk</b> tuşuna bas. Çıkmak için <b>Esc</b>.</p>
   <div class="row">
     <div><label for="who">Kayıt yapan</label><input id="who" placeholder="ör. İrem"></div>
     <div><label for="dist">Göz–ekran mesafesi (cm)</label><input id="dist" type="number" min="20" max="150" placeholder="60"></div>
@@ -55,16 +77,18 @@
   <button id="startBtn" disabled>2. Kaydı başlat (tam ekran)</button>
   <div id="msg"></div>
 </div>
-<div id="stage"><div id="dot"></div><div id="count"></div><div id="instr"></div></div>
+<div id="stage"><div id="dot"></div><div id="count"></div>
+  <div id="instr"><div id="head"><div class="eye l"></div><div class="eye r"></div><div class="nose"></div></div>
+    <div id="instrText"></div><div id="instrKey">Hazır olunca Boşluk tuşuna bas</div></div></div>
 
 <script>
 "use strict";
 const DOT_MS = 2000, DISCARD_MS = 500, COUNTDOWN = 3, SEED = 39, ROUNDS = 2;
-// DEC-115 head-movement mode: calibration only in round 1 (head still); later rounds are eval only,
-// each after an on-screen instruction. INSTR_MS gives time to move before the first dot.
-const INSTR_MS = 4000, AWAY_MS = 8000;
+// DEC-115 head-movement mode: calibration only in round 1 (head still); later rounds are eval only.
+// Each round starts with an instruction that waits for Space, then a short countdown (INSTR_MS) to settle.
+const INSTR_MS = 3000, AWAY_MS = 8000;
 const HEAD_ROUNDS = [
-  { move: "still", text: "" },
+  { move: "still", text: "Başını sabit tut, hiç oynatma.\nGözünle noktaları takip et." },
   { move: "lean-left", text: "Sola yaslan ve öyle kal.\nGözünle noktaları takip et." },
   { move: "closer", text: "Ekrana yaklaş ve öyle kal.\nGözünle noktaları takip et." },
   { move: "farther", text: "Ekrandan uzaklaş ve öyle kal.\nGözünle noktaları takip et." },
@@ -91,6 +115,9 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 function shuffled(arr, seed) { const r = mulberry32(seed), a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let onSpace = null;
+// Resolves on Space, or on abort so Esc still ends the run while an instruction waits
+function waitSpace() { return new Promise(r => { onSpace = r; }); }
 const now = () => performance.now() - t0;
 
 function headSchedule() {
@@ -188,12 +215,18 @@ async function run() {
     if (aborted) break;
     if (p.set === "instr" || p.set === "away") {
       // instruction text alone on screen; recorded as an event so analysis can skip these windows
+      // the whole window (reading, waiting for Space, countdown) is one event
       $("dot").style.display = "none";
-      const instr = $("instr"); instr.textContent = p.text; instr.style.display = "block";
+      const instr = $("instr");
+      $("head").className = p.move; $("instrText").textContent = p.text; instr.style.display = "block";
       const on = now();
-      await sleep(p.set === "away" ? AWAY_MS : INSTR_MS);
+      await waitSpace();
       instr.style.display = "none";
-      if (p.set === "away") beep();
+      if (p.set === "away") { await sleep(AWAY_MS); beep(); }
+      else for (let i = INSTR_MS / 1000; i > 0 && !aborted; i--) {
+        c.style.display = "block"; c.textContent = i; await sleep(1000);
+      }
+      c.style.display = "none";
       events.push({ ...p, onset_ms: +on.toFixed(1), offset_ms: +now().toFixed(1) });
       continue;
     }
@@ -250,8 +283,18 @@ function save(blob, name) {
 }
 
 $("startBtn").onclick = () => run().catch(e => { running = false; $("msg").textContent = "Hata: " + e.message; });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && running) aborted = "esc"; });
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && running) aborted = "fullscreen-exit"; });
+document.addEventListener("keydown", e => {
+  if (!running) return;
+  if (e.key === "Escape") aborted = "esc";
+  if (e.key !== " " && e.key !== "Escape") return;
+  e.preventDefault();
+  if (onSpace) { onSpace(); onSpace = null; }
+});
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement || !running) return;
+  aborted = "fullscreen-exit";
+  if (onSpace) { onSpace(); onSpace = null; }
+});
 </script>
 </body>
 </html>
