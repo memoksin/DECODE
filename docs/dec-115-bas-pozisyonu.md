@@ -54,6 +54,11 @@ Durum: baş hareketli kayıt alındı ve donmuş kurala göre değerlendirildi (
 - 4. turda gözlük yansıması, 6. turda sola bakma kusurlu. İkisi de kayıttan sonra fark edildi; donmuş sonuç değiştirilmedi.
 - Kayıt tam ekran değildi (33 px kısa); etkisi beklenmiyor.
 
+## Todo
+
+- [ ] Gözlük yansıması (ileri tarih, DEC-113): 4. turda ekran yansıması gözü kapattı. Aynı protokolü gözlüksüz ya da yansımasız (ekran parlaklığı, açı) tekrar et ve hatayı karşılaştır.
+- C `fixations.py`'ye eklenmedi: kazanç eşiği (+6 hücre) tutmadı (karar Mehmet, 9 Aralık 2026).
+
 ## Ayar verisi: eski pilotlar (baş sabit, 7–8 Aralık 2026, agent)
 
 | Kayıt | A | B | C0 | C |
