@@ -1,4 +1,4 @@
-"""Try three cheaper face searches for L2CS-Net and compare them with the full search.
+"""Try cheaper face searches for L2CS-Net and compare them with the full search.
 
 L2CS spends most of each frame in RetinaFace, which scans the whole 1080p frame.
 The face moves little between frames, so the search can be made smaller:
@@ -7,11 +7,15 @@ The face moves little between frames, so the search can be made smaller:
     downscale  RetinaFace on the frame shrunk to DOWNSCALE_WIDTH, box scaled back
     roi        RetinaFace only in a window around the last box, resized to ROI_SIZE;
                full search when it finds no face
-    reuse      full search every REUSE_EVERY frames, the last box in between
+    reuse-N    full search every N frames, the last box in between
+    change-T   reuse the last box until the face area changes: mean grey-level difference
+               (0-255) between the box area now and at the last search above T, or
+               CHANGE_MAX_FRAMES frames passed; then a full search
 
 Every method crops the face from the full-resolution frame and runs the same gaze model.
 Output per method: ms per frame for the face search, face-found rate, and the gaze angle
-difference from the full method on the same frame. With --gaze-out, each method also writes a
+difference from the full method on the same frame. It also prints how far the full-search box
+moves over 5-30 frames. With --gaze-out, each method also writes a
 pilot.html-style gaze CSV, so dec-84/accuracy.py can score it against the known screen points.
 
 Usage:
@@ -28,11 +32,13 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-METHODS = ("full", "downscale", "roi", "reuse")
+DEFAULT_METHODS = "full,reuse-5,reuse-10,reuse-20,reuse-30,change-4,change-8,change-16"
 DOWNSCALE_WIDTH = 640
 ROI_MARGIN = 0.5  # window = last box grown by half its size on every side (2x width and height)
 ROI_SIZE = 320  # fixed window size: on MPS every new input shape triggers a slow recompile
-REUSE_EVERY = 10
+CHANGE_MAX_FRAMES = 30  # change-T still searches at least once a second at 30 fps
+THUMB_SIZE = 32  # face area is compared on a small grey sample: cheap, ignores fine detail
+DRIFT_LAGS = (5, 10, 20, 30)
 MIN_SCORE = 0.5  # same confidence threshold as the DEC-45 pipeline
 WARMUP_FRAMES = 5
 
@@ -89,10 +95,14 @@ class FaceSearch:
     """Face search state for one method across consecutive frames."""
 
     def __init__(self, detector, method):
-        """Keep the detector and remember the last box between frames."""
+        """Parse 'kind' or 'kind-parameter' (e.g. reuse-10, change-8) and reset the state."""
         self.detector = detector
-        self.method = method
+        self.kind, _, parameter = method.partition("-")
+        if self.kind not in ("full", "downscale", "roi", "reuse", "change"):
+            raise ValueError(f"unknown method {method}")
+        self.parameter = float(parameter) if parameter else None
         self.last_box = None
+        self.reference_thumb = None
         self.frames_since_search = 0
         self.full_searches = 0
 
@@ -130,18 +140,67 @@ class FaceSearch:
         return self.full(frame)  # no box yet, or the face left the window
 
     def reuse(self, frame):
-        """Full search every REUSE_EVERY frames; the last box in between, while there is one."""
-        if self.last_box is not None and self.frames_since_search < REUSE_EVERY:
+        """Full search every N frames; the last box in between, while there is one."""
+        if self.last_box is not None and self.frames_since_search < self.parameter:
             self.frames_since_search += 1
             return self.last_box
         self.frames_since_search = 1
         return self.full(frame)
 
+    def change(self, frame):
+        """Reuse the last box while the face area looks the same; full search when it changes."""
+        if self.last_box is not None and self.frames_since_search < CHANGE_MAX_FRAMES:
+            difference = np.abs(face_thumb(frame, self.last_box) - self.reference_thumb).mean()
+            if difference <= self.parameter:
+                self.frames_since_search += 1
+                return self.last_box
+        self.frames_since_search = 1
+        box = self.full(frame)
+        if box is not None:
+            self.reference_thumb = face_thumb(frame, box)
+        return box
+
     def find(self, frame):
         """Return the face box for this frame (or None) and update the state."""
-        box = getattr(self, self.method)(frame)
+        box = getattr(self, self.kind)(frame)
         self.last_box = box
         return box
+
+
+def face_thumb(frame, box):
+    """Grey THUMB_SIZE x THUMB_SIZE block means of the box area, as float32.
+
+    Plain numpy (no OpenCV) so --test runs in tools/check.py. Block means behave like
+    cv2.INTER_AREA, which the 10 Dec run used; values are close but not bit-identical.
+    """
+    height, width = frame.shape[:2]
+    x_min, y_min = max(0, int(box[0])), max(0, int(box[1]))
+    x_max, y_max = min(width, int(box[2])), min(height, int(box[3]))
+    grey = frame[y_min:y_max, x_min:x_max].astype(np.float32).mean(axis=2)
+    # A crop smaller than THUMB_SIZE keeps its own size, so no block is empty.
+    rows, columns = min(THUMB_SIZE, grey.shape[0]), min(THUMB_SIZE, grey.shape[1])
+    row_edges = np.linspace(0, grey.shape[0], rows + 1).astype(int)[:-1]
+    column_edges = np.linspace(0, grey.shape[1], columns + 1).astype(int)[:-1]
+    row_sums = np.add.reduceat(grey, row_edges, axis=0)
+    block_sums = np.add.reduceat(row_sums, column_edges, axis=1)
+    row_counts = np.diff(np.append(row_edges, grey.shape[0]))
+    column_counts = np.diff(np.append(column_edges, grey.shape[1]))
+    return block_sums / np.outer(row_counts, column_counts)
+
+
+def box_drift(boxes, lag):
+    """Shift of the box centre after `lag` frames, as a share of box width, for all frame pairs."""
+    shifts = []
+    for earlier, later in zip(boxes, boxes[lag:], strict=False):
+        if earlier is None or later is None:
+            continue
+        width = earlier[2] - earlier[0]
+        centre_shift = np.hypot(
+            (later[0] + later[2] - earlier[0] - earlier[2]) / 2,
+            (later[1] + later[3] - earlier[1] - earlier[3]) / 2,
+        )
+        shifts.append(float(centre_shift / width))
+    return shifts
 
 
 def gaze_from_box(pipe, frame, box):
@@ -156,7 +215,7 @@ def gaze_from_box(pipe, frame, box):
     return float(np.degrees(pitch[0])), float(np.degrees(yaw[0]))
 
 
-def run(video, device_name, max_frames):
+def run(video, device_name, max_frames, methods):
     """Run all methods frame by frame on one video and collect timings and angles."""
     import cv2
 
@@ -164,11 +223,11 @@ def run(video, device_name, max_frames):
     import timing
 
     pipe = timing.load_pipeline(device_name)
-    searches = {method: FaceSearch(pipe.detector, method) for method in METHODS}
-    search_seconds = {method: [] for method in METHODS}
+    searches = {method: FaceSearch(pipe.detector, method) for method in methods}
+    search_seconds = {method: [] for method in methods}
     gaze_seconds = []
-    angles = {method: [] for method in METHODS}
-    times_ms = []
+    angles = {method: [] for method in methods}
+    full_boxes, times_ms = [], []
     capture = cv2.VideoCapture(str(video))
     frame_index, first_time_ms = 0, None
     while max_frames <= 0 or frame_index < max_frames + WARMUP_FRAMES:
@@ -179,7 +238,7 @@ def run(video, device_name, max_frames):
         if first_time_ms is None:
             first_time_ms = frame_time_ms
         times_ms.append(round(frame_time_ms - first_time_ms, 1))  # same clock as dec-84/fixations.py
-        for method in METHODS:
+        for method in methods:
             started = time.perf_counter()
             box = searches[method].find(frame)
             searched = time.perf_counter()
@@ -188,12 +247,14 @@ def run(video, device_name, max_frames):
                 search_seconds[method].append(searched - started)
                 if method == "full" and box is not None:
                     gaze_seconds.append(time.perf_counter() - searched)
+            if method == "full":
+                full_boxes.append(box)
             angles[method].append(angle)
         frame_index += 1
     capture.release()
     if frame_index <= WARMUP_FRAMES:
         sys.exit(f"could not read enough frames from {video}")
-    return searches, search_seconds, gaze_seconds, angles, times_ms
+    return searches, search_seconds, gaze_seconds, angles, times_ms, full_boxes
 
 
 def write_gaze_csvs(video, out_dir, angles, times_ms):
@@ -206,7 +267,7 @@ def write_gaze_csvs(video, out_dir, angles, times_ms):
     import shutil
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for method in METHODS:
+    for method in angles:
         stem = f"{video.stem}-{method}"
         shutil.copyfile(video.with_suffix(".json"), out_dir / f"{stem}.json")
         with open(out_dir / f"{stem}-gaze.csv", "w", newline="") as csv_file:
@@ -216,18 +277,18 @@ def write_gaze_csvs(video, out_dir, angles, times_ms):
                 writer.writerow([time_ms, angle[1], angle[0]] if angle else [time_ms, "", ""])
 
 
-def report(video, device_name, searches, search_seconds, gaze_seconds, angles):
-    """Print one Markdown table row per method."""
+def report(video, device_name, searches, search_seconds, gaze_seconds, angles, full_boxes):
+    """Print one Markdown table row per method, then the box drift of the full search."""
     frames = len(angles["full"])
     gaze_ms = 1000 * statistics.median(gaze_seconds)
     print(f"video {Path(video).name}, device {device_name}, {frames} frames")
     print(f"gaze model alone: median {gaze_ms:.1f} ms")
     print(
-        "| method | search ms (median) | search + gaze ms | face found % | full searches | angle diff median / p95 / max (deg) | frames > 1 deg % |"
+        "| method | search ms (mean) | search + gaze ms | face found % | full searches | angle diff median / p95 / max (deg) | frames > 1 deg % |"
     )
     print("|---|---|---|---|---|---|---|")
-    for method in METHODS:
-        search_ms = 1000 * statistics.median(search_seconds[method])
+    for method in angles:
+        search_ms = 1000 * statistics.mean(search_seconds[method])
         found = sum(angle is not None for angle in angles[method])
         differences = [
             angle_difference(reference, other)
@@ -240,6 +301,11 @@ def report(video, device_name, searches, search_seconds, gaze_seconds, angles):
             f"| {searches[method].full_searches} | {statistics.median(differences):.3f} / "
             f"{percentile(differences, 0.95):.3f} / {max(differences):.3f} | {over_one:.1f} |"
         )
+    print("full-search box centre shift, % of box width: | lag (frames) | median | p95 | max |")
+    for lag in DRIFT_LAGS:
+        shifts = [100 * shift for shift in box_drift(full_boxes, lag)]
+        if shifts:
+            print(f"| {lag} | {statistics.median(shifts):.1f} | {percentile(shifts, 0.95):.1f} | {max(shifts):.1f} |")
 
 
 def selftest():
@@ -260,11 +326,29 @@ def selftest():
     assert angle_difference((1.0, 2.0), (1.5, 0.5)) == 1.5
     assert percentile([3, 1, 2, 4], 0.5) == 3
 
-    reuse = FaceSearch(detector=lambda frame: [(np.array([0, 0, 4, 4]), None, 0.9)], method="reuse")
+    def one_face(_frame):
+        return [(np.array([0, 0, 4, 4]), None, 0.9)]
+
     frame = np.zeros((8, 8, 3), dtype=np.uint8)
-    for _ in range(REUSE_EVERY * 2):
+    reuse = FaceSearch(detector=one_face, method="reuse-10")
+    for _ in range(20):
         reuse.find(frame)
     assert reuse.full_searches == 2
+
+    still = FaceSearch(detector=one_face, method="change-8")
+    for _ in range(CHANGE_MAX_FRAMES):
+        still.find(frame)
+    assert still.full_searches == 1  # nothing changed: only the first search
+    still.find(np.full((8, 8, 3), 255, dtype=np.uint8))
+    assert still.full_searches == 2  # face area changed: search again
+
+    assert box_drift([(0, 0, 10, 10), (3, 4, 13, 14)], 1) == [0.5]
+
+    gradient = np.repeat(np.arange(64, dtype=np.uint8)[:, None], 64, axis=1)
+    thumb = face_thumb(np.stack([gradient] * 3, axis=2), (0, 0, 64, 64))
+    assert thumb.shape == (THUMB_SIZE, THUMB_SIZE)
+    assert thumb[0, 0] == 0.5 and thumb[-1, 0] == 62.5  # mean of rows 0-1 and 62-63
+    assert face_thumb(np.stack([gradient] * 3, axis=2), (0, 0, 4, 4)).shape == (4, 4)
     print("selftest ok")
 
 
@@ -274,6 +358,7 @@ def parse_args():
     parser.add_argument("video", nargs="?", type=Path)
     parser.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     parser.add_argument("--frames", type=int, default=0, help="frames to use after warm-up; 0 = whole video")
+    parser.add_argument("--methods", default=DEFAULT_METHODS, help="comma-separated, e.g. full,reuse-10,change-8")
     parser.add_argument("--gaze-out", type=Path, help="folder for one gaze CSV per method (pilot.html recordings)")
     parser.add_argument("--test", action="store_true", help="run the self-check and exit")
     return parser.parse_args()
@@ -287,10 +372,15 @@ def main():
         return
     if args.video is None:
         sys.exit("give a video or --test")
-    searches, search_seconds, gaze_seconds, angles, times_ms = run(args.video, args.device, args.frames)
+    methods = args.methods.split(",")
+    if methods[0] != "full":
+        sys.exit("the first method must be full: it is the reference")
+    searches, search_seconds, gaze_seconds, angles, times_ms, full_boxes = run(
+        args.video, args.device, args.frames, methods
+    )
     if args.gaze_out:
         write_gaze_csvs(args.video, args.gaze_out, angles, times_ms)
-    report(args.video, args.device, searches, search_seconds, gaze_seconds, angles)
+    report(args.video, args.device, searches, search_seconds, gaze_seconds, angles, full_boxes)
 
 
 if __name__ == "__main__":

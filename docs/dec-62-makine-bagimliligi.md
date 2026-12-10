@@ -9,6 +9,7 @@ Durum: önceki ölçümler toplandı, iki makinede karşılaştırıldı (7 Aral
 - **PR-03 (analiz süresi): bağımlı, ölçülen hızla gereksinim karşılanmıyor.** L2CS-Net kare başına 232 ms (Apple M4 Max, CPU) ve 745 ms (Intel i7-1355U, CPU) sürdü: 3,2 kat fark. 30 dk'lık bir kaydın (54 000 kare, 30 fps) gaze çıkarımı bu hızla ~3,5 saat (M4 Max) ve ~11,2 saat (i7-1355U) sürer. Hesap, ölçülen ms/kare × kare sayısı; tam 30 dk'lık kayıt denenmedi.
 - **PR-03, GPU ile (10 Aralık):** Aynı Mac'te L2CS MPS'de (Apple GPU) kare başına 73–78 ms sürdü, CPU'da 229–270 ms: ~3 kat hızlı. Açılar CPU ile aynı (en büyük fark 0,00005°). 30 dk'lık kayıt MPS ile ~70 dk sürer; gaze çıkarımı yine 60 sn'ye sığmaz. Sürenin çoğu yüz bulmada (RetinaFace): CPU'da %87, MPS'de %69.
 - **Yüz aramayı ucuzlatmak (10 Aralık, Mehmet'in fikri):** Üç yol denendi. Kazanan **yeniden kullanma**: yüz 10 karede bir aranıyor, arada son kutu kullanılıyor. Doğruluk tam aramayla neredeyse aynı (sabit baş: 13/16 ve 13/16 doğru hücre; baş hareketli: 44/80 ve 47/80). Hız CPU'da ~8 kat, MPS'de ~2,6 kat (aynı çalıştırmada kare başı medyan). Küçültüp arama ve pencerede arama da 3 kat hızlı ama doğruluğu düşürüyor (sabit başta 8/16 ve 10/16). Sebep: bu iki yol kutuyu biraz farklı çiziyor, L2CS de yüz kesitine duyarlı.
+- **Arama aralığı ve "değişince ara" (10 Aralık):** 5, 10, 20 ve 30 karede bir arama, doğrulukta tam aramayla aynı sonucu veriyor (sabit baş: hepsi 13/16; baş hareketli: 44–45/80, tam arama 47/80). "Değişince ara" (yüz bölgesi değişince yeniden ara) daha iyi değil (41–43/80). Yüz bölgesi göz hareketi ve kırpmayla da değişiyor, bu yüzden eşik baş hareketini ayırt edemiyor. Seçim: **10 karede bir**. Arama maliyeti artık kare başına ~6 ms; sürenin çoğu gaze modelinde (~19 ms boş makinede). 20 veya 30 kare ancak ~%5–10 daha hızlı.
 - **PR-03, STA kısmı (10 Aralık):** Developer'ın yolunu novice ve experienced trending path ile karşılaştırmak 40 ms'nin altında (500 AOI'lik yolda bile). "5 sn" sürümü bu adım için karşılanıyor. Trending path'i kurmak ise uzun: 20 katılımcı × 200 AOI'de 21 sn, 40 × 500'de 253 sn. Bu adım oturumdan önce, veri setinden bir kez yapılır.
 - **Kalibrasyon süresi: kullanıcıya bağlı, donanıma bağlı olmamalı; ölçülmedi.** Akış sabit süreli: 9 nokta × 2 sn (DEC-69, DEC-39 pilotu) + geçişler.
 - **Açık soru (Mehmet):** PR-03 ve UR-02'nin son SRS metni repoda farklı iki sürümde geçiyor (aşağıda). Hangisinin geçerli olduğuna bakılmalı.
@@ -98,6 +99,34 @@ Süre (pilot 18-12-48, 200 kare, medyan ms/kare, yüz arama + gaze modeli):
 
 Bu süreler başka bir uygulama makineyi kullanırken ölçüldü (load average ~12). Aynı ölçüm boş makinede MPS'de tam 74 ms, gaze modeli 19 ms çıktı (DEC-41 videosu, 100 kare). Mutlak sayılar değil, aynı çalıştırmadaki oranlar karşılaştırılmalı. 30 dk kayıt, yeniden kullanma ile tahmini: MPS ~22–40 dk, CPU ~60 dk (ölçülmedi, hesap).
 
+#### Aralık ve "değişince ara" (ikinci çalıştırma, aynı gün)
+
+`change-T`: son aramadaki yüz bölgesinin 32×32 gri küçük resmi saklanır. Her karede aynı bölgenin ortalama gri farkı (0–255) T'yi geçerse veya 30 kare geçtiyse yeniden aranır. Ölçümde küçük resim `cv2.INTER_AREA` ile yapıldı; kod şimdi aynı işi numpy blok ortalamasıyla yapıyor (self-check numpy ile çalışsın diye). Sonuçlar çok yakın olur ama bit bit aynı değil.
+
+| Yöntem | Arama ms/kare (ort., MPS) | Tam arama sayısı (18-12 / 17-14) | Doğru hücre 18-12 (sabit) | Doğru hücre 17-14 (hareketli) | 17-14 1. tur | Medyan hata 17-14 (°) |
+|---|---|---|---|---|---|---|
+| tam | 61,4 | 2131 / 7483 | 13/16 | 47/80 | 16/16 | 5,3 |
+| 5 karede bir | 12,3 | 427 / 1497 | 13/16 | 45/80 | 16/16 | 5,8 |
+| 10 karede bir | 6,2 | 214 / 749 | 13/16 | 44/80 | 15/16 | 5,7 |
+| 20 karede bir | 3,1 | 107 / 375 | 13/16 | 45/80 | 16/16 | 5,7 |
+| 30 karede bir | 2,0 | 72 / 250 | 13/16 | 45/80 | 12/16 | 5,5 |
+| değişince (T=4) | 3,1 / 6,6 | 77 / 740 | 13/16 | 41/80 | 14/16 | 5,8 |
+| değişince (T=8) | 2,9 / 5,0 | 72 / 531 | 13/16 | 43/80 | 15/16 | 5,6 |
+| değişince (T=16) | 2,9 / 3,7 | 72 / 367 | 13/16 | 42/80 | 12/16 | 5,3 |
+
+Tam aramanın kutusu kaç karede ne kadar kayıyor (kutu merkezinin kayması, kutu genişliğinin %'si, medyan / p95):
+
+| Aralık | 18-12 (sabit) | 17-14 (hareketli) |
+|---|---|---|
+| 5 kare | 0,9 / 2,5 | 0,7 / 4,9 |
+| 10 kare | 1,1 / 2,8 | 1,0 / 7,7 |
+| 20 kare | 1,4 / 3,3 | 1,2 / 13,3 |
+| 30 kare | 1,4 / 3,7 | 1,3 / 17,4 |
+
+Baş çoğu zaman duruyor (medyan ~%1). Hareketli anlarda (p95) kayma aralıkla büyüyor: 30 karede kutu genişliğinin %17'si. Bu yüzden 10 kare seçildi. 30 karede 1. tur 12/16'ya düştü. Yine de 41–47/80 arasındaki farklar tek kayıtta; anlamlı olup olmadığı test edilmedi.
+
+Bu çalıştırma da yüklü makinede yapıldı (load average ~12, gaze modeli 35–39 ms). Arama süreleri aynı çalıştırmada karşılaştırılabilir.
+
 Not: tam yöntem 18-12-48'de 13/16 verdi; DEC-84'teki aynı kayıt 12/16 idi. O ölçüm CPU'daydı ve fixation sayısı farklıydı; fark incelenmedi.
 
 ### STA-DS süresi (10 Aralık 2026, Makine A, Python 3, tek çekirdek)
@@ -141,7 +170,8 @@ Trending path süresi katılımcı sayısıyla doğrusal, yol uzunluğuyla yakla
 - [x] Mac'te L2CS'yi MPS ile dene, ms/kare ölç (10 Aralık).
 - [x] STA + string matching süresini ölç (10 Aralık, rastgele dizilerle).
 - [x] Yüz aramayı ucuzlatmanın üç yolu (10 Aralık): yeniden kullanma kazandı.
-- [ ] Yeniden kullanma aralığını dene (5, 10, 30 kare) ve süreleri boş makinede tekrar ölç.
+- [x] Yeniden kullanma aralığı (5/10/20/30) ve "değişince ara" (10 Aralık): 10 kare seçildi.
+- [ ] Süreleri boş makinede tekrar ölç.
 - [ ] Yeniden kullanmayı `dec-84/fixations.py`'ye seçenek olarak ekle.
 - [ ] STA süresini gerçek kod okuma dizileriyle tekrar ölç (DEC-87 verisi gelince).
 - [ ] PR-02: iki kişilik MiroTalk görüşmesinde gecikme ölç (farklı ağlardan).
