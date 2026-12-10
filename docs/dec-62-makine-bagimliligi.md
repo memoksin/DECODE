@@ -8,6 +8,7 @@ Durum: önceki ölçümler toplandı, iki makinede karşılaştırıldı (7 Aral
 - **PR-02 (ağ gecikmesi < 200 ms): makineye değil ağa ve sunucuya bağlı olmalı; ölçülmedi.** DEC-41 tek katılımcı ve yerel ağdı.
 - **PR-03 (analiz süresi): bağımlı, ölçülen hızla gereksinim karşılanmıyor.** L2CS-Net kare başına 232 ms (Apple M4 Max, CPU) ve 745 ms (Intel i7-1355U, CPU) sürdü: 3,2 kat fark. 30 dk'lık bir kaydın (54 000 kare, 30 fps) gaze çıkarımı bu hızla ~3,5 saat (M4 Max) ve ~11,2 saat (i7-1355U) sürer. Hesap, ölçülen ms/kare × kare sayısı; tam 30 dk'lık kayıt denenmedi.
 - **PR-03, GPU ile (10 Aralık):** Aynı Mac'te L2CS MPS'de (Apple GPU) kare başına 73–78 ms sürdü, CPU'da 229–270 ms: ~3 kat hızlı. Açılar CPU ile aynı (en büyük fark 0,00005°). 30 dk'lık kayıt MPS ile ~70 dk sürer; gaze çıkarımı yine 60 sn'ye sığmaz. Sürenin çoğu yüz bulmada (RetinaFace): CPU'da %87, MPS'de %69.
+- **Yüz aramayı ucuzlatmak (10 Aralık, Mehmet'in fikri):** Üç yol denendi. Kazanan **yeniden kullanma**: yüz 10 karede bir aranıyor, arada son kutu kullanılıyor. Doğruluk tam aramayla neredeyse aynı (sabit baş: 13/16 ve 13/16 doğru hücre; baş hareketli: 44/80 ve 47/80). Hız CPU'da ~8 kat, MPS'de ~2,6 kat (aynı çalıştırmada kare başı medyan). Küçültüp arama ve pencerede arama da 3 kat hızlı ama doğruluğu düşürüyor (sabit başta 8/16 ve 10/16). Sebep: bu iki yol kutuyu biraz farklı çiziyor, L2CS de yüz kesitine duyarlı.
 - **PR-03, STA kısmı (10 Aralık):** Developer'ın yolunu novice ve experienced trending path ile karşılaştırmak 40 ms'nin altında (500 AOI'lik yolda bile). "5 sn" sürümü bu adım için karşılanıyor. Trending path'i kurmak ise uzun: 20 katılımcı × 200 AOI'de 21 sn, 40 × 500'de 253 sn. Bu adım oturumdan önce, veri setinden bir kez yapılır.
 - **Kalibrasyon süresi: kullanıcıya bağlı, donanıma bağlı olmamalı; ölçülmedi.** Akış sabit süreli: 9 nokta × 2 sn (DEC-69, DEC-39 pilotu) + geçişler.
 - **Açık soru (Mehmet):** PR-03 ve UR-02'nin son SRS metni repoda farklı iki sürümde geçiyor (aşağıda). Hangisinin geçerli olduğuna bakılmalı.
@@ -67,6 +68,38 @@ Medyan ms/kare, 100 kare (ilk 5 kare ısınma, sayılmadı). "Yüz bulma" = yaln
 
 CPU/MPS açı farkı (20 kare): medyan 0°, en büyük 0,000046°.
 
+### Yüz arama yöntemleri (10 Aralık 2026, Makine A)
+
+`experiments/dec-62/face_search.py`. Dört yöntem aynı karede çalışır, hepsi yüzü tam çözünürlüklü kareden keser ve aynı gaze modelini kullanır:
+
+- **tam:** RetinaFace tüm karede (şimdiki yöntem, referans).
+- **küçült:** RetinaFace 640 px genişliğe küçültülmüş karede; kutu geri ölçeklenir.
+- **pencere:** RetinaFace son kutunun 2 katı penceresinde (320×320'ye küçültülerek; MPS her yeni boyutta yeniden derliyor). Yüz bulunmazsa tam arama.
+- **yeniden kullan:** 10 karede bir tam arama, arada son kutu.
+
+Doğruluk: her yöntemin gaze CSV'si `dec-84/accuracy.py` ile puanlandı (`--diag-in 16.2`). Kalibrasyon her yöntemde kendi verisiyle kurulur.
+
+| Kayıt | Ölçü | tam | küçült | pencere | yeniden kullan |
+|---|---|---|---|---|---|
+| pilot 18-12-48 (sabit baş, 2131 kare) | doğru 3×3 hücre (eval) | 13/16 | 8/16 | 10/16 | 13/16 |
+| | medyan hata (°) | 2,2 | 2,5 | 2,8 | 2,2 |
+| pilot 17-14-51 (DEC-115, baş hareketli, 7483 kare) | doğru hücre, tüm eval | 47/80 | 36/80 | 43/80 | 44/80 |
+| | doğru hücre, 1. tur (baş sabit) | 16/16 | 13/16 | 11/16 | 15/16 |
+| | medyan hata (°) | 5,3 | 7,0 | 5,9 | 5,7 |
+| her iki kayıt | kare başı açı farkı, tama göre, medyan | 0 | 2,6–3,2° | 3,2–3,8° | 1,3–1,4° |
+| her iki kayıt | yüz bulunan kare | %100 | %100 | %100 | %100 |
+
+Süre (pilot 18-12-48, 200 kare, medyan ms/kare, yüz arama + gaze modeli):
+
+| Cihaz | tam | küçült | pencere | yeniden kullan |
+|---|---|---|---|---|
+| CPU | 333 | — | — | 41 (+ her 10. karede tam arama: ortalama ~70) |
+| MPS | 102 | 55–59 | 54–57 | 39 (ortalama ~45) |
+
+Bu süreler başka bir uygulama makineyi kullanırken ölçüldü (load average ~12). Aynı ölçüm boş makinede MPS'de tam 74 ms, gaze modeli 19 ms çıktı (DEC-41 videosu, 100 kare). Mutlak sayılar değil, aynı çalıştırmadaki oranlar karşılaştırılmalı. 30 dk kayıt, yeniden kullanma ile tahmini: MPS ~22–40 dk, CPU ~60 dk (ölçülmedi, hesap).
+
+Not: tam yöntem 18-12-48'de 13/16 verdi; DEC-84'teki aynı kayıt 12/16 idi. O ölçüm CPU'daydı ve fixation sayısı farklıydı; fark incelenmedi.
+
 ### STA-DS süresi (10 Aralık 2026, Makine A, Python 3, tek çekirdek)
 
 | Katılımcı | AOI / yol | Trending path (sn) | Sınıflandırma (ms) |
@@ -95,6 +128,8 @@ Trending path süresi katılımcı sayısıyla doğrusal, yol uzunluğuyla yakla
 - Her makinede tek kayıt, tek kişi. Ölçümler farklı günlerde ve farklı kayıtlarla yapıldı (aynı video iki makinede çalıştırılmadı).
 - L2CS Makine B'de yalnız CPU'da çalıştı. MPS ölçümü yalnız Makine A'da; NVIDIA GPU (CUDA) denenmedi.
 - Aynı videonun CPU süresi 5 Aralık'ta 344 ms, 10 Aralık'ta 270 ms ölçüldü. Fark, makinedeki diğer yükten olabilir; sebebi ölçülmedi.
+- Yüz arama karşılaştırması iki kayıt, tek kişi (Mehmet), tek kamera. 80 eval noktasında 47 ve 44 farkı küçük; anlamlı fark var mı test edilmedi.
+- Yüz arama süreleri yüklü makinede ölçüldü (yukarıda).
 - STA girdileri rastgele dizi, gerçek kod okuma verisi değil. Gerçek dizilerde ortak örüntü olduğu için süre farklı olabilir. Gerçek yol uzunluğu (bir kod görevinde kaç AOI geçişi) not recorded.
 - 30 dk süreleri hesap, ölçüm değil. Kareler atlanarak (ör. 10 fps) süre üçte bire iner; bunun doğruluğa etkisi ölçülmedi.
 - Makine bağımlılığı beklenen bir şey: L2CS süresi CPU/GPU'ya, kamera fps'i kamera ve kayıt uygulamasına bağlı. Gereksinimler cihaz sınıfıyla yazılmalı (ör. "Apple M-serisi veya eşdeğer CPU").
@@ -105,10 +140,13 @@ Trending path süresi katılımcı sayısıyla doğrusal, yol uzunluğuyla yakla
 - [ ] Aynı videoyu (ör. `pilot-2026-12-05T18-12-48.webm`) iki makinede çalıştır: adil L2CS süre karşılaştırması.
 - [x] Mac'te L2CS'yi MPS ile dene, ms/kare ölç (10 Aralık).
 - [x] STA + string matching süresini ölç (10 Aralık, rastgele dizilerle).
+- [x] Yüz aramayı ucuzlatmanın üç yolu (10 Aralık): yeniden kullanma kazandı.
+- [ ] Yeniden kullanma aralığını dene (5, 10, 30 kare) ve süreleri boş makinede tekrar ölç.
+- [ ] Yeniden kullanmayı `dec-84/fixations.py`'ye seçenek olarak ekle.
 - [ ] STA süresini gerçek kod okuma dizileriyle tekrar ölç (DEC-87 verisi gelince).
 - [ ] PR-02: iki kişilik MiroTalk görüşmesinde gecikme ölç (farklı ağlardan).
 - [ ] Slayt 8 donanım satırı ve slayt 7 "HR staff" düzeltmesi (SRS sunumu geçti; final rapora taşınacak).
 
 ## SRS için cümle
 
-> Gaze estimation runs offline after the session, so its duration depends on the analysis machine: L2CS-Net took 232 ms per frame on an Apple M4 Max CPU (macOS 27.2.1) and 745 ms per frame on an Intel Core i7-1355U CPU (Windows 11), a 3.2× difference; both laptops' built-in cameras delivered 1280×720 at about 30 fps in Chrome, which meets PR-01. On the Apple M4 Max GPU (MPS) L2CS-Net took 73–78 ms per frame, about 3× faster than its CPU, so a 30-minute recording still needs about 70 minutes; the per-Developer STA comparison itself takes under 40 ms.
+> Gaze estimation runs offline after the session, so its duration depends on the analysis machine: L2CS-Net took 232 ms per frame on an Apple M4 Max CPU (macOS 27.2.1) and 745 ms per frame on an Intel Core i7-1355U CPU (Windows 11), a 3.2× difference; both laptops' built-in cameras delivered 1280×720 at about 30 fps in Chrome, which meets PR-01. On the Apple M4 Max GPU (MPS) L2CS-Net took 73–78 ms per frame, about 3× faster than its CPU, so a 30-minute recording still needs about 70 minutes; the per-Developer STA comparison itself takes under 40 ms. Running the face detector only every 10th frame and reusing its box in between kept the 3×3 cell accuracy (13/16 vs 13/16 still, 44/80 vs 47/80 with head movement) and cut the time per frame about 8× on CPU and 2.6× on MPS.
