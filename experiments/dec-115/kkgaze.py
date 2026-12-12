@@ -186,7 +186,8 @@ class GazeModel:
         keep = np.zeros(self.slots, np.float32)
         for slot in range(count):
             packed[slot] = tokens[slot].reshape(shape[1:])
-            labels[slot] = np.asarray(millimetres[slot]) / 100
+            # The demo feeds raw mm here (model.ts pack), although the README says mm / 100.
+            labels[slot] = np.asarray(millimetres[slot])
             keep[slot] = 1
         keys, values, box = self.calibration.run(
             ["ctx_k", "ctx_v", "box"], {"ctx_cal": packed, "ctx_mm": labels, "ctx_keep": keep}
@@ -207,7 +208,7 @@ class GazeModel:
             weights = probabilities.reshape(-1)
             mean = (weights * centres).sum()
             spread.append(np.sqrt((weights * (centres - mean) ** 2).sum()))
-        return gaze.reshape(2) * 100, np.array(spread), tokens
+        return gaze.reshape(2), np.array(spread), tokens
 
 
 def calibration_blocks(events):
