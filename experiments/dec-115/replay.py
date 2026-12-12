@@ -1,0 +1,292 @@
+"""Render target presentations and calibrated L2CS screen estimates without camera imagery."""
+
+import argparse
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+
+import anchors
+import compare
+import depth
+import drift
+import numpy as np
+import offline
+import yaw
+
+FPS = 30
+LEFT, TOP, WIDTH, HEIGHT = 78, 109, 1104, 693
+WHITE = "#f3f8ff"
+MUTED = "#a0b4ca"
+CYAN = "#55e5fc"
+GOLD = "#ffb76b"
+
+
+def self_test():
+    """Check time alignment, lost tracking, screen bounds and two-dimensional error."""
+    times = np.arange(10) * 33.3
+    assert nearest(times, 51) == 2
+    assert nearest(times, 1200) is None
+    assert pixel([0, 0]) == (LEFT, TOP)
+    assert pixel([100, 100]) == (LEFT + WIDTH, TOP + HEIGHT)
+    assert pixel([-10, 110])[0] < LEFT
+    points = np.column_stack((times, times))
+    points[2] = np.nan
+    assert smooth(times, points, 2) is None
+    np.testing.assert_allclose(smooth(times, points, 3), points[4])
+    times[5:] += 100
+    np.testing.assert_allclose(smooth(times, points, 3), (points[3] + points[4]) / 2)
+    assert distance([50, 50], [53, 54], (100, 100)) == 5
+
+
+def nearest(times, stamp):
+    """Use the nearest decoded timestamp without holding the last sample across gaps."""
+    index = min(int(np.searchsorted(times, stamp)), len(times) - 1)
+    if index and abs(times[index - 1] - stamp) < abs(times[index] - stamp):
+        index -= 1
+    return index if abs(times[index] - stamp) <= 40 else None
+
+
+def smooth(times, points, index):
+    """Reduce visual jitter with a centered five-frame median inside continuous tracking."""
+    if index is None or not np.isfinite(points[index]).all():
+        return None
+    start = end = index
+    while start > max(index - 2, 0) and times[start] - times[start - 1] <= 80 and np.isfinite(points[start - 1]).all():
+        start -= 1
+    while (
+        end < min(index + 2, len(times) - 1)
+        and times[end + 1] - times[end] <= 80
+        and np.isfinite(points[end + 1]).all()
+    ):
+        end += 1
+    return np.median(points[start : end + 1], axis=0)
+
+
+def distance(target, point, size):
+    """Return Euclidean distance in the original browser viewport's CSS pixels."""
+    return round(np.linalg.norm(np.subtract(point, target) * size / 100))
+
+
+def pixel(point):
+    """Map percentages to the replay canvas, preserving out-of-bounds coordinates."""
+    return round(LEFT + WIDTH * point[0] / 100), round(TOP + HEIGHT * point[1] / 100)
+
+
+@lru_cache(maxsize=32)
+def font(size, bold):
+    """Load a macOS font with Turkish glyphs."""
+    from PIL import ImageFont
+
+    name = "Arial Bold.ttf" if bold else "Arial.ttf"
+    return ImageFont.truetype("/System/Library/Fonts/Supplemental/" + name, size)
+
+
+def label(draw, x, y, value, size=20, color=WHITE, bold=False, anchor="lm"):
+    """Align labels by their vertical center."""
+    draw.text((x, y), value, font=font(size, bold), fill=color, anchor=anchor)
+
+
+@lru_cache(maxsize=1)
+def halo():
+    """Build a transparent cyan sight with a luminous rim, ticks and a precise center."""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", (384, 384))
+    draw = ImageDraw.Draw(image)
+    for radius in range(188, 0, -1):
+        alpha = int(96 * np.exp(-(((radius - 130) / 22) ** 2)) + (52 if radius < 130 else 0))
+        draw.circle((192, 192), radius, (0, 192, 240, alpha))
+    draw.circle((192, 192), 132, outline="#007fae", width=9)
+    draw.circle((192, 192), 123, outline="#64faff", width=5)
+    for angle in range(0, 360, 90):
+        draw.arc((40, 40, 344, 344), angle - 12, angle + 12, "#0082ad", 8)
+    draw.circle((192, 192), 17, "#007dac", "white", 5)
+    return image.resize((96, 96), Image.Resampling.LANCZOS)
+
+
+def canvas(title, subtitle, size):
+    """Draw the original test surface, reference grid and fixed legend once per section."""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (1600, 900), "#091728")
+    draw = ImageDraw.Draw(image)
+    label(draw, LEFT, 53, "DECODE", 24, CYAN, True)
+    label(draw, 225, 53, title, 30, WHITE, True)
+    label(draw, 1530, 53, subtitle, 22, MUTED, anchor="rm")
+    draw.rectangle((LEFT, TOP, LEFT + WIDTH, TOP + HEIGHT), "#f6f9fc")
+    for step in (1, 2):
+        x, y = pixel([step * 100 / 3] * 2)
+        draw.line((LEFT, y, LEFT + WIDTH, y), "#c2cfdb", 2)
+        draw.line((x, TOP, x, TOP + HEIGHT), "#c2cfdb", 2)
+    for index in range(9):
+        x, y = pixel([index % 3 * 100 / 3, index // 3 * 100 / 3])
+        label(draw, x + 17, y + 23, chr(65 + index), 17, "#8498aa", True)
+    label(draw, 1240, 133, "GÖSTERGELER", 17, MUTED, True)
+    draw.circle((1256, 185), 10, "#080c13", "white", 2)
+    draw.circle((1256, 185), 3, "#ff4848")
+    label(draw, 1293, 185, "Test hedefi", 22, WHITE, True)
+    draw.circle((1256, 244), 16, "#15506c", CYAN, 2)
+    draw.circle((1256, 244), 3, CYAN)
+    label(draw, 1293, 239, "L2CS tahmini", 22, CYAN, True)
+    label(draw, 1293, 269, "5 kare medyanı", 18, MUTED)
+    draw.circle((1256, 319), 5, "#a586ff")
+    label(draw, 1293, 319, "Tek kare tahmini", 19)
+    draw.line((1240, 366, 1530, 366), "#2c425a", 2)
+    label(draw, 1240, 412, "HEDEFE UZAKLIK", 17, MUTED, True)
+    label(draw, 1240, 548, f"{size[0]} × {size[1]} CSS piksel", 18, MUTED)
+    draw.line((1240, 589, 1530, 589), "#2c425a", 2)
+    label(draw, 1240, 635, "HEDEF   /   TAHMİN", 17, MUTED, True)
+    label(draw, LEFT, 857, "3 × 3 test alanı", 19, WHITE, True)
+    label(draw, 266, 857, "Çemberin merkezi bakış tahmini. Çapı sabit.", 19, MUTED)
+    return image
+
+
+def overlay(image, target, point, raw, size):
+    """Show the error vector, flagging extrapolation without forcing a border hit."""
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(image, "RGBA")
+    x, y = pixel(target)
+    expected = anchors.strict_cell(*target)
+    if point is None:
+        label(draw, 1240, 480, "İz yok", 35, GOLD, True)
+    else:
+        px, py = pixel(point)
+        cell = anchors.strict_cell(*point)
+        color = CYAN if cell == expected else GOLD
+        outside = cell is None or anchors.strict_cell(*raw) is None
+        if outside:
+            # Keep extrapolated samples out of the caption and metrics.
+            surface = image.copy()
+        draw.line((x, y, px, py), (204, 102, 45, 170), 2)
+        image.paste(halo(), (px - 48, py - 48), halo())
+        if cell is None:
+            # Put the direction cue at the edge, never change the measured point.
+            delta = point - target
+            limits = np.where(delta > 0, 100 - target, -target)
+            ratios = np.divide(limits, delta, out=np.full(2, np.inf), where=delta != 0)
+            edge_x, edge_y = pixel(target + delta * min(ratios))
+            draw.circle((edge_x, edge_y), 7, GOLD, "#ae5520", 2)
+        draw.circle(pixel(raw), 5, "#844edf", "white", 1)
+        if outside:
+            bounds = (LEFT - 12, TOP - 12, LEFT + WIDTH + 12, TOP + HEIGHT + 12)
+            surface.paste(image.crop(bounds), bounds)
+            image.paste(surface)
+        label(draw, 1240, 483, f"{distance(target, point, size)} px", 54, color, True)
+        name = "Dışarıda" if cell is None else chr(65 + cell)
+        label(draw, 1240, 695, f"{chr(65 + expected)}   /   {name}", 34, WHITE, True)
+        status = "Aynı hücre" if cell == expected else "Farklı hücre"
+        label(draw, 1240, 758, "Ekran dışında" if cell is None else status, 24, color, True)
+    draw.circle((x, y), 9, "#03070d", "white", 2)
+    draw.circle((x, y), 2, "#f22b33")
+
+
+def sections(trace):
+    """Use only scored test blocks, retaining complete reaction windows and actual timing."""
+    data, initial, events = yaw.load(trace)
+    video = trace.resolve().parents[2] / "dec-39" / "rec" / (trace.stem.rsplit("-", 2)[0] + ".webm")
+    meta = compare.dec39.load_meta(video)
+    size = (meta["screen"]["view_w"], meta["screen"]["view_h"])
+    if abs(size[0] / size[1] - WIDTH / HEIGHT) > 0.003:
+        raise ValueError("This canvas requires the original laptop viewport ratio")
+    points = offline.coordinates(data, initial)
+    if meta["mode"] == "depth":
+        blocks, _ = depth.validate(events)
+        for cm, tests in blocks.items():
+            yield data[:, 0], points, tests, f"Mesafe testi   /   {cm} cm", "İlk kalibrasyon", size
+    elif meta["mode"] == "drift":
+        for number, (calibration, tests, triples) in enumerate(drift.validate(events), 1):
+            points = offline.coordinates(data, drift.neutral(calibration))
+            title = f"Sabit mesafe   /   Tur {number}   /   60 cm"
+            caption = f"{number}. kalibrasyon"
+            yield data[:, 0], points, tests, title, caption, size
+            probes = []
+            for group in triples:
+                probes.extend(group)
+            yield data[:, 0], points, probes, f"Geri dönüşler   /   Tur {number}", caption, size
+    else:
+        raise ValueError("Provide a depth or drift recording")
+
+
+def frames(times, points, events, title, caption, size):
+    """Match the displayed dot and gaze to the source recording clock at 30 Hz."""
+    from PIL import ImageDraw
+
+    start, stop = events[0]["onset_ms"], events[-1]["offset_ms"]
+    base = canvas(title, caption, size)
+    index = 0
+    for frame in range(round((stop - start) * FPS / 1000)):
+        stamp = start + frame * 1000 / FPS
+        while stamp >= events[index]["offset_ms"]:
+            index += 1
+        event = events[index]
+        sample = nearest(times, stamp)
+        image = base.copy()
+        point = smooth(times, points, sample)
+        if stamp >= event["onset_ms"]:
+            target = np.array([event["fx"], event["fy"]]) * 100
+            overlay(image, target, point, points[sample] if sample is not None else None, size)
+        draw = ImageDraw.Draw(image)
+        delay = stamp < event["use_from_ms"]
+        label(draw, 851, 857, "İlk 0,5 sn" if delay else "Ölçüm", 19, GOLD if delay else CYAN, True)
+        label(draw, 1182, 857, f"Hedef {index + 1:02d} / {len(events)}", 19, WHITE, anchor="rm")
+        label(draw, 1530, 857, f"Kayıt   {stamp / 1000:05.1f} sn", 19, MUTED, anchor="rm")
+        draw.line((LEFT, 818, LEFT + WIDTH, 818), "#293e52", 4)
+        draw.line((LEFT, 818, LEFT + WIDTH * (stamp - start) / (stop - start), 818), CYAN, 4)
+        yield image
+
+
+def render(trace, output):
+    """Stream RGB frames to an H.264 file without reading or embedding webcam pixels."""
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-n",
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "rgb24",
+        "-video_size",
+        "1600x900",
+        "-framerate",
+        str(FPS),
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "16",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+        for section in sections(trace):
+            for image in frames(*section):
+                encoder.stdin.write(image.tobytes())
+        encoder.stdin.close()
+        if encoder.wait():
+            raise RuntimeError("Video encoding failed")
+
+
+def main():
+    """Render a local pilot or run numerical tests without optional graphics packages."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true")
+    parser.add_argument("trace", nargs="?", type=Path)
+    parser.add_argument("output", nargs="?", type=Path)
+    args = parser.parse_args()
+    if args.test:
+        return self_test()
+    if not args.trace or not args.output:
+        parser.error("Provide a mesh CSV and a new MP4 output path")
+    render(args.trace, args.output)
+
+
+if __name__ == "__main__":
+    main()

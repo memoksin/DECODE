@@ -1032,3 +1032,45 @@ Yeni drift oturumunda 60 cm sabit, iki tur aynı dokuz kalibrasyon ve ayrı doku
 ### SRS için cümle
 
 > The second calibration outperformed the first on both rounds of two development sessions, so temporal proximity alone cannot explain the gain.
+
+## 12 Aralık 2026 · Sabit mesafede gerçek geri dönüşler
+
+### Sonuç
+
+**Geçmedi.** 281f4c2 planı, 0a94f92 uygulaması. Yeni kalibrasyon ikinci turda uzun hedeflerde +30,879 puan kazandırdı. Yakın tam dönüş yine 0/6 ve toplam tam dönüş artmadı. Varsayılan yöntem değişmedi.
+
+### Yöntem
+
+Mehmet, 14-35-31 UTC, drift, tohum 2953168397, 60 cm beyanı, gözlük, normal oda ışığı. Analiz Codex, Apple M4 Max MacBook Pro, macOS 27.2.1, dahili 1080p 30 Hz, Chrome 159 VP9, 1728×1084 CSS piksel, tam ekran bayrağı kapalı. 14-08-01 ile aynı Python, NumPy, OpenCV, MediaPipe, PyTorch MPS ve L2CS-Net Gaze360 sürümleri. İki turda 108 gösterim. `stream.py` ardından `drift.py rec/*14-35-31-mesh-5096.csv`.
+
+### Ölçümler
+
+| Tur ve harita | Ekran içi % | Doğru süre % | Geçiş | İsabet /9 | Çift /8 | Yakın /6 | Uzak /6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 · ilk | 97,052 | 68,817 | 6 | 7 | 5 | 0 | 3 |
+| 2 · ilk | 88,825 | 59,783 | 2 | 5 | 4 | 0 | 1 |
+| 2 · ikinci | 99,941 | 90,662 | 2 | 8 | 6 | 0 | 1 |
+
+İlk haritanın ikinci kalibrasyondaki imzalı medyan x/y hatası −%16,004 / +%1,558. İkinci harita geriye dönük doğrudan açı kontrolünde ilk turu da %68,817 → 88,768 yükseltti. Önceki iki standart kayıttaki yön üçüncü kez görüldü. İkinci kalibrasyon sırası burada ters.
+
+169,8886 s, son damga 169,867 s, en büyük aralık 51 ms. 5096 kare, sıfır yüz kaybı. İlk 10 hariç ortalama 26,51 ms, P95 28,41 ms, %0,69 bütçe üstü. Özellikler 135,36 s. stream.py 137,80 s ve drift.py 0,942 s, toplam 49,00 s/kayıt dakikası. Video çizimi, aktarım ve STA hariç.
+
+### Sınırlamalar
+
+Tek kişi, hedeflere gerçekten bakıldığını doğrulayan harici referans yok. Zamanla kayma, alışma ve kalibrasyon kalitesi ayrıştırılamadı. Bir yüzün bulunması gözlerin açık olduğunu garanti etmez. Hız donanıma, sonuçlar kameraya ve kişiye bağlı. Bu oturum artık geliştirme verisi.
+
+### Todo
+
+- İki drift turu ve önceki depth dönüşlerinde, her tur kendi kalibrasyonuyla, hedef penceresi medyanı ve I-DT baskın hücre kararını karşılaştır. Bilinen pencerede her iki yakın hareket yönü ≥12/18 doğru ve üç mutlak hücre ≤6/18 doğru ise konum hatasını önceliklendir. Pencere medyanı I-DT'den ≥6 ek tam yakın dizi çözerse segmentasyonu da önceliklendir. Yön için en büyük bileşen ve işareti birlikte doğru olmalı.
+- İkinci kalibrasyon avantajının önceden anlaşılabilirliğini üç çift kayıtta ölç. Her dokuzlu içinde tek hedef dışarıda bırakılarak açıdan afin haritanın medyan Öklid ekran hatasını hesapla. İkinci dokuzlu üçünde de daha düşük çıkarsa yeni kayıtta seçimi sına. Bu seçim kuralı test etiketlerini kullanmaz, sonuçları görülen oturumlarda keşiftir.
+
+### SRS için cümle
+
+> On a repeated fixed-distance test, recalibration improved long-target dwell accuracy from 59.78% to 90.66% without increasing complete return hits.
+
+### Görsel tekrar
+
+[replay.py](../experiments/dec-115/replay.py) 30 Hz, 1600×900 H.264. DEC-45 Python ortamında `python replay.py rec/*14-35-31-mesh-5096.csv rec/gaze-drift.mp4` ve `python replay.py rec/*14-08-01-mesh-4550.csv rec/gaze-depth.mp4`. Yalnız JSON ve CSV okunur. Drift her turda kendi kalibrasyonu, depth üç mesafede ilk kalibrasyon. Siyah nokta hedef, mor tek kare full tahmini, turkuaz çember merkezi ekran koordinatlarının merkezli beş kare medyanı. Çapı sabit, güven aralığı değil. Turuncu kenar işareti dışarı taşmanın yönüdür. Uzaklık orijinal CSS pikselinde, ekran dışı koordinat korunur. Ölçüm tablosu I-DT süreleriyle hesaplandığı için anlık gösterge farklı olabilir. İlk 500 ms gösterilir ve puan dışıdır. Kayıt damgasına en yakın kare, en çok 40 ms fark. Yönergeler ve kalibrasyonlar atlandı. Çıktılar 3531 ve 1621 kare, FFmpeg ile eksiksiz çözüldü.
+
+- Pillow contributors. [Pillow 13.0.0, Image module](https://pillow.readthedocs.io/en/stable/reference/Image.html), Python Imaging Library, erişim 12 Aralık 2026.
+- FFmpeg developers. [FFmpeg 9.1, rawvideo demuxer](https://ffmpeg.org/ffmpeg-all.html#rawvideo), erişim 12 Aralık 2026.
