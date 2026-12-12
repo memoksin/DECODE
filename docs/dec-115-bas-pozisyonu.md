@@ -852,3 +852,51 @@ Yapay yakın dikey hareket 1,95°. I-DT 3° sınırının altında kaldığında
 ### SRS için cümle
 
 > The validation protocol tests depth changes separately from short return movements across horizontal and vertical cell boundaries.
+
+## 12 Aralık 2026 · Mesafe ve geri dönüş doğrulaması
+
+### Sonuç
+
+**Geçmedi.** 45 ve 80 cm birleşik doğru süre %21,2551 → %32,6954 (+11,4402 puan), geçiş 6 → 6, isabet 4 → 6 /18, çift 0 → 1 /16. Ancak 60 cm kaybı 3,657 puan (izin verilen 1). İki kolda da sınır yakını ve uzak hücreler arasında 0/6 ve 0/6 tam geri dönüş. Her türde yatay 0/3 ve dikey 0/3. Kontrol bilgilendirici olmadığı için gruplamanın dönüşleri koruduğu söylenemez. Varsayılan full korundu.
+
+### Yöntem
+
+Plan b88cd72, uygulama 42e7975, Mehmet, 14-08-01 UTC, depth, tohum 3100787037. Gözlük, normal oda ışığı. Analiz Codex, MacBook Pro Apple M4 Max CPU ve MPS GPU, macOS 27.2.1, dahili 1920×1080 30 Hz, Chrome 159 WebM VP9, görünüm 1728×1084 CSS piksel, tam ekran bayrağı kapalı. Python 3.12.14, NumPy 1.26.4, MediaPipe 0.10.21 FaceLandmarker, OpenCV 4.11.0.86, PyTorch 2.5.1, yukarıdaki L2CS-Net Gaze360 ResNet50. 9 kalibrasyon, 27 uzun test ve 36 dönüş gösteriminin tamamı dahil. İlk 500 ms hariç, kayıp ve ekran dışı süre paydada.
+
+```sh
+cd experiments/dec-115
+../dec-45/.venv/bin/python stream.py ../dec-39/rec/pilot-2026-12-12T14-08-01.webm
+../dec-45/.venv/bin/python depth.py rec/pilot-2026-12-12T14-08-01-mesh-4550.csv
+```
+
+### Ölçümler
+
+Kontrol → dikey + grup. Derinlik, hedef başına medyan göz z değerlerinin medyanı.
+
+| İstenen cm | Tahmin cm | Poz bayrağı % | Kapsama % | Doğru süre % | İsabet /9 | Geçiş |
+|---|---:|---:|---|---|---|---|
+| 60 | 77,92 | 0 | 88,84 → 88,84 | 41,81 → 38,16 | 5 → 4 | 8 → 8 |
+| 80 | 90,30 | 100 | 61,26 → 78,07 | 3,76 → 6,63 | 0 → 1 | 4 → 4 |
+| 45 | 56,33 | 100 | 88,59 → 84,99 | 38,76 → 58,77 | 4 → 5 | 2 → 2 |
+
+151,6982 s, son damga 151,674 s, en büyük aralık 51 ms. 4550 kare, sıfır yüz kaybı. İlk 10 hariç ortalama 26,50 ms, P95 28,13 ms, %1,10 bütçe üstü. Özellik ve çevrimiçi kontrol 120,82 s. Model açılışı ve CSV dahil stream.py 123,58 s, iki kollu depth.py 0,935 s. Toplam 49,25 s/kayıt dakikası, aktarım ve STA hariç.
+
+**Sonuç sonrası keşif.** Gruplamasız dikey düzeltme 60/45/80 cm'de %41,815 / 61,158 / 7,683. Son ikisi birleşik %34,416, 8 geçiş, 7 isabet ve 2 çift. Sadece grup 60 cm'deki kaybı aynen üretti, birleşik puanı değiştirmedi. Hiçbir kol tam dönüş çözemedi. 80 cm'de hedef başına kare medyanlarının mutlak dikey hatası medyanı %40,28 → %34,08. Dönüşlerde kontrol yatay/dikey %14,17 / %23,44. Dördüncü kalibrasyon hedefi (%10, %50) haritada (%52,06, %36,60) çıktı. Yatay açı −1,11°, aynı sütunun üst ve alt noktaları −11,52° ve −10,98°.
+
+### Sınırlamalar
+
+Tek kişi, tek yeni oturum. Mesafe fiziksel referansı ve eşzamanlı göz izleyici verisi yok. Kalibrasyon sapmasının nedeni bilinmiyor. Hız donanıma, doğruluk kişiye, kameraya ve ortama bağlı. Bu oturum artık geliştirme verisi.
+
+### Todo
+
+- Dönüş yönünün ham tahminde korunup korunmadığını ve tek kalibrasyon noktasının etkisini ayır.
+
+### SRS için cümle
+
+> The combined method failed prospective validation despite an 11.44 percentage point gain at displaced distances. Neither arm decoded a complete return sequence.
+
+## 12 Aralık 2026 · Kalibrasyonda tek aykırı noktaya dayanıklılık
+
+### Yöntem
+
+Sonuç öncesi keşif planı. Bir bozuk hedefin afin haritayı çekmesi olasılığına karşı dokuz kalibrasyon noktasından sekiziyle tüm tam dereceli afin uyumları kur. Kendi sekiz noktasında toplam kare ekran hatası en küçük olanı seç. Açı ve ışın için ayrı, aynı poz bayrağı, full ve gruplamasız I-DT. Test etiketiyle nokta seçimi yok. Sekiz geliştirme oturumunda sabit doğru süre ortalaması ≥3 puan artmalı, en az beşinde artış, altı hareketli ortalamasında en çok 1 puan kayıp ve her iki kümede toplam isabet ve doğru çift düşmemeli. Ek tanı olarak 12 dönüşte ham ekran medyanlarının iki adımda da istenen eksende doğru yönde değişimini say. Her türde ≥5/6 ise mutlak konumdan ayrı olarak göreli hareket sinyalini araştır. Bu tanı bilinen pencereleri kullanır, bağımsız hareket tespiti değildir.
