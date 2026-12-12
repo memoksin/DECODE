@@ -148,16 +148,16 @@ def context_order(dots):
     return picked
 
 
-def page_to_mm(points, page):
-    """Page CSS px -> model mm from the page centre; x mirrored (+x is the user's left), y down."""
+def page_to_mm(points, page, scale=MM_PER_CSS_PX):
+    """Page px -> model mm from the page centre; x mirrored (+x is the user's left), y down."""
     width, height = page
-    return np.c_[-(points[:, 0] - width / 2), points[:, 1] - height / 2] * MM_PER_CSS_PX
+    return np.c_[-(points[:, 0] - width / 2), points[:, 1] - height / 2] * scale
 
 
-def mm_to_page(millimetres, page):
-    """Model mm -> page CSS px, the inverse of page_to_mm."""
+def mm_to_page(millimetres, page, scale=MM_PER_CSS_PX):
+    """Model mm -> page px, the inverse of page_to_mm."""
     width, height = page
-    return np.c_[width / 2 - millimetres[:, 0] / MM_PER_CSS_PX, height / 2 + millimetres[:, 1] / MM_PER_CSS_PX]
+    return np.c_[width / 2 - millimetres[:, 0] / scale, height / 2 + millimetres[:, 1] / scale]
 
 
 class GazeModel:
@@ -274,23 +274,28 @@ def nearest_frame(times, found, moment):
     return int(candidates[np.argmin(np.abs(times[candidates] - moment))])
 
 
-def build_context(model, times, windows, found, block, page):
-    """Run the block's middle-of-window frames and pack them as the model's calibration context."""
-    dots = [{"grid": grid_index(event), "event": event} for event in block]
+def pilot_dots(block, page):
+    """Calibration dots of one pilot block: grid index, frame moment (middle of the usable window) and mm."""
+    dots = []
+    for event in block:
+        position = np.array([[event["fx"] * page[0], event["fy"] * page[1]]])
+        moment = (event["use_from_ms"] + event["offset_ms"]) / 2
+        dots.append({"grid": grid_index(event), "moment": moment, "mm": page_to_mm(position, page)[0]})
+    return dots
+
+
+def build_context(model, times, windows, found, dots):
+    """Run each dot's frame and pack the tokens as the model's calibration context."""
     if model.slots == 4:
         dots = [dot for dot in dots if dot["grid"] in CORNER_GRID]
-    for dot in dots:
-        event = dot["event"]
-        dot["frame"] = nearest_frame(times, found, (event["use_from_ms"] + event["offset_ms"]) / 2)
-        position = np.array([[event["fx"] * page[0], event["fy"] * page[1]]])
-        dot["mm"] = page_to_mm(position, page)[0]
-    corner_scales = [windows[dot["frame"]][1][29] for dot in dots if dot["grid"] in CORNER_GRID]
+    frames = [nearest_frame(times, found, dot["moment"]) for dot in dots]
+    corner_scales = [
+        windows[frame][1][29] for dot, frame in zip(dots, frames, strict=True) if dot["grid"] in CORNER_GRID
+    ]
     scale_reference = float(np.mean(corner_scales))
-    for dot in dots:
-        image, aux = windows[dot["frame"]]
-        dot["tokens"] = model.run(image, aux, model.empty, scale_reference)[2]
+    tokens = [model.run(*windows[frame], model.empty, scale_reference)[2] for frame in frames]
     order = context_order(dots)
-    context = model.context([dots[i]["tokens"] for i in order], [dots[i]["mm"] for i in order])
+    context = model.context([tokens[i] for i in order], [dots[i]["mm"] for i in order])
     return context, scale_reference
 
 
@@ -304,7 +309,7 @@ def process(video, model_name, providers, limit):
     found = np.array([window is not None for window in windows])
     detected = time.perf_counter()
     blocks = [block for block in calibration_blocks(meta["events"]) if block[-1]["offset_ms"] <= times[-1]]
-    contexts = [build_context(model, times, windows, found, block, page) for block in blocks]
+    contexts = [build_context(model, times, windows, found, pilot_dots(block, page)) for block in blocks]
     columns = ["t_ms"]
     for index in range(len(blocks)):
         columns += [f"x{index}", f"y{index}", f"sx{index}", f"sy{index}"]

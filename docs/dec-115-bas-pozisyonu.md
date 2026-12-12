@@ -1810,3 +1810,11 @@ Değerlendirme önceki bileşen deneyiyle aynı dört 60 cm blok (depth, drift 1
 Ek ölçümler: uzun hedeflerde medyan ve P95 konum hatası (ekran %), kare adımı medyanı, ekran dışı oran, kayıt dakikası başına işlem süresi.
 
 **Karar kuralı.** Bir model L2CS'nin yerine geçmeye aday sayılır ancak ve ancak L2CS sınırlarıyla dört blok ortalaması uzun doğru süre ≥ L2CS + 10 puan, hiçbir blokta L2CS'ye göre > 3 puan kayıp yok, toplam isabet ve çift L2CS'den düşük değil ve tam dönüş ≥ 30/48 (önceki en iyi birleşim). Kendi sınırlarıyla aynı koşullar ikincil sonuç. Sonuç tek kişi geliştirme verisidir; EOTT için ayrı plan yazılacak.
+
+**Uygulama notu (sonuçlardan önce, 12 Aralık):** İlk 1500 karelik denemede tahminler hedef sırasını koruyup ~5 kat ölçekli çıktı. Neden: kv grafı `ctx_mm` girdisini ham mm bekliyor ve `mm` çıktısı mm. Model README'si "mm / 100" diyor, demo kodu (model.ts) ham mm veriyor. Düzeltme 968ca9b. Kalibrasyon karelerinin kendisinde tahminler hedefin yönünde ama merkeze ~%15 yakın (138 yerine 115–126 mm). Ön plan gereği ölçek ayarı yapılmadı.
+
+### EOTT ön planı (sonuçlardan önce)
+
+[kkeott.py](../experiments/dec-115/kkeott.py). Aynı 31 puanlanabilir kişi, bitiş hizalaması, ±25 ms Tobii eşleşmesi. Kalibrasyon ilk görevde her hücrenin son tıklamasından 100 ms önceki yüzlü tek kare (external.py'nin 200 ms penceresinin ortası). EOTT fiziksel ekran boyutu kaydetmediği için demo ile aynı nominal 0,2646 mm/px. Tahminler L2CS kollarıyla aynı merkezli 5 kare medyanından geçer. Karşılaştırma aynı kişide L2CS ve eşit medyan ortalaması.
+
+**Karar kuralı (gaze-nc ve m91c ayrı ayrı):** Kişi ortalamasında 3×3 hücre uyumu eşit ortalamadan ≥ 5 puan yüksek, 31 kişinin yarısından fazlasında artış, normalize medyan hata düşük ve kapsama kaybı ≤ 2 puan. Panel yarım hücre oranları (DEC-87 A ve B) ikincil sonuç. EOTT'nin tamamı önceden görüldü; sonuç geliştirme verisidir, bağımsız doğrulama değildir. Model EOTT ile eğitilmedi (model kartında yok).
