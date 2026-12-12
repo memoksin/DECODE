@@ -832,3 +832,23 @@ Kesitler gerçek göz geçişi, tepki gecikmesi veya doğal okuma ritmi içermiy
 Veri toplanmadan dondurulan doğrulama. Tek yöntem dikey derinlik düzeltmesi + komşu sabitleme grubu, kontrol değişmemiş full. Ortak zaman toleransı. Eğitim sadece düz 60 cm ilk dokuz hedef. Yeni rastgele dokuz hedef üç mesafede, düz baş 60 cm ardından 45 ve 80 cm rastgele sırada. Mesafeler hedef, gerçek ölçüm değil. 60 cm'de ayrıca 12 A-B-A dizisi. Altısı sınır yakınında, altısı uzak hücreler arasında. A 1300 ms, B 800 ms, A 1300 ms, her gösterimin ilk 500 ms'si dışarıda. Bu bölüm ayrı puanlanır. Protokol kısa geri dönüş ve derinlik etkisini ölçer, yatay baş dönüşüne kanıt sağlamaz.
 
 İlerleme için 45 ve 80 birleşik doğru süresi en az +3 puan, iki mesafede de düşüş yok, birleşik isabet ve doğru ardışık çift düşmez, hedef içi geçiş en çok iki artar. Düz 60 cm kaybı en çok 1 puan. Üç hedefi de doğru çözülen dizi sayısı yakın ve uzakta ayrı ayrı düşmemeli. Her tipte en az bir doğru kontrol dizisi yoksa o bölüm bilgilendirici değil ve tam başarı ilan edilmez. Aynı kişide geçerse sonraki aşama farklı kişiler.
+
+### Sonuç
+
+[Mesafe ve geri dönüş](../experiments/dec-39/pilot.html) ve [depth.py](../experiments/dec-115/depth.py) hazır. Yeni oturum henüz alınmadı. Dondurulan karar b88cd72. Yeni iz için stream.py mesh ardından depth.py rec/...-mesh-....csv.
+
+### Ölçümler
+
+12 Aralık, Codex, aynı Mac ve Python ortamı, Node.js 24.19.0. schedule-test.js ve Python validate ile 100 tohum, üç bozuk program reddedildi. 9 kalibrasyon + 27 test + 36 geri dönüş gösterimi, boşluk beklemesi hariç 127,8 s. Yakın hareket ilgili ekran boyutunun %13'ü, uzak %64'ü. Tohum 99 için yapay 30 Hz gürültüsüz girişte yatay 25° ve dikey 15° tam ölçek, sabit göz konumu. Her iki kol 27/27 uzun hedef, 3/6 yakın ve 6/6 uzak dizi. Kontrol ile eşitlik beklendiği gibi ilerleme eşiğini geçmedi.
+
+### Sınırlamalar
+
+Yapay yakın dikey hareket 1,95°. I-DT 3° sınırının altında kaldığından her iki kolda 0/3. Yakın yatay harekette 3,25° ile 3/3. Bu nedenle eksen ayrımı da raporlanır. Gerçek bakış hassasiyeti bu örnekten çıkarılamaz. Yeni modun canlı kamera ve indirme akışı denenmedi.
+
+### Todo
+
+- İki yöntemi yeni tek oturumda hiçbir parametre değiştirmeden karşılaştır. İki dönüş türünü ayrı raporla.
+
+### SRS için cümle
+
+> The validation protocol tests depth changes separately from short return movements across horizontal and vertical cell boundaries.

@@ -77,3 +77,33 @@ function checkYaw(seed) {
 }
 for (let seed = 0; seed < 100; seed++) checkYaw(seed);
 assert.notEqual(checkYaw(115), checkYaw(116));
+
+/** Ensure validation includes unique distance blocks and explicit A-B-A dwell times. */
+function checkDepth(seed) {
+  const events = context.schedule("depth", seed);
+  assert.equal(events.filter(e => e.set === "instr").length, 4);
+  const points = events.filter(e => e.set !== "instr");
+  assert.equal(points.length, 72);
+  assert(points.slice(0, 9).every(e => e.set === "calib"));
+  const grid = new Set();
+  for (const distance of [60, 45, 80]) {
+    const group = points.filter(e => e.set === "eval" && e.requested_cm === distance);
+    assert.equal(new Set(group.map(e => e.idx)).size, 9);
+    for (const target of group) grid.add([target.fx, target.fy].join());
+  }
+  assert.equal(grid.size, 9);
+  const probes = points.filter(e => e.set === "return");
+  assert.equal(probes.length, 36);
+  assert.equal(probes.filter(e => e.kind === "near").length, 18);
+  for (let i = 0; i < probes.length; i += 3) {
+    const [a, b, c] = probes.slice(i, i + 3);
+    assert.deepEqual([a.duration_ms, b.duration_ms, c.duration_ms], [1300, 800, 1300]);
+    assert.deepEqual([a.fx, a.fy], [c.fx, c.fy]);
+    const cell = e => Math.floor(e.fx * 3) + 3 * Math.floor(e.fy * 3);
+    assert.notEqual(cell(a), cell(b));
+    for (const point of [a,b]) assert(point.fx > 0 && point.fx < 1 && point.fy > 0 && point.fy < 1);
+  }
+  return JSON.stringify(events);
+}
+for (let seed = 0; seed < 100; seed++) checkDepth(seed);
+assert.notEqual(checkDepth(115), checkDepth(116));

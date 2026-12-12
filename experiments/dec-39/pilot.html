@@ -71,6 +71,7 @@
   </div>
   <label for="mode">Mod</label>
   <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
+    <option value="depth">Mesafe ve geri dönüş (~2,5 dk) — 60 cm, 4 tur, baş düz</option>
     <option value="yaw">Kişisel dönüş testi (~2 dk) — sabit 60 cm, 3 kalibrasyon + 3 test</option>
     <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option>
     <option value="crossed">Mesafe ve dönüş testi (~4 dk) — başlangıç 60 cm, 9 tur</option>
@@ -226,8 +227,48 @@ function yawSchedule(seed) {
   return events;
 }
 
+/** Alternate horizontal and vertical returns across nearby and distant cells. */
+function returnTargets(seed) {
+  const random = mulberry32(seed);
+  const sequences = [];
+  for (const kind of ["near", "far"]) {
+    for (let index = 0; index < 6; index++) {
+      const fixed = (Math.floor(index / 2) + 0.5) / 3;
+      const boundary = random() < 0.5 ? 1 / 3 : 2 / 3;
+      const pair = kind === "near" ? [boundary - 0.065, boundary + 0.065] : [0.18, 0.82];
+      if (random() < 0.5) pair.reverse();
+      sequences.push([pair[0], pair[1], pair[0]].map((value, idx) => {
+        const [fx, fy] = index % 2 ? [fixed, value] : [value, fixed];
+        return { kind, fx, fy, idx, duration_ms: idx === 1 ? 800 : 1300 };
+      }));
+    }
+  }
+  return shuffled(sequences, seed + 2).flat();
+}
+
+/** Hold the head straight, testing real return movements separately from depth transfer. */
+function depthSchedule(seed) {
+  const targets = targetGrid(seed);
+  const events = [];
+  const distances = [60, 60, ...shuffled([45, 80], seed + 1)];
+  distances.forEach((distance, index) => {
+    const round = index + 1;
+    const move = distance === 60 ? "still" : distance === 45 ? "closer" : "farther";
+    const pose = { round, move, requested_cm: distance };
+    const action = round === 2 ? "Nokta kısa süreliğine yer değiştirip geri dönecek. Her hareketi gözlerinle takip et."
+      : "Başın düz ve sabit kalsın. Noktaları gözlerinle takip et.";
+    const text = `Tur ${round}/4 · Göz–ekran mesafesi yaklaşık ${distance} cm\n${action}`;
+    events.push({ ...pose, set: "instr", text });
+    if (round === 1) CALIB.forEach(([fx, fy], idx) => events.push({ ...pose, set: "calib", idx, fx, fy }));
+    const points = round === 2 ? returnTargets(seed + 10) : shuffled(targets, seed + 2 + round);
+    for (const point of points) events.push({ ...pose, set: round === 2 ? "return" : "eval", ...point });
+  });
+  return events;
+}
+
 /** Freeze the selected mode and random seed at recording start. */
 function schedule(mode, seed) {
+  if (mode === "depth") return depthSchedule(seed);
   if (mode === "yaw") return yawSchedule(seed);
   if (mode === "crossed") return crossedSchedule(seed);
   if (mode === "anchors") return headSchedule(true);
@@ -277,13 +318,14 @@ async function run() {
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
     params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
-  if (meta.mode === "crossed" || meta.mode === "yaw") {
+  const rounds = { crossed: 9, yaw: 6, depth: 4 };
+  if (Object.hasOwn(rounds, meta.mode)) {
     if (meta.distance_cm !== 60) {
       $("msg").textContent = "Bu test için 60 cm mesafede başla ve mesafe alanına 60 yaz.";
       return;
     }
     meta.params.SEED = crypto.getRandomValues(new Uint32Array(1))[0];
-    meta.params.ROUNDS = meta.mode === "yaw" ? 6 : 9;
+    meta.params.ROUNDS = rounds[meta.mode];
   }
   const missing = ["who", "dist", "glasses", "light"].filter(k => !$(k).value);
   if (missing.length && !confirm("Boş alanlar var: " + missing.join(", ") + ". Yine de başlansın mı?")) return;
@@ -332,7 +374,7 @@ async function run() {
     }
     showDot(p.fx, p.fy);
     const on = now();
-    await sleep(DOT_MS);
+    await sleep(p.duration_ms ?? DOT_MS);
     const off = now();
     events.push({ ...p, x_css: +(p.fx * innerWidth).toFixed(1), y_css: +(p.fy * innerHeight).toFixed(1),
       onset_ms: +on.toFixed(1), offset_ms: +off.toFixed(1),
