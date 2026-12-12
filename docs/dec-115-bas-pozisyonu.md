@@ -1074,3 +1074,43 @@ Tek kişi, hedeflere gerçekten bakıldığını doğrulayan harici referans yok
 
 - Pillow contributors. [Pillow 13.0.0, Image module](https://pillow.readthedocs.io/en/stable/reference/Image.html), Python Imaging Library, erişim 12 Aralık 2026.
 - FFmpeg developers. [FFmpeg 9.1, rawvideo demuxer](https://ffmpeg.org/ffmpeg-all.html#rawvideo), erişim 12 Aralık 2026.
+
+## 12 Aralık 2026 · Yön ile konumun ayrılması
+
+### Sonuç
+
+8c7e561 planı. Konum hatası öncelikli. Yakında doğru yön 15/18, hem bilinen pencere medyanı hem I-DT ile tam isabet 0/18. Kalibrasyon içi hata ile ikinci haritayı seçme elendi.
+
+### Yöntem
+
+[probes.py](../experiments/dec-115/probes.py) `rec/*05T*mesh*.csv rec/*T14*mesh*.csv` (2133, 2131, 4550 ve 5096 kare). Hedef pencereleri yalnız tanıda. Aynı Mehmet kayıtları, Codex, aynı M4 Max ve yazılım.
+
+### Ölçümler
+
+Her satırda altı yakın ve altı uzak üçlü. Sıra her iki adımda doğru yön / pencerede üç doğru hücre / I-DT ile üç doğru hücre. İmzalı hata, yakın hedeflerin pencere medyanlarının hedefe göre farkının medyanı.
+
+| Blok | Yakın | Uzak | Yakın x/y % |
+|---|---|---|---|
+| Depth | 5 / 0 / 0 | 6 / 0 / 0 | −7,23 / +23,26 |
+| Drift 1 | 5 / 0 / 0 | 6 / 3 / 3 | −13,99 / −8,71 |
+| Drift 2 | 5 / 0 / 0 | 6 / 0 / 1 | +7,33 / −16,25 |
+
+Dokuz noktada birini dışarıda bırakarak medyan Öklid hata (ekran yüzdeleri). 5 Aralık 16-26 %7,509 → 11,324, 18-12 %11,520 → 11,582, drift %11,420 → 11,151. Sadece 1/3 doğru seçim. Ek tanıda 12'şer dönüş gösteriminin ilk ve son grubunda baş pitch medyanı depth −3,41° → +0,98°, drift 1 +6,46° → +8,91°, drift 2 +7,75° → +10,03°. Dikey hata sırasıyla +%24,04 → +22,97, −%9,70 → −9,34 ve −%16,25 → −17,49. Tek bir baş açısının neden olduğu gösterilmedi.
+
+### Sınırlamalar
+
+Yön bilinen yanıt pencerelerinde ölçüldü. Eşzamanlı gerçek göz hareketi verisi yok. Tek kişi, iki oturum ve drift içinde tekrarlı diziler. Yön puanı gerçek zamanlı algılama başarısı değildir.
+
+### Todo
+
+- İki uçtaki kalibrasyonlarla aradaki kayıt bölümünü düzeltmeyi dene.
+
+### SRS için cümle
+
+> In known response windows, 15 of 18 small return sequences preserved movement direction but none yielded all three correct cells.
+
+## 12 Aralık 2026 · İki kalibrasyon arasında çevrimdışı eşleme
+
+### Yöntem
+
+Keşif ön planı. İki standart kayıt ve drift ilk turu iki kalibrasyon arasında kaldığı için aynı kareye iki doğrudan açı haritası uygula. İlk kalibrasyon bitişinden ikinci başlangıcına kadar zamanla doğrusal ağırlıkla ekran koordinatlarını birleştir. İkinci kol iki haritanın eşit ortalaması. İlk harita kontrolü, ham I-DT aynı. Model girdisinde test etiketi veya test sınırı yok. Her kol için üç oturum eşit ortalama doğru sürede ≥3 puan, her oturumda kayıp ≤1 puan, toplam isabet ve çift düşmemeli. Drift ilk turunda ≥1 yakın ve ≥3 uzak tam dizi gerekli. Zaman bağımlılığını desteklemek için doğrusal kol eşit ortalamayı ayrıca ≥3 puan geçmeli. Sonraki kalibrasyon izinli, sonraki testler girdi olamaz.
