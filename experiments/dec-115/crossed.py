@@ -6,10 +6,15 @@ from pathlib import Path
 import compare
 import numpy as np
 import offline
+import transfer
 
 
 def self_test():
     """Check time weighting, the predeclared rule and separation of sensitivity analysis."""
+    samples = np.array([[0, 1, 60, 3], [10, 2, 60, 5], [20, 3, 60, 7], [30, 2, 60, 3]])
+    targets = [{"use_from_ms": i * 10, "offset_ms": i * 10 + 5, "fx": x, "fy": 0.5} for i, x in enumerate([0, 1, 1, 0])]
+    delta = matched_shift(samples, targets[:2], targets[2:])
+    np.testing.assert_array_equal(delta, [[1, 0, 0], [1, 0, 2]])
     first = (1000, 900, 600, 1, 1)
     second = (500, 300, 0, 2, 0)
     assert summary([first, second]) == (80, 40, 3, 1)
@@ -61,6 +66,29 @@ def inside(times, events):
     for event in events:
         selected |= (times >= event["use_from_ms"]) & (times < event["offset_ms"])
     return selected
+
+
+def matched_shift(samples, reference, group):
+    """Subtract reference target medians after restoring matching screen order."""
+    lookup = {(event["fx"], event["fy"]): event for event in group}
+    paired = [lookup[event["fx"], event["fy"]] for event in reference]
+    control = transfer.medians(samples[:, 0], samples[:, 1:], reference)
+    return transfer.medians(samples[:, 0], samples[:, 1:], paired) - control
+
+
+def geometry_report(data, initial, tests):
+    """Decompose horizontal ray shifts relative to the neutral round at identical targets."""
+    eyes = (data[:, 5:8] + data[:, 8:11]) / 2
+    relative = offline.binocular(data, initial)
+    x = offline.projection(data, initial, "full")[:, 0]
+    samples = np.column_stack((data[:, 0], eyes[:, 0], eyes[:, 2], relative[:, 2], data[:, 2], x - eyes[:, 0], x))
+    print(
+        "Paired median changes: eye x, depth, binocular depth, horizontal angle, ray offset, intersection x, positive count"
+    )
+    for number in range(2, 10):
+        group = [event for event in tests if event["round"] == number]
+        delta = matched_shift(samples, tests[:9], group)
+        print(number, np.median(delta, axis=0).round(2), np.sum(delta[:, -1] > 0))
 
 
 def pose_report(data, events):
@@ -130,6 +158,8 @@ def main():
     if [event["round"] for event in tests] != np.repeat(np.arange(1, 10), 9).tolist():
         parser.error("Unexpected round order")
     evaluate(args.trace, tests, args.sensitivity)
+    initial = [event for event in meta["events"] if event["set"] == "calib" and event["round"] == 1]
+    geometry_report(data, initial, tests)
     for number in range(1, 10):
         pose_report(data, [event for event in tests if event["round"] == number])
 

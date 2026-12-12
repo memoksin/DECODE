@@ -556,3 +556,47 @@ Sonuç sonrası tanı için aynı I-DT sınırları ve ilk dokuz hedefle tüm ka
 Mehmet'in altı geliştirme videosunda hedef başına beş sabit kare (crops.py). Her karede aynı yüz kutusunu yatay çevir, L2CS yatay açısının işaretini geri al ve iki açı çiftini eşit ortala. Kontrol orijinal görüntü. İki kolda aynı 3B göz konumu ve sürekli ışın kesişimi, ilk dokuz hedefle ayrı afin harita. Hedef başına beş kesişimin medyanı, ekran dışı ve eksik tahmin yanlış. Poz etiketi yalnız raporda.
 
 Dört hareketli kayıtta ilk tur sonrası 3×3 isabet oranı farklarının eşit ağırlıklı ortalaması en az +5 yüzde puan, en az üç kayıtta artış ve altı ilk tur toplamında kayıp yoksa tam video testine geç. Sekizinci karışık tur dahil. Bu tarama doğru süreyi ölçmez. Ek tanı olarak son videoda yüz kutusu, iris ve gözler arası ölçek ile yatay hatayı karşılaştır.
+
+### Sonuç
+
+Ayna ortalaması elendi. Hareketli dört kaydın hepsi iyileşti fakat ortalama +4,21 yüzde puan ve ilk turlar 57 → 52 /73. İki koşul sağlanmadığından tam video çalıştırılmadı. Varsayılan sistem aynı kaldı.
+
+### Ölçümler
+
+12 Aralık 2026, Mehmet'in yukarıdaki altı videosu, analiz Codex. Aynı M4 Max, macOS 27.2.1, Python 3.12.14, DEC-45 ortamı, MediaPipe FaceLandmarker ve L2CS Gaze360 ResNet50 MPS. Ön plan 833409d. [crops.py](../experiments/dec-115/crops.py) --mirror, tekrar puanlamak için --score-only. Orijinal açılar arşivle 0,001° toleransla kontrol edildi. Toplam 2205 örnek. İki 5 Aralık kaydının ikinci turları hareketli değil, ana karşılaştırmaya girmedi.
+
+| Kayıt UTC | İlk tur | Sonraki turlar |
+|---|---:|---:|
+| 05.12 16-26-22 | 5 → 6 /8 | 3 → 3 /8 |
+| 05.12 18-12-48 | 5 → 5 /8 | 5 → 7 /8 |
+| 09.12 17-14-51 | 14 → 12 /16 | 23 → 28 /64 |
+| 12.12 02-04-32 | 15 → 13 /16 | 22 → 23 /64 |
+| 12.12 02-39-09 | 11 → 10 /16 | 18 → 21 /64 |
+| 12.12 03-23-32 | 7 → 6 /9 | 28 → 30 /72 |
+
+Son kayıtta 60 sol yatay imzalı medyan ekran hatası −%28,64 → −%21,98, 60 sağ +%10,46 → +%20,72. Düz 45 / 60 / 80 cm için kutu genişliği 326 / 321 / 242 px, iris çapı 27,2 / 26,8 / 19,7 px. 45 ve 60 arasında yüz genişliği yalnız %1,6 artmış. Sabit odak ve aynı pozda ters mesafe modeli %33,3 öngörürdü.
+
+[crossed.py](../experiments/dec-115/crossed.py) ile tüm kullanılabilir karelerde aynı dokuz hedefin 60 düz tura göre eşleştirilmiş medyan farkları. Kamera x ekseni görüntüde sağa doğru. Işın katkısı kesişim x eksi göz x, açı ve derinliğe birlikte bağlı. Sütun medyanları ayrı alındığından toplanmayabilir.
+
+| Tur | Göz x cm | Derinlik cm | İris merkezleri arası ölçekten derinlik farkı cm | Yatay bakış ° | Işın katkısı cm | Kesişim x cm | Pozitif fark |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 60 sol | 2,35 | 1,05 | 2,42 | −10,98 | 13,27 | 15,75 | 9/9 |
+| 45 sol | 3,14 | −4,02 | −2,70 | −10,47 | 11,03 | 14,34 | 9/9 |
+| 60 sağ | −2,50 | 15,67 | 14,29 | −1,21 | 0,91 | −1,69 | 2/9 |
+| 45 sağ | −3,15 | −2,17 | 0,52 | −4,12 | 4,49 | 1,27 | 7/9 |
+| 80 düz | 0,52 | 22,09 | 21,55 | −2,15 | 0,95 | 1,41 | 6/9 |
+| 45 düz | 0,37 | −0,59 | −1,23 | −3,01 | 3,22 | 3,54 | 9/9 |
+| 80 karışık | 0,11 | 36,99 | 34,55 | 1,11 | −5,13 | −5,50 | 1/9 |
+| 80 sol | 3,29 | 34,13 | 39,02 | −2,86 | 5,84 | 9,12 | 9/9 |
+
+### Sınırlamalar
+
+Tek kişi, aynı geliştirme kayıtları. Kutunun genişliği ve iki derinlik hesabı aynı yüz ağından geliyor. Görüntü ölçeğinden fiziksel mesafe, olası kadraj değişimi ve ölçüm anı ayrıştırılamaz. 60 sağ ve 60 sol göz derinlikleri de farklı. Yatay bakış değişimi gerçek açısal hata değildir. Karışık tur dahil. Seyrek testten STA başarısı veya işleme hızı çıkarılamaz.
+
+### Todo
+
+- Sabit bir hedefe bakarken sağ ve sol baş dönüşüyle değişen kişisel açı sapmasını kalibrasyonda ölç. Test hedeflerini katsayı belirlemek için kullanma. Farklı oturum ve kişilerde doğrula.
+
+### SRS için cümle
+
+> Averaging reflected and original gaze estimates improved displaced target accuracy by 4.21 percentage points across four development sessions but lost five of 73 first-round hits.
