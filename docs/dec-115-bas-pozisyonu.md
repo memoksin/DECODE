@@ -1142,3 +1142,29 @@ Drift yakın 0 / 1 / 1, uzak 3 / 4 / 4. İki kol da yalnız bir yakın üçlü k
 ### SRS için cümle
 
 > Averaging two calibrations improved first-round dwell accuracy in three sessions but required calibration after the test.
+
+## 12 Aralık 2026 · İki harita da hazırken karşılaştırma
+
+### Sonuç
+
+Eşit ortalama elendi. İkinci test turunda üç kaydın üçünde de ikinci harita tek başına daha yüksek doğru süre verdi. Yakın tam dönüşte iki haritanın ortalaması bir ek dizi çözdü.
+
+### Yöntem
+
+66dd4af planı, aynı drift.py komutu, aynı Mehmet kayıtları ve M4 Max ortamı. İki dokuzlu da bu karşılaştırmada testten önce. Codex. [replay.py](../experiments/dec-115/replay.py) --compare ile 14-35-31 izinin ikinci turu aynı açılar üzerinde iki harita, ilk turuncu ve ikinci turkuaz. 1766 kare 58,87 s, FFmpeg ile çözüldü.
+
+### Ölçümler
+
+İkinci tur ilk / eşit / ikinci harita. 16-26 %56,428 / 69,959 / 85,023. 18-12 %62,367 / 72,331 / 87,283. Drift %59,783 / 87,913 / 90,662. Ortalama %59,526 / 76,734 / 87,656. İsabet 14 / 19 / 22 (25 hedef), çift 10 / 14 / 17 (22 çift). Drift yakın 0 / 1 / 0, uzak 1 / 1 / 1.
+
+### Sınırlamalar
+
+İkinci kalibrasyona kadar eski kayıtlarda sekiz, yeni kayıtta 45 test gösterimi de geçti. İki dokuzlunun art arda gelmesi henüz sınanmadı. Süreler tek kişinin kayıtlarından.
+
+### Todo · 36 saniye kalibrasyonun ileriye dönük sınaması
+
+Yeni paired kaydı, 60 cm düz, tek oturum, normal sıra ve hemen ardından ters sıra dokuzar hedef (36 s). Ayrı dokuz uzun test, 12 A-B-A dizisi, aynı dokuz uzun test tekrar karışık. Testte araya ek kalibrasyon girmeyecek. İki ayrı full haritası ilk ve ikinci dokuzluyla kurulur. Tek karar ikinci harita eksi ilk. 18 uzun gösterimde toplam doğru süre ≥3 puan artmalı, erken ve geç dokuzlular ayrı ayrı en çok 1 puan kaybedebilir. Toplam isabet ve doğru çift düşmemeli, hedef içi geçiş en çok iki artmalı. Yakın ve uzak tam dönüşler ayrı ayrı düşmemeli ve ikinci haritada her türde ≥1 doğru olmalı. Dönüşler uzun testten ayrı. Yeni kaydı gördükten sonra eşik değişmez. Amaç iki kısa kalibrasyonun faydasını sınamak. Alışma ve sıra etkisini tek başına ayıramaz.
+
+### SRS için cümle
+
+> The second map outperformed the average of both maps on long targets across three second-round tests.

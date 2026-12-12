@@ -236,7 +236,86 @@ def frames(times, points, events, title, caption, size):
         yield image
 
 
-def render(trace, output):
+def comparison(trace):
+    """Show the same second-round samples with the initial and repeated calibration."""
+    from PIL import ImageDraw
+
+    data, initial, events = yaw.load(trace)
+    _, second = drift.validate(events)
+    if not second[2]:
+        raise ValueError("Comparison requires a drift trace")
+    early = offline.coordinates(data, initial)
+    recent = offline.coordinates(data, drift.neutral(second[0]))
+    size = next(sections(trace))[-1]
+    tests = second[1].copy()
+    for group in second[2]:
+        tests.extend(group)
+    times = data[:, 0]
+    start = tests[0]["onset_ms"]
+    title = "Aynı kayıt, iki kalibrasyon"
+    base = canvas(title, "2. tur   /   60 cm", size)
+    draw = ImageDraw.Draw(base)
+    draw.rectangle((1220, TOP, 1599, 899), "#091728")
+    draw.rectangle((LEFT, 834, 1200, 899), "#091728")
+    label(draw, 1240, 145, "HEDEF", 18, MUTED, True)
+    label(draw, 1240, 306, "İLK KALİBRASYON", 19, GOLD, True)
+    label(draw, 1240, 545, "İKİNCİ KALİBRASYON", 19, CYAN, True)
+    label(draw, LEFT, 857, "İki çember de aynı L2CS açılarının 5 karelik ekran medyanını gösterir.", 20, MUTED)
+    ends = [event["offset_ms"] for event in tests]
+    for frame in range(round((ends[-1] - start) * FPS / 1000)):
+        stamp = start + frame * 1000 / FPS
+        event = tests[np.searchsorted(ends, stamp, side="right")]
+        index = nearest(times, stamp)
+        target = np.array([event["fx"], event["fy"]]) * 100
+        image = base.copy()
+        draw = ImageDraw.Draw(image, "RGBA")
+        x, y = pixel(target)
+        cell = anchors.strict_cell(*target)
+        label(draw, 1240, 217, f"Hücre {chr(65 + cell)}", 36, WHITE, True)
+        for points, row, color in ((early, 370, GOLD), (recent, 610, CYAN)):
+            compare_marker(image, smooth(times, points, index), target, size, row, color)
+        draw.circle((x, y), 9, "#03070d", "white", 2)
+        draw.circle((x, y), 2, "#f22b33")
+        label(draw, 1240, 758, "İlk 0,5 sn" if stamp < event["use_from_ms"] else "Ölçüm", 21, MUTED)
+        label(draw, 1530, 857, f"Kayıt   {stamp / 1000:05.1f} sn", 19, MUTED, anchor="rm")
+        draw.line((LEFT, 818, LEFT + WIDTH * (stamp - start) / (ends[-1] - start), 818), CYAN, 4)
+        yield image
+
+
+def compare_marker(image, point, target, size, row, color):
+    """Draw the distance and cell for one arm, with no border reassignment."""
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(image, "RGBA")
+    if point is None:
+        label(draw, 1240, row, "İz yok", 28)
+        return
+    cell = anchors.strict_cell(*point)
+    label(draw, 1240, row, f"{distance(target, point, size)} px", 44, color, True)
+    if cell is None:
+        label(draw, 1240, row + 60, "Ekran dışında", 24)
+        return
+    location = pixel(point)
+    if color == GOLD:
+        draw.circle(location, 29, (255, 142, 0, 56), "#da7400", 3)
+        draw.circle(location, 4, "#da7400")
+    else:
+        x, y = location
+        image.paste(halo(), (x - 48, y - 48), halo())
+    match = "Aynı hücre" if cell == anchors.strict_cell(*target) else "Farklı hücre"
+    label(draw, 1240, row + 60, f"{chr(65 + cell)}   /   {match}", 23)
+
+
+def playback(trace, compare_maps):
+    """Choose one continuous comparison or the ordinary sequence of test sections."""
+    if compare_maps:
+        yield from comparison(trace)
+    else:
+        for section in sections(trace):
+            yield from frames(*section)
+
+
+def render(trace, output, compare_maps):
     """Stream RGB frames to an H.264 file without reading or embedding webcam pixels."""
     command = [
         "ffmpeg",
@@ -266,9 +345,8 @@ def render(trace, output):
         str(output),
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-        for section in sections(trace):
-            for image in frames(*section):
-                encoder.stdin.write(image.tobytes())
+        for image in playback(trace, compare_maps):
+            encoder.stdin.write(image.tobytes())
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Video encoding failed")
@@ -278,6 +356,7 @@ def main():
     """Render a local pilot or run numerical tests without optional graphics packages."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--compare", action="store_true", help="Overlay both maps on the second drift round")
     parser.add_argument("trace", nargs="?", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     args = parser.parse_args()
@@ -285,7 +364,7 @@ def main():
         return self_test()
     if not args.trace or not args.output:
         parser.error("Provide a mesh CSV and a new MP4 output path")
-    render(args.trace, args.output)
+    render(args.trace, args.output, args.compare)
 
 
 if __name__ == "__main__":

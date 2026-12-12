@@ -158,6 +158,7 @@ def retrospective(data, blocks):
     linear = interpolate(data[:, 0], predictions[0], predictions[1], start, end)
     print("first linear", score(data, linear, first).round(4))
     print("first equal", score(data, np.mean(predictions, axis=0), first).round(4))
+    print("second equal", score(data, np.mean(predictions, axis=0), second).round(4))
 
 
 def evaluate(trace):
