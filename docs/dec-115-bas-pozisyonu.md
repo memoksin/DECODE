@@ -387,3 +387,48 @@ Tek kişi, uzun sabit hedefler, gerçek kod okuma yok. Gerçek bakış referans�
 ### SRS için cümle
 
 > The prototype processes recorded calibration and code-reading segments offline. Evaluation measures gaze coverage, AOI dwell accuracy, participant-held-out classification and total processing time per recorded minute.
+
+## 12 Aralık 2026 — Derinliğe bağlı ışın sapması
+
+### Sonuç
+
+Kamera altında tahmini ekran merkeziyle ışın eğimindeki sabit sapmayı düzeltmek poz değişiminde doğru hücre süresini %32,70'ten %43,20'ye çıkardı. Kazanç özellikle yaklaşmada. Sağ dönüşte isabet düştü ve toplam hücre geçişi arttı. Varsayılan yöntem değişmedi.
+
+### Yöntem
+
+Aynı beş kayıt, kişi, donanım ve yazılımlar. Önceki çevrimdışı komutuna `--geometry bias --by-pose` eklenir. Merkezli beş kare, aynı I-DT sınırları ve poz bayrağı kullanıldı. Geçmiş oturumla eğitim yok. İlk dokuz hedefin her birinde medyan ışın kesişimi ve göz derinliği, bunların da medyanı alındı (P₀ ve z₀). Kameradan sağa x, aşağı y yönünde tahmini ekran merkezi C = (0, 10) cm. Afin harita öncesi P' = P + (z − z₀) (C − P₀) / z₀. Kalibrasyon mesafesinde düzeltme sıfır.
+
+### Ölçümler
+
+| Geometri | Ekran içi % | Doğru süre % | Geçiş | İsabet /192 |
+|---|---:|---:|---:|---:|
+| Doğrudan açı | 64,88 | 23,65 | 59 | 51 |
+| Sabit göz konumu (fixed) | 66,09 | 25,29 | 53 | 54 |
+| Yalnız x,y değişken (xy) | 70,28 | 37,03 | 88 | 79 |
+| Yalnız z değişken (depth) | 67,23 | 30,77 | 96 | 68 |
+| Üç eksen (full) | 68,84 | 32,70 | 76 | 78 |
+| İris merkezleri arası uzaklıktan z (binocular) | 68,44 | 33,02 | 81 | 78 |
+| Derinliğe bağlı düzeltme (bias) | 71,05 | 43,20 | 81 | 93 |
+
+Binocular için normalize iris merkezleri arasındaki uzaklık kalibrasyon derinliğiyle ölçeklendi ve yatay baş açısının kosinüsüyle düzeltildi. Ayrı bir keşif hesabında 32×20 cm varsayılan görüntü alanının fiziksel hedeflerine göre ışın eğimlerini afin kalibre edip kare bazında yeniden yansıtmak 57/192 ve %25,48 doğru süre verdi. Sola yaslanma 0/48. Bu yöntem ve doğrudan açı kontrolü yalnız geçici analizde çalıştırıldı.
+
+| Poz | Full → bias isabet /48 | Doğru süre % |
+|---|---:|---:|
+| Sola yaslanma | 23 → 22 | 39,64 → 39,74 |
+| Yakınlaşma | 19 → 34 | 33,48 → 68,41 |
+| Uzaklaşma | 18 → 24 | 25,13 → 39,00 |
+| Sağa dönüş | 18 → 13 | 32,53 → 25,65 |
+
+Sabit baş her ikisinde 61/80 ve %75,02. Hareketli kayıtlar tarih sırasıyla 26 → 25, 28 → 38, 24 → 30 /64. Doğru süre %33,86 → 38,38, %34,12 → 51,04 ve %30,10 → 40,17.
+
+### Sınırlamalar
+
+Ekran merkezi ve fiziksel boyut ölçülmedi. Aynı kişinin daha önce incelenen kayıtlarıyla yapılan keşif. İris çapına bağlı derinlik yanlı olabilir. Yöntem gerçek kod okuma veya STA sınıflandırmasında denenmedi.
+
+### Todo
+
+- Yeni ölçümde kamera ile görüntü alanı merkezi arasındaki fiziksel uzaklığı kaydet. Yatay dönüşü ve uzaklaşmayı ayrı kontrol et. Aynı yöntemle doğru süre, geçiş ve isabeti tekrar ölç.
+
+### SRS için cümle
+
+> In exploratory offline replay for one participant, depth-dependent gaze correction increased correct AOI dwell time during displaced poses by 10.5 percentage points, with lower accuracy on right turns.
