@@ -107,3 +107,32 @@ function checkDepth(seed) {
 }
 for (let seed = 0; seed < 100; seed++) checkDepth(seed);
 assert.notEqual(checkDepth(115), checkDepth(116));
+
+/** Require repeated positions, distinct evaluation targets and intact return triples. */
+function checkDrift(seed) {
+  const events = context.schedule("drift", seed);
+  assert.equal(events.length, 110);
+  const position = event => [event.fx, event.fy].join();
+  const blocks = [];
+  for (const round of [1, 2]) {
+    const group = events.filter(event => event.round === round);
+    assert.equal(group[0].set, "instr");
+    assert(group.every(event => event.requested_cm === 60 && event.move === "still"));
+    const calibration = group.slice(1, 10);
+    const tests = group.slice(10, 19);
+    assert(calibration.every(event => event.set === "calib"));
+    assert(tests.every(event => event.set === "eval"));
+    assert.equal(new Set([...calibration, ...tests].map(position)).size, 18);
+    const probes = [];
+    for (let i = 19; i < 55; i += 3) {
+      const triple = group.slice(i, i + 3);
+      assert(triple.every((event, index) => event.set === "return" && event.idx === index));
+      assert.equal(position(triple[0]), position(triple[2]));
+      probes.push(triple.map(position).join("/"));
+    }
+    blocks.push([calibration.map(position), tests.map(position).sort(), probes.sort()]);
+  }
+  blocks[1][0].reverse();
+  assert.deepEqual(blocks[0], blocks[1]);
+}
+for (let seed = 0; seed < 100; seed++) checkDrift(seed);

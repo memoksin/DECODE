@@ -981,7 +981,7 @@ Keşif ön planı. Önceki eşit ağırlıklı iki eksenli denemeden farklı ola
 
 ### Sonuç
 
-Elendi. Yalnız yeni oturumda +25,28 puanlık sabit baş kazancı önceki yedi kayıtta −2,64 puana döndü.
+Elendi. Yalnız yeni oturumda +25,28 puanlık sabit baş kazancı önceki yedi kayıtta −2,68 puana döndü.
 
 ### Ölçümler
 
@@ -997,7 +997,7 @@ Yatay sinyal kalitesi oturumla değişiyor. Aynı kişinin kayıtlarından yönt
 
 ### SRS için cümle
 
-> The horizontal iris substitution lost 2.64 percentage points on the seven earlier sessions.
+> The horizontal iris substitution lost 2.68 percentage points on the seven earlier sessions.
 
 ## 12 Aralık 2026 · Sabit mesafede tekrarlı kalibrasyon planı
 
@@ -1006,3 +1006,29 @@ Yatay sinyal kalitesi oturumla değişiyor. Aynı kişinin kayıtlarından yönt
 Hipotez, uzun süre sonra oluşan mutlak kayma yeniden kalibrasyonla giderilebiliyorsa ikinci turda aynı test zaman çizelgesi üzerinde yakın tarihli dokuz noktanın ilk dokuzdan daha iyi sonuç vermesi. İki eski 5 Aralık standard pilotta yine ikinci turdaki sekiz uzun hedefte kontrol et. İkisinde de artış ve ortalama ≥3 puan varsa eski kayıtlarda destek var. Eski kayıtlarda gerçek dönüş yok.
 
 Yeni drift oturumunda 60 cm sabit, iki tur aynı dokuz kalibrasyon ve ayrı dokuz uzun test, ardından aynı 12 A-B-A dizisi. İkinci kalibrasyon ters sırada, testler ve üçlüler her tur ayrı karışık. Test hedefleri girdiye girmez. Yöntem full, merkezli beş kare, gruplama yok. İkinci tur ilk kalibrasyon kontrolü ile ikinci kalibrasyon karşılaştırılacak. Doğru süre ≥3 puan artmalı, isabet ve çift düşmemeli, hedef içi geçiş en çok iki artmalı. Yakın ve uzak tam dönüşler ayrı ayrı düşmemeli, yeni haritada her türde ≥1/6 ve toplamda en az iki ek tam dönüş gerekli. İlk tur ve iki kalibrasyondaki eş hedeflerin kayması tanı amaçlı. Bu test tekrar kalibrasyonu ürüne eklemez. Aynı mesafede yön ve zaman etkileri hâlâ karışabilir.
+
+### Ölçümler
+
+281f4c2 planı, 5 Aralık Mehmet standart kayıtları, 12 Aralık Codex, aynı M4 Max ve DEC-45 ortamı. İkinci tur uzun hedeflerde ilk → güncel harita. 16-26-22 %56,428 → 85,023, isabet 4 → 7 /8, çift 2 → 6 /7, geçiş 9 → 5. 18-12-48 %62,367 → 87,283, isabet 5 → 7 /8, çift 4 → 5 /7, geçiş 0 → 0. Ortalama +26,755 puan. İlk haritanın ikinci kalibrasyondaki imzalı medyan x/y hatası sırasıyla %3,43 / −2,87 ve −3,17 / 8,00.
+
+### Yöntem · ek kontrol planı
+
+İkinci harita doğrudan daha iyiyse ilk tur testlerinde de iki oturumda üstün olmalı. Zamanla kayma açıklamasını desteklemek için iki kayıtta da her test turu kendi kalibrasyonuyla diğerinden daha iyi olmalı. Geriye dönük tanı, ileriye dönük puana dahil değil. İlk tur için gelecek kalibrasyonu kullanırken poz bayrağının etkisini dışlamak üzere iki yönde de yalnız doğrudan açı haritasını karşılaştır.
+
+### Sonuç
+
+**İkinci harita iki kayıtta da her iki turda daha iyi.** Geriye dönük doğrudan açı kontrolünde ilk turda ilk → ikinci harita 16-26-22 %80,641 → 85,437 ve 18-12-48 %66,432 → 91,016. İkinci tur yüzdeleri yukarıdaki full ile aynı. Dolayısıyla kazanç sadece kalibrasyonun zamansal yakınlığıyla açıklanamaz. İkinci haritanın neden daha iyi olduğu bilinmiyor.
+
+[drift.py](../experiments/dec-115/drift.py) ile `python drift.py rec/*05T*mesh*.csv`. Yeni [pilot](../experiments/dec-39/pilot.html) drift modunda başlangıç dahil 162,6 s + Boşluk bekleme süreleri. Node.js 24.19.0 schedule-test.js ve Python validate ile 100 tohum geçti. Tohum 99, yapay 30 Hz, tam ölçek 30° yatay ve 20° dikey, ikinci tur +9° yatay ölçüm sapması. İkinci turda doğru süre %0 → 100, isabet 0 → 9, çift 0 → 8, yakın 0 → 3, uzak 0 → 6. Yazılım denetimi, insan sonucu değil.
+
+### Sınırlamalar
+
+İki eski kayıt aynı kişide ve aynı sırada. İkinci kalibrasyon ilk turda geleceği kullanır, yalnız tanıdır. Yeni kayıt modunda kamera ve tarayıcı indirmesi henüz doğrulanmadı. 3×3 tüm görünüm alanında. Gerçek kod paneli ve STA etkisi ölçülmedi.
+
+### Todo
+
+- Yeni drift videosunda stream.py mesh ve ardından drift.py ile yalnız yeni izi değerlendir. Yeni kayıt olmadan eşikleri değiştirme.
+
+### SRS için cümle
+
+> The second calibration outperformed the first on both rounds of two development sessions, so temporal proximity alone cannot explain the gain.
