@@ -926,3 +926,29 @@ Adım büyüklüğü ve diğer eksendeki hata yön testine girmiyor. Bu sonuç h
 ### Yöntem
 
 Keşif ön planı. Full kare konumlarında her sınırın iki yanındaki altışar karenin medyan farkını al. En büyük mutlak bileşen eksen ve işareti belirler. 80 ms üstü boşluk ve eksik kare üzerinden geçme. Eşik, ilk dokuz kalibrasyonun kullanılabilir pencereleri içinde kalan farkların en büyük mutlak bileşeni. Eşiği aşan tepelerden en güçlüyü önce seçip ±200 ms komşularını bastır. Test zamanları yalnız puanlamada. Her B ve son A başlangıcından itibaren 500 ms içinde birer tek tepe, doğru eksen ve işaret, üç kullanılabilir aralıkta fazladan tepe yoksa başarı. Her türde ≥4/6 ve sekiz oturumun uzun değerlendirme hedeflerinde toplam kullanılabilir dakikada ≤6 fazladan tepe aranacak. Geçmezse aynı kayıtlarla eşik ayarlanmayacak. Duyarlılık tanısı için eşik olmadan bilinen pencerelerde en büyük bileşenin yönünü de say.
+
+### Sonuç
+
+Elendi. [movement.py](../experiments/dec-115/movement.py) hedef zamanları gizliyken uzak 6/6, yakın 0/6. Uzun hedeflerde 161 / 10,1867 dakika = 15,80 ek tepe/dk. Büyük hareketlerin iki yönü de seçilebiliyor ancak mutlak AOI hâlâ yanlış.
+
+### Ölçümler
+
+Plan 8f125b8. Aynı Mehmet kayıtları ve M4 Max ortamı, Codex. `python movement.py rec/*-mesh-*.csv rec/*personal-7080.csv`. Tarih sırasında kalibrasyon eşiği (ekran yüzdesi) ve fazladan tepe sayıları 13,23/3 · 20,76/2 · 9,13/88 · 29,05/6 · 13,29/45 · 25,18/10 · 67,25/0 · 24,00/7. Son eşik yakın hedef aralığının (%13) üstünde. Uzak hareketlerde ilk tepe hedef başlangıcından 279–353 ms, dönüş tepesi 259–367 ms sonra. Pencere biliniyor, eksen bilinmiyorsa iki adımda doğru yön yakın 5/6 ve uzak 6/6.
+
+### Sınırlamalar
+
+Ek tepe sayısı hedefin sabit olduğu zamana göre hesaplandı. Gerçek göz hareketleri bilinmiyor. İki yüz milisaniyelik bastırma aralığı daha kısa hareketlerde sınanmadı. Eşik taraması yapılmadı.
+
+### Todo
+
+- İris kanallarının küçük hareketlerde bağımsız bilgi taşıyıp taşımadığını ölç.
+
+### SRS için cümle
+
+> Blind movement detection recovered all six large returns and none of the six small returns in one session.
+
+## 12 Aralık 2026 · Küçük hareket için göz sinyali
+
+### Yöntem
+
+Keşif ön planı. Aynı altışar kare farklarını full ile iki gözün ortalama iris ofsetinden ilk dokuz hedefle afin kalibre edilen konumda karşılaştır. Her 500 ms yanıt penceresinde doğru yöndeki en büyük bileşen, aynı oturumun 60 cm uzun sabit değerlendirmesindeki tüm kullanılabilir altışar kare farklarının mutlak maksimumunu aşmalı. Test verisinden çıkan bu maksimum yalnız ayrışabilirlik tanısıdır, dedektör girdisi olamaz. İki adımı da aşan yakın dizi sayısı ≥4/6 ve full'den yüksekse, ayrıca uzak ≥5/6 ise iris ile yeni kör deney. Aynı ölçümde iki eksenden büyük olanı zorunlu tut. İkinci tanı olarak 60 cm uzun test ve dönüş pencerelerindeki mutlak konum hatalarını karşılaştır.
