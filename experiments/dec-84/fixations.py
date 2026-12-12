@@ -56,12 +56,14 @@ def idt(times_ms, gaze_angles, max_dispersion=DISPERSION, min_dur=MIN_DUR):
         [(first, last)] sample indices of each fixation, both inclusive.
     """
     found = []
+    # Allow sub-nanosecond cancellation when subtracting two floating-point timestamps.
+    minimum_ms = min_dur - 1e-7
     first, count = 0, len(times_ms)
     while first < count:
         last = first
-        while last + 1 < count and times_ms[last] - times_ms[first] < min_dur:
+        while last + 1 < count and times_ms[last] - times_ms[first] < minimum_ms:
             last += 1
-        too_short = times_ms[last] - times_ms[first] < min_dur
+        too_short = times_ms[last] - times_ms[first] < minimum_ms
         if too_short or dispersion(gaze_angles[first : last + 1]) > max_dispersion:
             first += 1
             continue
@@ -184,6 +186,13 @@ def write_csv(path, rows, keys):
 
 def selftest():
     """Check I-DT on synthetic gaze: three fixations, a drift, empty input, screen mapping."""
+    # The same four samples must pass at any offset on the 30 Hz clock.
+    angles = np.zeros((4, 2))
+    for offset in (0, 15, 15000):
+        stamps = np.arange(offset, offset + 4) * (1000 / 30)
+        assert idt(stamps, angles) == [(0, 3)]
+        stamps[-1] -= 0.001
+        assert idt(stamps, angles) == []
     rng = np.random.default_rng(84)
     # 3 fixations of 400 ms at 30 fps, saccades of 2 frames between, L2CS-like noise 0.8 deg
     targets = [(-10, 5), (0, 0), (8, -6)]

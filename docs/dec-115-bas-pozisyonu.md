@@ -798,3 +798,37 @@ Ardışık hedef isabeti gerçek sakkadın yakalandığını kanıtlamaz. Grup k
 ### SRS için cümle
 
 > Vertical correction with adjacent fixation grouping raised mean correct dwell time from 39.10% to 47.05% during displaced poses across five development recordings of one participant.
+
+## 12 Aralık 2026 · Kısa geri dönüş ve zaman damgası sınırı
+
+### Sonuç
+
+I-DT'de tam 100 ms süren pencere başlangıç zamanına göre kaçabiliyordu. Örneğin 30 Hz'de 15–18. indeksler farkı 99,99999999999994 ms. [fixations.py](../experiments/dec-84/fixations.py) artık 0,0000001 ms kayan nokta toleransı kullanıyor. 99,999 ms hâlâ eleniyor. Yedi gerçek kaydın grouping.py raporları düzeltme öncesi ve sonrası birebir aynı (SHA-256 63f430da80835ef1942490f6d6608bd858014296aa089b6c99e9886b13ff7451).
+
+### Yöntem
+
+[returns.py](../experiments/dec-115/returns.py), d462b99 planı. Aynı 328 çift, 15 ilk ve 15 son A karesi, B merkezinden kesit. Üç pencerede de doğru baskın hücre gerekiyor. Yalnız dikey ve dikey + grup.
+
+### Ölçümler
+
+12 Aralık, aynı Mehmet kayıtları, Codex. Sınır düzeltmesi öncesi dört karede 2 → 1 doğru dizi. Düzeltme sonrası 4 kare 92 → 91, 8 kare 94 → 94, 15 kare 97 → 97. Kazanılan dizi yok. Dört karede bir kayıp.
+
+### Sınırlamalar
+
+Kesitler gerçek göz geçişi, tepki gecikmesi veya doğal okuma ritmi içermiyor. Bu test kısa bakış duyarlılığının mutlak ölçümü değil.
+
+### Todo
+
+- Yeni oturumda gerçek hedef dönüşlerini ölç.
+
+### SRS için cümle
+
+> Fixation grouping lost one of 92 correctly decoded four-frame synthetic return sequences and preserved all correctly decoded eight- and fifteen-frame sequences.
+
+## 12 Aralık 2026 · Yeni oturum için doğrulama planı
+
+### Yöntem
+
+Veri toplanmadan dondurulan doğrulama. Tek yöntem dikey derinlik düzeltmesi + komşu sabitleme grubu, kontrol değişmemiş full. Ortak zaman toleransı. Eğitim sadece düz 60 cm ilk dokuz hedef. Yeni rastgele dokuz hedef üç mesafede, düz baş 60 cm ardından 45 ve 80 cm rastgele sırada. Mesafeler hedef, gerçek ölçüm değil. 60 cm'de ayrıca 12 A-B-A dizisi. Altısı sınır yakınında, altısı uzak hücreler arasında. A 1300 ms, B 800 ms, A 1300 ms, her gösterimin ilk 500 ms'si dışarıda. Bu bölüm ayrı puanlanır. Protokol kısa geri dönüş ve derinlik etkisini ölçer, yatay baş dönüşüne kanıt sağlamaz.
+
+İlerleme için 45 ve 80 birleşik doğru süresi en az +3 puan, iki mesafede de düşüş yok, birleşik isabet ve doğru ardışık çift düşmez, hedef içi geçiş en çok iki artar. Düz 60 cm kaybı en çok 1 puan. Üç hedefi de doğru çözülen dizi sayısı yakın ve uzakta ayrı ayrı düşmemeli. Her tipte en az bir doğru kontrol dizisi yoksa o bölüm bilgilendirici değil ve tam başarı ilan edilmez. Aynı kişide geçerse sonraki aşama farklı kişiler.
