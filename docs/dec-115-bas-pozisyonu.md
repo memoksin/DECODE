@@ -729,3 +729,43 @@ Kişi sayısı bir. Sabit ve hareketli ortalamaları oturum başına eşit ağı
 ### Yöntem
 
 İkinci keşif planı. Birinci kol önceki derinlik sapması düzeltmesini yalnız dikey eksene uygular. İkinci kol tam afin kontrolün üzerine ayrı geliştirme protokollerinden öğrenilen kaymayı çıkarır. Eğitimde bir poz turu tek gözlem. İlk kalibrasyona göre göz x,y,z ve yatay/dikey baş açısı değişiminden medyan imzalı ekran hatasına sabit terimsiz doğrusal ridge (transfer.py, ceza 10). Sadece başka protokoldeki hareket turları eğitimde. Eski üç 16 hedefli kayıt tek grup, mesafe ve dönüş ikinci grup, kişisel dönüş üçüncü grup. Her grup sırayla tamamen dışarıda. Tahminde test tur sınırı, hedef konumu ve istenen poz kullanılmaz. Sabit iki kayıtta tüm üç grup eğitimde. Ölçütler d5790d9 ile aynı. Katılımcı ve geliştirme kayıtları aynı olduğundan bu bir genelleme testi değil.
+
+### Sonuç
+
+Dikey düzeltme tek başına geçiş koşulunu kaçırdı. Kazancı araştırmaya değer. Protokol dışı poz aktarımı +1,32 puan, iki oturumda artış ve 23 ek geçişle elendi.
+
+### Ölçümler
+
+12 Aralık, aynı Mehmet kayıtları, Codex. Ön plan 9f59c08. [residual.py](../experiments/dec-115/residual.py) aynı yedi izle. Aşağıda doğru süre yüzdeleri.
+
+| Hareketli kayıt | Full | Yalnız dikey | Poz aktarımı |
+|---|---:|---:|---:|
+| 09.12 | 33,87 | 40,14 | 31,53 |
+| 02-04 | 34,12 | 51,42 | 35,47 |
+| 02-39 | 30,10 | 39,01 | 29,12 |
+| 03-23 | 37,94 | 38,31 | 37,65 |
+| 04-34 | 59,47 | 59,47 | 68,31 |
+| Ortalama | 39,10 | 45,67 | 40,42 |
+| İsabet /282 | 122 | 141 | 118 |
+| Geçiş | 135 | 152 | 158 |
+| Sabit ortalama | 73,26 | 73,26 | 73,59 |
+| Sabit isabet /98 | 74 | 74 | 75 |
+| Sabit geçiş | 38 | 38 | 32 |
+
+### Sınırlamalar
+
+Yalnız dikey değişim ilk üç hareketli kayıtta yoğunlaşıyor. 04-34'te poz bayrağı kapalı. Eğitilen aktarım modeli başka kişileri içermiyor. Üç eski hareketli kayıt aynı hedefleri kullandığından birlikte dışarıda bırakıldı. Yalnız sabit iki kayıt aktarım eğitiminde kullanılmadı.
+
+### Todo
+
+- Dikey düzeltmeye eşlik eden hedef içi hücre geçişlerini azaltmayı dene.
+
+### SRS için cümle
+
+> Vertical-only compensation improved mean correct dwell time by 6.57 percentage points but added 17 within-target cell changes across five development recordings.
+
+## 12 Aralık 2026 · Komşu sabitlemelerde konum kararı
+
+### Yöntem
+
+Üçüncü keşif planı. Full ve yalnız dikey ile ayrı ayrı karşılaştır. Ham I-DT sınırları sabit. Arası en çok 80 ms, veri kaybı olmayan ve sabitleme açı medyanlarının grup içi toplam yayılımı en çok 3° olan komşu ekran içi parçaları soldan sağa grupla. Karar tüm grup karelerinin medyanından. Zaman boşluklarına süre ekleme. Ekran dışını değiştirme. Süre ve isabet eşikleri d5790d9 ile aynı, kontrol orijinal full. Ayrıca aynı turda farklı hücreli ardışık iki hedefin ikisinde de doğru baskın hücre sayısı düşmemeli (sabit ve hareketli ayrı). Sentetik 30 Hz, 6° dört karelik dönüş korunmalı. Grup kararı ham merkezli beş kare yerine geçmez. 3° altındaki gerçek hareketi gizleme riski ayrıca gösterilecek.
