@@ -108,7 +108,10 @@ def check_probes(group, triples):
     """Require neutral motion and six valid sequences per distance class."""
     if any(e["requested_cm"] != 60 or e["move"] != "still" for e in group):
         raise ValueError("Expected fixed pose")
-    if any(e["set"] != "return" for e in group[18:]) or not all(depth.valid_return(t) for t in triples):
+    for triple in triples:
+        if any(event["set"] != "return" for event in triple) or not depth.valid_return(triple):
+            raise ValueError("Malformed probe sequence")
+    if len(triples) != 12:
         raise ValueError("Malformed probe sequence")
     if sum(t[0]["kind"] == "near" for t in triples) != 6:
         raise ValueError("Unbalanced probes")

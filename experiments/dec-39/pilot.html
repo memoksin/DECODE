@@ -71,6 +71,7 @@
   </div>
   <label for="mode">Mod</label>
   <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
+    <option value="paired">Çift kalibrasyon (~2 dk) — 60 cm, baş düz</option>
     <option value="drift">Sabit mesafede kayma (~3 dk) — 60 cm, 2 tur, baş düz</option>
     <option value="depth">Mesafe ve geri dönüş (~2,5 dk) — 60 cm, 4 tur, baş düz</option>
     <option value="yaw">Kişisel dönüş testi (~2 dk) — sabit 60 cm, 3 kalibrasyon + 3 test</option>
@@ -288,8 +289,28 @@ function driftSchedule(seed) {
   return events;
 }
 
+/** Compare consecutive calibrations without using an evaluation point between them. */
+function pairedSchedule(seed) {
+  const pose = { move: "still", requested_cm: 60 };
+  const text = "60 cm · Başını düz ve sabit tut. Kısa geri dönüşler dahil her noktayı gözlerinle takip et.";
+  const events = [{ ...pose, set: "instr", round: 1, text }];
+  for (const round of [1, 2]) {
+    const grid = round === 1 ? CALIB : CALIB.slice().reverse();
+    grid.forEach(([fx, fy], idx) => events.push({ ...pose, set: "calib", round, idx, fx, fy }));
+  }
+  const tests = targetGrid(seed);
+  for (const round of [2, 3]) {
+    for (const point of shuffled(tests, seed + round)) events.push({ ...pose, set: "eval", round, ...point });
+    if (round === 2) {
+      for (const point of returnTargets(seed + 10)) events.push({ ...pose, set: "return", round, ...point });
+    }
+  }
+  return events;
+}
+
 /** Freeze the selected mode and random seed at recording start. */
 function schedule(mode, seed) {
+  if (mode === "paired") return pairedSchedule(seed);
   if (mode === "drift") return driftSchedule(seed);
   if (mode === "depth") return depthSchedule(seed);
   if (mode === "yaw") return yawSchedule(seed);
@@ -341,7 +362,7 @@ async function run() {
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
     params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
-  const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2 };
+  const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2, paired: 3 };
   if (Object.hasOwn(rounds, meta.mode)) {
     if (meta.distance_cm !== 60) {
       $("msg").textContent = "Bu test için 60 cm mesafede başla ve mesafe alanına 60 yaz.";

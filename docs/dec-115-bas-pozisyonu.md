@@ -1168,3 +1168,7 @@ Yeni paired kaydı, 60 cm düz, tek oturum, normal sıra ve hemen ardından ters
 ### SRS için cümle
 
 > The second map outperformed the average of both maps on long targets across three second-round tests.
+
+### Uygulama · Çift kalibrasyon
+
+458a7d1 planı. [pilot.html](../experiments/dec-39/pilot.html) paired modu, 12 Aralık Codex, aynı M4 Max ortamı. Boşluk beklemesi hariç 118,8 s. Ters sıraya geçişte iki bitişik pencere aynı köşeyi gösterir. İki bağımsız bakış sayılmaz. Node.js 24.19.0 schedule-test.js ve Python doğrulayıcıları ile 100'er paired ve drift dizisi. Dört bozuk olay türü reddedildi. Tohum 99, önceki yapay 30 Hz senaryosu, ikinci dokuzlu başından itibaren +9° yatay sapma. İlk → ikinci harita erken ve geç %0 → 100, isabet 0 → 18 /18, çift 0 → 16 /16, geçiş 0 → 0, yakın 0 → 3 /6 ve uzak 0 → 6 /6. İnsan doğrulaması bekleniyor. Yeni videoda stream.py mesh ardından [paired.py](../experiments/dec-115/paired.py) yalnız o CSV ile çalıştırılır.

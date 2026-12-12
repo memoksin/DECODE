@@ -136,3 +136,21 @@ function checkDrift(seed) {
   assert.deepEqual(blocks[0], blocks[1]);
 }
 for (let seed = 0; seed < 100; seed++) checkDrift(seed);
+
+/** Require two uninterrupted calibrations followed by long tests bracketing the returns. */
+function checkPaired(seed) {
+  const events = context.schedule("paired", seed);
+  assert.equal(events.length, 73);
+  assert.equal(events[0].set, "instr");
+  const points = events.slice(1);
+  const position = event => [event.fx, event.fy].join();
+  assert(points.every(event => event.move === "still" && event.requested_cm === 60));
+  assert(points.slice(0, 18).every((e, i) => e.set === "calib" && e.round === (i < 9 ? 1 : 2)));
+  assert.deepEqual(points.slice(0, 9).map(position), points.slice(9, 18).map(position).reverse());
+  assert.equal(new Set(points.slice(0, 27).map(position)).size, 18);
+  assert(points.slice(18, 27).every(e => e.set === "eval" && e.round === 2));
+  assert(points.slice(27, 63).every((e, i) => e.set === "return" && e.idx === i % 3));
+  assert(points.slice(63).every(e => e.set === "eval" && e.round === 3));
+  assert.deepEqual(points.slice(18, 27).map(position).sort(), points.slice(63).map(position).sort());
+}
+for (let seed = 0; seed < 100; seed++) checkPaired(seed);
