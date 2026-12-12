@@ -15,6 +15,12 @@ import yaw
 
 def self_test():
     """Check all progression boundaries and prevent round-two labels from entering round one."""
+    times = np.arange(5)
+    early = np.zeros((5, 2))
+    late = np.full((5, 2), 120)
+    blend = interpolate(times, early, late, 1, 3)
+    np.testing.assert_equal(blend[:, 0], [0, 0, 60, 120, 120])
+    np.testing.assert_equal(blend[:, 1], blend[:, 0])
     baseline = np.array([60, 50, 5, 5, 3, 0, 1])
     improved = baseline + [0, 3, 2, 0, 0, 1, 1]
     assert passes(baseline, improved)
@@ -120,21 +126,38 @@ def score(data, points, block):
     return np.array([*crossed.summary(rows), pairs, hits["near"], hits["far"]])
 
 
+def interpolate(times, early, late, start, end):
+    """Bound the temporal weight, leaving screen positions unbounded."""
+    if end <= start:
+        raise ValueError("Calibration blocks overlap")
+    weight = np.clip((times - start) / (end - start), 0, 1)
+    return early + weight[:, None] * (late - early)
+
+
 def retrospective(data, blocks):
     """Compare both direct maps on both rounds, including a future calibration for diagnosis."""
     angles = data[:, 1:3]
+    predictions = []
     for calibration, _, _ in blocks:
         centers = transfer.medians(data[:, 0], angles, calibration)
         mapping = anchors.affine(centers, np.array(positions(calibration)) * 100)
         if mapping is None:
             raise ValueError("Degenerate calibration")
         points = mapping(angles, None)
+        predictions.append(points)
         print(
             "direct calibration",
             calibration[0]["round"],
             "dwell %",
             [score(data, points, block)[1] for block in blocks],
         )
+
+    first, second = blocks
+    start = first[0][-1]["offset_ms"]
+    end = second[0][0]["onset_ms"]
+    linear = interpolate(data[:, 0], predictions[0], predictions[1], start, end)
+    print("first linear", score(data, linear, first).round(4))
+    print("first equal", score(data, np.mean(predictions, axis=0), first).round(4))
 
 
 def evaluate(trace):

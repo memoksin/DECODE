@@ -1114,3 +1114,31 @@ Yön bilinen yanıt pencerelerinde ölçüldü. Eşzamanlı gerçek göz hareket
 ### Yöntem
 
 Keşif ön planı. İki standart kayıt ve drift ilk turu iki kalibrasyon arasında kaldığı için aynı kareye iki doğrudan açı haritası uygula. İlk kalibrasyon bitişinden ikinci başlangıcına kadar zamanla doğrusal ağırlıkla ekran koordinatlarını birleştir. İkinci kol iki haritanın eşit ortalaması. İlk harita kontrolü, ham I-DT aynı. Model girdisinde test etiketi veya test sınırı yok. Her kol için üç oturum eşit ortalama doğru sürede ≥3 puan, her oturumda kayıp ≤1 puan, toplam isabet ve çift düşmemeli. Drift ilk turunda ≥1 yakın ve ≥3 uzak tam dizi gerekli. Zaman bağımlılığını desteklemek için doğrusal kol eşit ortalamayı ayrıca ≥3 puan geçmeli. Sonraki kalibrasyon izinli, sonraki testler girdi olamaz.
+
+### Sonuç
+
+İki kol da geliştirme eşiğini geçti. İlk harita %71,963, doğrusal %77,451 (+5,488), eşit %82,445 (+10,482). Doğrusal yöntem eşit ortalamadan 4,994 puan geride. Zaman bağımlılığı lehine kanıt yok. Daha önce raporlanan tek başına ikinci harita ilk turda üç oturumda ortalama %88,407.
+
+### Ölçümler
+
+bb2b88e planı, aynı üç Mehmet kaydı, Codex ve M4 Max ortamı. `drift.py rec/*05T*mesh*.csv rec/*14-35-31*mesh*.csv`. Sıra ilk, doğrusal, eşit.
+
+| İlk tur | Doğru süre % | Geçiş | İsabet | Çift |
+|---|---|---|---|---|
+| 16-26 | 80,641 / 86,794 / 85,437 | 5 / 4 / 2 | 6 / 7 / 7 | 3 / 5 / 5 |
+| 18-12 | 66,432 / 72,308 / 75,967 | 6 / 4 / 6 | 5 / 5 / 5 | 1 / 1 / 1 |
+| Drift | 68,817 / 73,251 / 85,932 | 6 / 7 / 2 | 7 / 8 / 8 | 5 / 7 / 7 |
+
+Drift yakın 0 / 1 / 1, uzak 3 / 4 / 4. İki kol da yalnız bir yakın üçlü kazanıyor.
+
+### Sınırlamalar
+
+İkinci kalibrasyon ilk testten sonra yapıldı. Sonuç kayıt sonu kalibrasyonu gerektiren bir senaryo için geçerli. Sadece bir oturumda gerçek geri dönüş var.
+
+### Todo
+
+- İki kalibrasyonun da önce geldiği ikinci turda eşit ortalamayı aynı iki tekil açı haritasıyla karşılaştır. İki tekil ortalamadan da en az 3 puan daha yüksek doğru süre, toplam isabet ve çiftte kayıp olmaması ve drift dönüşlerinde her türde en iyi tekil sonucu koruyup ≥1 yakın tam dizi koşuluyla kullanıma aday kabul et. Üstün değilse tek başına ikinci harita kazancının ısınmadan mı, tekrar kalibrasyondan mı geldiğini ayırmak gerekir.
+
+### SRS için cümle
+
+> Averaging two calibrations improved first-round dwell accuracy in three sessions but required calibration after the test.
