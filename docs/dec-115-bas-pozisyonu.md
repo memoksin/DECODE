@@ -686,3 +686,46 @@ Geliştirme planı. Tüm kayıtların sonuçları daha önce görülmüş durumd
 1. 04-34-15 oturumunda iki sabit harita (doğrudan açı, ışın) × üç yatay düzeltme (yok, aynı merkezde ham açı farkı, önceki 3B açı farkı). Aynı dönüş ölçeği ve doyum, aynı ham I-DT sınırları. Harita uyumu açıklamasını desteklemek için her iki haritada kendi düzeltmesi kontrolü ve diğer düzeltmeyi birleşik doğru sürede geçmeli. Ana ilerleme koşulu 6ee9d00 ile aynı.
 2. Yedi oturumda ilk dokuz hedefle iki ayrı tek değişkenli doğru (yatay ve dikey) ile tam afin haritayı karşılaştır. Harita seçimi her ikisinde de eski poz bayrağı. Gerekçe dokuz noktayla çapraz eksen katsayıları gürültüyü öğrenebilir. Ayrı kontrol olarak ilk dokuz noktanın her birini dışarıda bırakarak kendi kalibrasyonunda iki haritadan düşük medyan Öklid hatalı olanı seç, eşitlikte tam afin. Seçim her harita için bağımsız. Düzeltmesiz full temel. Karşılaştırma birimi oturum. İlk iki eski sabit oturumda iki tur da sabit, diğerlerinde ilk değerlendirme sabit. Beş hareketli oturumda ortalama ≥3 puan, en az dört artış, sabit oturum ortalaması en çok 1 puan kayıp, hareketli toplam isabet düşmeyecek ve geçiş en çok iki artacak. İki alternatif de keşif.
 3. Temel hatayı zaman üzerinden ayrıştır. Sabitleme oluşmayan, ekran dışı, yanlış satır, yanlış sütun, ikisi yanlış ve doğru süreler birbirini dışlasın. Aynı hedefteki kareler bağımsız tekrar sayılmaz.
+
+### Sonuç
+
+Harita uyumu tek başına yeterli açıklama değil. İki haritada da düzeltmesiz kol iki dönüş toplamında daha iyi. Eksenleri ayırma ve kalibrasyondan harita seçme de elendi.
+
+### Ölçümler
+
+12 Aralık, Mehmet'in yukarıdaki yedi kaydı, analiz Codex. Aynı Mac, yazılım ve özellik izleri. Plan d5790d9. [maps.py](../experiments/dec-115/maps.py) rec/*-mesh-*.csv rec/*personal-7080.csv. 04-34-15 ham açı sağ/sol farkları −0,084° ve −1,829°. İlk üç sütun doğru süre yüzdesi, son iki sütun dönüşlerde.
+
+| Harita ve düzeltme | Sağ | Sol | Birleşik | Geçiş | İsabet /18 |
+|---|---:|---:|---:|---:|---:|
+| Açı, yok | 46,00 | 72,95 | 59,47 | 3 | 13 |
+| Açı, ham açı | 46,00 | 60,89 | 53,45 | 6 | 13 |
+| Açı, 3B | 67,06 | 34,10 | 50,58 | 7 | 9 |
+| Işın, yok | 53,49 | 74,12 | 63,80 | 5 | 12 |
+| Işın, ham açı | 53,49 | 72,94 | 63,22 | 3 | 12 |
+| Işın, 3B | 49,12 | 67,81 | 58,47 | 6 | 13 |
+
+| Harita | Sabit % | Hareketli % | Hareketli geçiş | Hareketli isabet /282 |
+|---|---:|---:|---:|---:|
+| Tam afin | 73,26 | 39,10 | 135 | 122 |
+| Ayrı eksen | 69,52 | 39,80 | 139 | 117 |
+| Kalibrasyondan seçim | 72,18 | 39,77 | 137 | 118 |
+
+Sırasıyla sabit / hareketli zaman payları (%). Sabitlemesiz 0,91 / 1,97, ekran dışı 5,83 / 22,42, yalnız satır hatası 10,24 / 17,97, yalnız sütun hatası 6,34 / 10,33, ikisi yanlış 3,43 / 8,22, doğru 73,26 / 39,10. Ek tanıda 09.12, 02-04 ve 02-39 yakınlaşma turlarında medyan dikey hata −24,0 / −22,5 / −8,3 ekran yüzdesi, uzaklaşmada +11,7 / +16,7 / +10,8. Üst sınırı aşan yakınlaşma süresi 7,6 / 6,9 / 0,4 s, alt sınırı aşan uzaklaşma 4,2 / 2,4 / 2,4 s.
+
+### Sınırlamalar
+
+Kişi sayısı bir. Sabit ve hareketli ortalamaları oturum başına eşit ağırlıklı. Son iki protokolde farklı hedef sayıları var. Ekran dışı tahmini kenara sıkıştırmak gerçek ekran dışı bakışları gizleyebilir. Uygulanmadı.
+
+### Todo
+
+- Baş pozunun oluşturduğu sistematik kaymayı ayrı protokollerde sına.
+
+### SRS için cümle
+
+> During displaced poses, out-of-screen predictions accounted for 22.42% of target time and missing fixations for 1.97%, averaged over five development sessions.
+
+## 12 Aralık 2026 · Poz kaynaklı ekran hatasının aktarımı
+
+### Yöntem
+
+İkinci keşif planı. Birinci kol önceki derinlik sapması düzeltmesini yalnız dikey eksene uygular. İkinci kol tam afin kontrolün üzerine ayrı geliştirme protokollerinden öğrenilen kaymayı çıkarır. Eğitimde bir poz turu tek gözlem. İlk kalibrasyona göre göz x,y,z ve yatay/dikey baş açısı değişiminden medyan imzalı ekran hatasına sabit terimsiz doğrusal ridge (transfer.py, ceza 10). Sadece başka protokoldeki hareket turları eğitimde. Eski üç 16 hedefli kayıt tek grup, mesafe ve dönüş ikinci grup, kişisel dönüş üçüncü grup. Her grup sırayla tamamen dışarıda. Tahminde test tur sınırı, hedef konumu ve istenen poz kullanılmaz. Sabit iki kayıtta tüm üç grup eğitimde. Ölçütler d5790d9 ile aynı. Katılımcı ve geliştirme kayıtları aynı olduğundan bu bir genelleme testi değil.
