@@ -1792,3 +1792,21 @@ export PYTHONPATH="$PWD/.venv/ov" OMP_NUM_THREADS=1
 ### SRS için cümle
 
 > Transferring observed webcam errors to the actual code panels, fewer than 21% of samples stayed within half a 3×3 cell on both axes.
+
+## 12 Aralık 2026 · Kalibrasyonu doğrudan öğrenen model ön planı (kkrausse gaze)
+
+### Yöntem
+
+Sonuçlardan önce yazıldı. Model: [kkrausse/gaze](https://github.com/kkrausse/gaze), MIT kod. Ağırlıklar Hugging Face [kkrausse/gaze-nc](https://huggingface.co/kkrausse/gaze-nc) m68 (9 nokta, MPIIFaceGaze, UT Multiview ve EVE ile de eğitilmiş, yalnız ticari olmayan kullanım) ve [kkrausse/gaze](https://huggingface.co/kkrausse/gaze) m91c (4 köşe). İkisi de Sapiens2 0.4B omurga ve Sapiens2 lisansı. DECODE akademik ve ticari değil. Erişim 12 Aralık 2026, fp32 ONNX, yerel CPU çıkarımı, video dışarı gönderilmedi.
+
+Model her karede iki gözü kapsayan 768×252 hizalı pencere, 31 geometri sayısı ve kalibrasyon karelerinin token'larıyla çapraz dikkat kurar. Çıktı ekran merkezine göre mm. [kkgaze.py](../experiments/dec-115/kkgaze.py) demo kodunun pencere kesimini (window.ts) ve bağlam sırasını (calib.ts) OpenCV ve onnxruntime ile Python'a taşır. MediaPipe Face Landmarker VIDEO modu, demo ile aynı .task dosyası (SHA-256 64184e22…, DEC-45 ile aynı). Her kalibrasyon noktası için tek kare: kullanılan pencerenin (ilk 500 ms sonrası) ortasına en yakın yüzlü kare. Ayar veya tarama yok. 0,2 mm/CSS px (16,2" MacBook Pro). m91c için yalnız dört köşe noktası.
+
+Değerlendirme önceki bileşen deneyiyle aynı dört 60 cm blok (depth, drift 1/2, paired ikinci kalibrasyon). Kollar:
+
+1. L2CS kontrol (yeniden hesap).
+2. gaze-nc ve m91c, L2CS I-DT sınırlarıyla (aynı fixation sınırları, yalnız konum farkı).
+3. gaze-nc ve m91c, kendi I-DT sınırlarıyla: ekran mm 60 cm'de açıya çevrilir, aynı I-DT 100 ms / 3° ve 5 kare medyan.
+
+Ek ölçümler: uzun hedeflerde medyan ve P95 konum hatası (ekran %), kare adımı medyanı, ekran dışı oran, kayıt dakikası başına işlem süresi.
+
+**Karar kuralı.** Bir model L2CS'nin yerine geçmeye aday sayılır ancak ve ancak L2CS sınırlarıyla dört blok ortalaması uzun doğru süre ≥ L2CS + 10 puan, hiçbir blokta L2CS'ye göre > 3 puan kayıp yok, toplam isabet ve çift L2CS'den düşük değil ve tam dönüş ≥ 30/48 (önceki en iyi birleşim). Kendi sınırlarıyla aynı koşullar ikincil sonuç. Sonuç tek kişi geliştirme verisidir; EOTT için ayrı plan yazılacak.
