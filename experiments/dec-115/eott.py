@@ -109,8 +109,8 @@ def origin_ms(events, last, end_aligned):
     return recording(events, "start")
 
 
-def calibration(data, events, size, end_aligned):
-    """Fit one affine map from the last click in each initial grid cell."""
+def last_clicks(data, events, size, end_aligned):
+    """Return one last click per cell on the local video clock."""
     origin = origin_ms(events, data[-1, 0], end_aligned)
     clicks = {}
     for event in events:
@@ -121,8 +121,13 @@ def calibration(data, events, size, end_aligned):
                 clicks[cell] = event["epoch"] - origin, target
     if len(clicks) != 9:
         raise ValueError(f"Only {len(clicks)} calibration cells")
+    return list(clicks.values())
+
+
+def calibration(data, events, size, end_aligned):
+    """Fit one affine map from the last click in each initial grid cell."""
     centers, labels = [], []
-    for stamp, target in clicks.values():
+    for stamp, target in last_clicks(data, events, size, end_aligned):
         mask = (data[:, 0] >= stamp - 200) & (data[:, 0] < stamp) & np.isfinite(data[:, 1:]).all(1)
         if not mask.any():
             raise ValueError("Missing pre-click frames")

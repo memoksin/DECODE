@@ -1414,3 +1414,41 @@ Keşif. Puanları daha önce görülmüş 16 EOTT kişisinin tamamı artık geli
 1. Kalibrasyon tanısı. İlk videodaki eş zamanlı Tobii ile sadece kalibrasyon etiketlerini değiştir. Her hücrede geçerli eşleşmelerin medyanı, hiç yoksa aynı tıklama etiketi. L2CS ve kare seçimi aynı. Testte +3 puan ve ekran köşegenine bölünmüş medyan hata ortalamasında azalma varsa etiket uyuşmazlığına öncelik ver. Referans cihaz isteyen bu kol ürüne girmeyecek.
 2. Yeni görüntü modeli. Intel Open Model Zoo gaze-estimation-adas-0002 ve head-pose-estimation-adas-0001, MediaPipe göz köşeleri, 1,8 göz genişliğinde kare kutular. Yönün normalize x,y bileşenlerinden dokuz tıklamaya ayrı afin harita. L2CS ile tek başına ve iki tahminin eşit ekran ortalamasıyla karşılaştır. Eksik göz tahmini yanlış. Her kol için en az +3 puan, kişilerin yarısından fazlasında artış, normalize medyan hata ortalamasında en az %5 göreli düşüş, kapsamada en çok 1 puan kayıp. Başlangıç saatiyle final hizalamasında değişim ayrıca gösterilecek. Test kişileriyle katsayı taraması yapılmayacak.
 3. Ayrı 1080p tanısı. Paired son oturum, ikinci dokuzlu, iki ağ için aynı doğrudan açı haritası türü. Her modelin ham açılarından I-DT. Uzun doğru sürede ≥3 puan, isabette ve iki dönüş türünde kayıp olmaması. Bir kişinin sonucu EOTT kararı yerine geçmez.
+
+### Sonuç
+
+7dd553b planı. EOTT geliştirme ölçütlerini yalnız iki haritanın eşit ortalaması geçti. Tıklamayı Tobii etiketiyle değiştirmek +1,647 puanda kaldı. Intel tek başına daha çok hücreyi doğru buldu ama medyan konum hatası arttı. 1080p paired üzerinde Intel tek başına elendi.
+
+### Ölçümler
+
+12 Aralık, Codex, aynı 16 Brown EOTT kişisi ve Mehmet'in 15-03-26 pilotu. P12, P17, P20 bitiş damgası eksik. Diğer 13 kişide ilk görevdeki 117 tıklamadan 104'ü için Tobii etiketi bulundu. Kamera, ekran ve saatler önceki EOTT ve paired bölümlerinde. MacBook Pro M4 Max CPU, macOS 27.2.1, OpenVINO 2025.4.0, iki CPU iş parçacığı, DEC-45 Python 3.12.14, NumPy 1.26.4, MediaPipe 0.10.21, OpenCV 4.11.0.86. Önceden çıkarılan L2CS-Net Gaze360 MPS açıları. [eyes.py](../experiments/dec-115/eyes.py) 32 EOTT videosu ve paired için 27.349 kare, 18 eksik yüz. İlk 12 video ve paired 117,29 s, diğer 20 video 128,20 s, işlemler kısmen eşzamanlı. Paired göz modeli çıkarımı tek başına 38,04 s, kayıt dakikası başına 18,55 s. Görüntü solu 33/133, sağı 362/263, 60×60 BGR. Baş dönüşü modele girdi, bağımsız göz kapama sınıflandırıcısı yok. İki FP32 ağın xml ve bin dosyalarının SHA-384 değerleri Intel manifestleriyle eşleşti. Model dosyaları ve sayısal izler yerel.
+
+[binocular.py](../experiments/dec-115/binocular.py) rec/eott. Bitiş hizalaması, kişi eşit. Ortalama referans %84,719. Hata, kişinin sonlu tahminlerinde medyan uzaklığın ekran köşegenine oranı. Son sütun yalnız final görevini başlangıç saatine göre eşler.
+
+| Yöntem | Kapsama % | Hücre % | Hata % | Kontrolden iyi kişi | Alternatif saat hücre % |
+|---|---:|---:|---:|---:|---:|
+| L2CS | 70,453 | 46,477 | 12,599 | — | 41,845 |
+| L2CS, Tobii kalibrasyon etiketi | 74,559 | 48,124 | 11,924 | 10 | 43,398 |
+| Intel | 77,768 | 53,171 | 13,156 | 9 | 47,780 |
+| Eşit ortalama | 78,636 | 57,648 | 10,836 | 9 | 51,369 |
+
+Kontrol → ortalama hücre yüzdeleri. P01 42,16 → 85,14 · P07 31,29 → 48,91 · P24 72,21 → 67,19 · P06 25,29 → 37,01 · P08 90,77 → 75,00 · P02 12,13 → 4,58 · P14 60,00 → 91,94 · P29 38,99 → 57,89 · P47 22,71 → 50,62 · P28 24,30 → 66,45 · P53 67,46 → 69,55 · P10 62,12 → 79,45 · P16 54,77 → 15,69.
+
+`binocular.py --pilot rec/*15-03-26-mesh*.csv`. L2CS → Intel doğru süre %74,886 → 30,691, isabet 14 → 6 /18, çift 10 → 2 /16, geçiş 5 → 1, yakın 2 → 1, uzak 3 → 1 /6. Intel, kendi birim vektöründen dereceye çevrilen açılarla I-DT.
+
+### Sınırlamalar
+
+Yöntem seçimi bu kişilerin önceki sonuçları görülerek yapıldı. 13 kişi bağımsız doğrulama değildir. Intel ağının araç içi kullanımı, göz kırpması ve baş pozu modeli farklı koşullarda hata yapabilir. Hata nedeni bu karşılaştırmadan ayrışmaz.
+
+### Todo · EOTT kişi bağımsız sınama planı
+
+Kalan 35 kişiye tek karar. 7dd553b yöntemlerinden kontrol L2CS ve eşit ortalama. Her ikisi de sadece oturumun başlangıç tıklamalarıyla kalibre edilir. Bitiş hizalaması ana, finalin başlangıç hizalaması duyarlılık. Tüm final videoları, gözlem birimi kişi. Puanlanabilirlik iki videoda tekil başlangıç ve bitiş olayı, dokuz farklı hücre ve her birinde 200 ms içinde geçerli iki model girdisi, iki tam dereceli harita ve geçerli son Tobii eşlemesi gerektirir. Başarısız olanlar raporlanır. En az 20 kişi, ≥3 puan artış, yarıdan fazlasında artış, ortalama normalize medyan hatada ≥%5 göreli azalma, kapsamada en çok 1 puan kayıp. Kişi bazında eşleştirilmiş bootstrap 10.000 tekrar, tohum 115, yüzde 2,5 ve 97,5. Kişi sonuçlarına göre yöntem değişmez. Ayrıca paired üzerinde aynı eşit ekran ortalamasını L2CS sabitleme sınırlarında kontrol et. Önceki 1080p koşulları korunur.
+
+### SRS için cümle
+
+> Averaging two independently calibrated screen estimates improved mean cell agreement by 11.17 percentage points in 13 development participants, with losses in four participants.
+
+### Kaynaklar
+
+- Intel. [gaze-estimation-adas-0002](https://docs.openvino.ai/2023.3/omz_models_model_gaze_estimation_adas_0002.html), [head-pose-estimation-adas-0001](https://docs.openvino.ai/2023.3/omz_models_model_head_pose_estimation_adas_0001.html). Open Model Zoo 2023.0 FP32. [Gaze manifesti](https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/gaze-estimation-adas-0002/model.yml), [poz manifesti](https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/head-pose-estimation-adas-0001/model.yml), [göz kırpma bölgesi](https://github.com/openvinotoolkit/open_model_zoo/blob/master/demos/gaze_estimation_demo/cpp/include/eye_state_estimator.hpp), [gaze demo](https://github.com/openvinotoolkit/open_model_zoo/blob/master/demos/gaze_estimation_demo/cpp/src/gaze_estimator.cpp). Erişim 12 Aralık 2026.
+- OpenVINO Toolkit. [Model input and output](https://github.com/openvinotoolkit/openvino/blob/master/docs/articles_en/openvino-workflow/running-inference/model-input-output.rst), OpenVINO Runtime Python 2025.4.0. Erişim 12 Aralık 2026.
