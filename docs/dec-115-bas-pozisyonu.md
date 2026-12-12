@@ -1750,3 +1750,45 @@ EOTT önceki iki grubun tamamı. Geliştirme ve önceki test birleştirildiği i
 ### SRS için cümle
 
 > Joint calibration improved long-target dwell but lost six complete returns and increased normalized position error on the pooled development data.
+
+## 12 Aralık 2026 · Kod paneli boyutlarına hata aktarımı
+
+### Sonuç
+
+Önceden yazılan koşul tetiklendi: iki panelde de yarım hücre koşulunu (x ve y birlikte) örneklerin yarısı bile karşılamıyor. Tam ekran ölçümleri özgün kod paneli için dayanak sayılmaz. Eşit ortalama, LengthOfLast panelinde %20,540, Palindrome panelinde %10,417. Ortak koşulda %50'yi geçen kişi LengthOfLast'ta 1/31, Palindrome'da 0/31. Mevcut webcam hatasıyla panel içi 3×3 AOI güvenilir değil.
+
+### Yöntem
+
+[panel.py](../experiments/dec-115/panel.py) önceki bölümdeki "Todo · panel boyutları için duyarlılık" planını uygular. Aynı 31 EOTT kişisi (geliştirme verisi), bitiş hizalaması, ±25 ms Tobii eşleşmesi, ilk görev tıklamalarından iki ayrı afin harita, 5 kare medyan. Normalize ekran artığı 1920×1080 piksele ölçeklenir, panel hücresi panel boyutunun üçte biri. Geçersiz webcam örneği sıfır, ekran dışı artık kırpılmaz. Kişi başına ortalama, sonra kişiler eşit ağırlıklı. Düzgün dağılımlı başlangıç için hücrede kalma olasılığı max(0, 1−|dx|/w)·max(0, 1−|dy|/h).
+
+```sh
+cd experiments/dec-115
+export PYTHONPATH="$PWD/.venv/ov" OMP_NUM_THREADS=1
+../dec-45/.venv/bin/python panel.py --test
+../dec-45/.venv/bin/python panel.py rec
+```
+
+### Ölçümler
+
+12 Aralık 2026, Claude Code. MacBook Pro M4 Max, macOS 27.2.1, DEC-45 Python 3.12.14, NumPy 1.26.4. Mevcut özellik CSV'leri, puanlama 22,3 s. Sıra L2CS / eşit ortalama, yüzde.
+
+| Alan (hücre px) | Yarım hücre x | Yarım hücre y | x ve y | Düzgün başlangıç | Kişi ≥%50 ortak |
+|---|---|---|---|---|---|
+| Tam ekran 1920×1080 (640×360) | 80,167 / 84,381 | 65,902 / 72,726 | 54,929 / 65,443 | 42,165 / 48,356 | 19 / 24 |
+| LengthOfLast 747×435 (249×145) | 44,208 / 49,400 | 32,307 / 37,305 | 13,959 / 20,540 | 12,884 / 17,526 | 0 / 1 |
+| Palindrome 791×210 (264×70) | 46,480 / 51,659 | 16,083 / 18,558 | 7,402 / 10,417 | 6,641 / 9,562 | 0 / 0 |
+
+### Sınırlamalar
+
+- Hata aktarımı, gerçek kod okuma ölçümü değil. EOTT hedefleri tüm ekrana yayılı; panel içine bakışta hata dağılımı farklı olabilir.
+- EOTT 640×480 webcam ve 1440×900 / 1920×1200 ekranlar. Artıkların 1920×1080'e oransal ölçeklenmesi açı farkını yok sayar.
+- Tüm 31 kişi daha önce görüldü; bağımsız test değil.
+
+### Todo
+
+- Gerçek panel boyutlarında hedef gösteren pilot modu (kalibrasyon tam ekran, test panel içinde).
+- Daha doğru model arayışı: kişisel kalibrasyonu doğrudan öğrenen modeller (kkrausse gaze/gaze-nc ilk aday).
+
+### SRS için cümle
+
+> Transferring observed webcam errors to the actual code panels, fewer than 21% of samples stayed within half a 3×3 cell on both axes.
