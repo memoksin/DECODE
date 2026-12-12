@@ -46,6 +46,8 @@
   @keyframes leanLeft { to { transform: translateX(-70px) rotate(-8deg); } }
   @keyframes closer { to { transform: scale(1.4); } }
   @keyframes farther { to { transform: scale(0.65); } }
+  #head.turn-left .eye, #head.turn-left .nose { animation: turnLeft 2s ease-in-out infinite alternate; }
+  @keyframes turnLeft { to { transform: translateX(-12px); } }
   @keyframes turnRight { to { transform: translateX(12px); } }
   @keyframes awayLeft { to { transform: translateX(-26px); } }
   @keyframes awayRight { to { transform: translateX(26px); } }
@@ -70,6 +72,7 @@
   <label for="mode">Mod</label>
   <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
     <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option>
+    <option value="crossed">Mesafe ve dönüş testi (~4 dk) — başlangıç 60 cm, 9 tur</option>
     <option value="anchors">Dört nokta testi (~5 dk) — her yönergeden sonra pozunu koru ve noktaları izle</option></select>
   <label for="note">Not (kamera konumu, ekran ölçeği vb.)</label><input id="note">
   <button id="camBtn">1. Kamerayı aç</button>
@@ -148,9 +151,51 @@ function beep() {
   osc.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + 0.2);
 }
 
-function schedule() {
-  if ($("mode").value === "anchors") return headSchedule(true);
-  if ($("mode").value === "head") return headSchedule();
+/** Cross distance and yaw while keeping the same unseen targets across all nine poses. */
+function crossedSchedule(seed) {
+  const random = mulberry32(seed);
+  const targets = [];
+  for (let idx = 0; idx < 9; idx++) {
+    // Stay inside each cell and avoid repeating any calibration coordinate pair.
+    let fx, fy;
+    do {
+      fx = (idx % 3 + 0.15 + 0.7 * random()) / 3;
+      fy = (Math.floor(idx / 3) + 0.15 + 0.7 * random()) / 3;
+    } while (CALIB.some(([x, y]) => Math.hypot(fx - x, fy - y) < 0.05));
+    targets.push({ idx, fx, fy });
+  }
+  const poses = [];
+  for (const distance of [60, 45, 80]) {
+    for (const direction of ["still", "turn-left", "turn-right"]) {
+      const move = distance === 60 && direction === "still" ? "still" : distance + "-" + direction;
+      poses.push({ move, direction, requested_cm: distance });
+    }
+  }
+  const steps = [poses[0], ...shuffled(poses.slice(1), seed + 1)];
+  const instructions = {
+    still: "Başın düz, yüzün ekranın ortasına dönük olsun.",
+    "turn-left": "Başını hafifçe sola çevir, gövdeni yana kaydırma.",
+    "turn-right": "Başını hafifçe sağa çevir, gövdeni yana kaydırma.",
+  };
+  const events = [];
+  steps.forEach((pose, index) => {
+    const round = index + 1;
+    const text = `Tur ${round}/9 · Göz–ekran mesafesi yaklaşık ${pose.requested_cm} cm\n` +
+      instructions[pose.direction] + "\nBu pozda kal ve noktaları gözlerinle takip et.";
+    events.push({ ...pose, round, set: "instr", text });
+    if (round === 1) CALIB.forEach(([fx, fy], idx) => events.push({ ...pose, round, set: "calib", idx, fx, fy }));
+    for (const target of shuffled(targets, seed + round + 1)) {
+      events.push({ ...pose, round, set: "eval", ...target });
+    }
+  });
+  return events;
+}
+
+/** Freeze the selected mode and random seed at recording start. */
+function schedule(mode, seed) {
+  if (mode === "crossed") return crossedSchedule(seed);
+  if (mode === "anchors") return headSchedule(true);
+  if (mode === "head") return headSchedule();
   const s = [];
   for (let r = 1; r <= ROUNDS; r++) {
     CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1] }));
@@ -196,6 +241,14 @@ async function run() {
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
     params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
+  if (meta.mode === "crossed") {
+    if (meta.distance_cm !== 60) {
+      $("msg").textContent = "Mesafe ve dönüş testi için 60 cm mesafede başla ve mesafe alanına 60 yaz.";
+      return;
+    }
+    meta.params.SEED = crypto.getRandomValues(new Uint32Array(1))[0];
+    meta.params.ROUNDS = 9;
+  }
   const missing = ["who", "dist", "glasses", "light"].filter(k => !$(k).value);
   if (missing.length && !confirm("Boş alanlar var: " + missing.join(", ") + ". Yine de başlansın mı?")) return;
 
@@ -222,14 +275,14 @@ async function run() {
   for (let i = COUNTDOWN; i > 0 && !aborted; i--) { c.textContent = i; await sleep(1000); }
   c.style.display = "none";
 
-  for (const p of schedule()) {
+  for (const p of schedule(meta.mode, meta.params.SEED)) {
     if (aborted) break;
     if (p.set === "instr" || p.set === "away") {
       // instruction text alone on screen; recorded as an event so analysis can skip these windows
       // the whole window (reading, waiting for Space, countdown) is one event
       $("dot").style.display = "none";
       const instr = $("instr");
-      $("head").className = p.move; $("instrText").textContent = p.text; instr.style.display = "block";
+      $("head").className = p.direction || p.move; $("instrText").textContent = p.text; instr.style.display = "block";
       const on = now();
       await waitSpace();
       instr.style.display = "none";

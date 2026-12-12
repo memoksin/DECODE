@@ -469,3 +469,31 @@ Yatay dönüş ve uzaklık son kayıtta beraber değişti. Poz bayrağı yalnız
 ### SRS için cümle
 
 > Rotating the calibration bias with head yaw did not improve target accuracy in exploratory replay.
+
+## 12 Aralık 2026 — Ayrılmış oturum için mesafe ve dönüş protokolü
+
+### Sonuç
+
+Henüz gerçek kayıt yok. Elenen dönüş deneyinin kodu dfcf10b sürümünde arşivlendi ve çalışma sürümünden çıkarıldı. Yeni deneme önceki derinlik düzeltmesini değerlendirecek.
+
+### Yöntem
+
+[Mesafe ve dönüş testi](../experiments/dec-39/pilot.html), `crossed`. Başlangıç 60 cm, düz baş, eski dokuz kalibrasyon noktası. 45, 60 ve 80 cm ile düz, hafif sol ve hafif sağ yönlerinin dokuz birleşimi. İlk poz 60 cm düz, diğer sekiz poz rastgele sırada. Her kayıtta hücre başına bir yeni hedef, kalibrasyon noktalarından normalize Öklid uzaklığı en az 0,05. Dokuz hedef pozlar arasında ortak, sıra her turda karışık. JSON rastgelelik tohumunu ve istenen pozu saklar.
+
+İlk eksiksiz yeni oturumda aynı mesh CSV için `offline.py --by-pose --geometry full` ve `--geometry bias` karşılaştırılır. Kalibrasyon yalnız ilk dokuz nokta. Kamera merkez varsayımı 10 cm ve merkezli pencere 5 sabit. Birincil ölçüt ilk poz dışındaki 72 hedefte doğru hücre süresinin toplam kullanılabilir süreye oranı. İz kaybı ve ekran dışı süre paydada. İlerlemek için en az +3 yüzde puan, sabit başta doğru sürede kayıp olmaması ve 72 hedefte toplam isabetin düşmemesi aranır. Tüm pozlar ve geçişler ayrıca raporlanır. Geçersiz kayıt nedenleri yarıda kesilme, eksik video veya bozuk olay sırası ve eksik poz/hedef kümesidir. Yüksek hata tekrar gerekçesi değildir.
+
+### Ölçümler
+
+Node.js 24.19.0, `node experiments/dec-39/schedule-test.js --test`. 100 tohumda program yapısı, hücre ve kalibrasyon ayrımı, ayrıca eski modların hedef sayıları sınandı. 115 tohumu için JavaScript çıktısı Python denetiminden geçti. 9 yönerge, 9 kalibrasyon, 81 test. Başlangıç ve yönerge geri sayımları dahil boşluk tuşunu bekleme hariç 210 saniye. Ölçüm Codex, aynı Mac.
+
+### Sınırlamalar
+
+İstenen mesafe ve yön fiziksel ölçüm değildir. Analizde göz derinliği, baş açısı ve poz bayrağı dağılımlarını raporla. Sonuçları gördükten sonra bu kaydı geliştirme kümesine taşı. Aynı kişinin yeni oturumu kişi bağımsız doğrulamaya yetmez. STA için test kişisinin hiçbir kaydı grup yollarına veya parametre seçimine giremez.
+
+### Todo
+
+- Yeni oturum ve sonrasında farklı kişilerle doğrulama. Bu protokol araştırma içindir. Ürün kalibrasyon süresi ayrı ölçülür.
+
+### SRS için cümle
+
+> The validation protocol crosses three viewing distances with three head directions and uses a separate calibration set.

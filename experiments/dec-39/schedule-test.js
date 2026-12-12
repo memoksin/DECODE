@@ -1,0 +1,52 @@
+/** Check the real pilot schedule without starting a browser or camera. Run with node schedule-test.js --test. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const html = fs.readFileSync(__dirname + "/pilot.html", "utf8");
+const script = html.split("<script>")[1].split("</script>")[0];
+const context = { document: { getElementById: () => ({}), addEventListener() {} } };
+vm.runInNewContext(script, context);
+
+/** Require a balanced design, fresh positions and no calibration labels among the scored targets. */
+function checkSchedule(seed) {
+  const events = context.schedule("crossed", seed);
+  const calibration = events.filter(event => event.set === "calib");
+  const instructions = events.filter(event => event.set === "instr");
+  const tests = events.filter(event => event.set === "eval");
+  assert.equal(calibration.length, 9);
+  assert.equal(instructions.length, 9);
+  assert.equal(tests.length, 81);
+  assert.equal(instructions[0].move, "still");
+  assert.equal(new Set(instructions.map(event => event.move)).size, 9);
+  const pairs = new Set(instructions.map(step => [step.requested_cm, step.direction].join()));
+  for (const distance of [45, 60, 80]) {
+    for (const direction of ["still", "turn-left", "turn-right"]) assert(pairs.has([distance, direction].join()));
+  }
+  const positions = new Set(calibration.map(event => [event.fx, event.fy].join()));
+  const grid = new Set();
+  for (const step of instructions) {
+    const targets = tests.filter(event => event.round === step.round);
+    assert.equal(targets.length, 9);
+    const cells = new Set();
+    for (const target of targets) {
+      const key = [target.fx, target.fy].join();
+      assert.equal(target.move, step.move);
+      assert(!positions.has(key));
+      for (const point of calibration) assert(Math.hypot(point.fx - target.fx, point.fy - target.fy) >= 0.05);
+      grid.add(key);
+      cells.add(Math.floor(target.fx * 3) + 3 * Math.floor(target.fy * 3));
+    }
+    assert.equal(cells.size, 9);
+  }
+  assert.equal(grid.size, 9);
+  return JSON.stringify(events);
+}
+
+for (let seed = 0; seed < 100; seed++) checkSchedule(seed);
+assert.equal(checkSchedule(115), checkSchedule(115));
+assert.notEqual(checkSchedule(115), checkSchedule(116));
+for (const [mode, count] of [["head", 80], ["anchors", 80], ["standard", 32]]) {
+  const events = context.schedule(mode, 39);
+  assert.equal(events.filter(event => event.set === "eval").length, count);
+  assert.equal(events.filter(event => event.set === "anchor").length, mode === "anchors" ? 16 : 0);
+}

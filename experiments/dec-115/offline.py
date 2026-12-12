@@ -1,6 +1,7 @@
 """Measure fixation duration and spurious AOI changes on known pilot targets."""
 
 import argparse
+from itertools import product
 from pathlib import Path
 
 import anchors
@@ -13,13 +14,13 @@ import transfer
 def self_test():
     """Reject gaps, preserve real changes and penalize missing or off-screen time."""
     check_depth()
+    check_crossed()
     times = np.arange(9) * 100
     initial = [{"use_from_ms": stamp, "offset_ms": stamp + 80} for stamp in times]
     depth = np.array([60.0] * 8 + [90.0])
     rays = np.column_stack([depth * 0.1, 10 - depth * 0.2])
     expected = np.tile([6, -2], (9, 1))
     np.testing.assert_allclose(correct_bias(times, rays, depth, initial, 10), expected)
-    check_rotation()
     angles = np.zeros((12, 2))
     times = np.arange(12) * 33.3
     times[6:] += 100
@@ -41,14 +42,29 @@ def self_test():
     assert [row[2] for row in fixations(times, angles, points, 5)] == [4, 5, 4]
 
 
-def check_rotation():
-    """Zero yaw must recover bias exactly and a rotated offset changes ray depth."""
-    slopes = np.array([[0.2, 0.1], [0.2, 0.1], [0.2, 0.1]])
-    offset = np.array([0.1, -0.1])
-    rotated = rotate_offset(slopes, offset, np.array([0, 90, -90]))
-    np.testing.assert_allclose(rotated[:, 0], [0.3, 0.2 / 0.9, 0.2 / 1.1])
-    np.testing.assert_allclose(rotated[:, 1], 0)
-    np.testing.assert_allclose(rotate_offset(slopes, np.zeros(2), np.arange(3)), slopes)
+def check_crossed():
+    """Reject missing poses and duplicated targets even if the trial count looks correct."""
+    tests = []
+    for distance in (60, 45, 80):
+        for direction in ("still", "turn-left", "turn-right"):
+            number = len(tests) // 9 + 1
+            for index in range(9):
+                tests.append(
+                    {
+                        "round": number,
+                        "requested_cm": distance,
+                        "direction": direction,
+                        "fx": (index % 3 + 0.5) / 3,
+                        "fy": (index // 3 + 0.5) / 3,
+                    }
+                )
+    validate_crossed(tests)
+    for invalid in (tests[:-1], tests[:-1] + [tests[-2]], tests[:72] + tests[:9]):
+        try:
+            validate_crossed(invalid)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid pose grid accepted")
 
 
 def check_depth():
@@ -123,19 +139,7 @@ def binocular(data, initial):
     return midpoint
 
 
-def rotate_offset(slopes, offset, yaw_delta):
-    """Rotate a camera-plane correction around the vertical head axis in degrees."""
-    angle = np.radians(yaw_delta)
-    # MediaPipe uses z toward the camera. The unit ray starts at z = -1 here.
-    denominator = 1 - np.sin(angle) * offset[0]
-    shifted = slopes + np.column_stack([np.cos(angle) * offset[0], np.full(len(angle), offset[1])])
-    valid = np.isfinite(denominator) & (denominator > 0)
-    result = slopes + offset
-    result[valid] = shifted[valid] / denominator[valid, None]
-    return result
-
-
-def correct_bias(times, rays, depth, initial, center_y_cm, rotation=None):
+def correct_bias(times, rays, depth, initial, center_y_cm):
     """Cancel the depth-dependent part of a constant gaze slope error.
 
     The symmetric calibration grid estimates the ray intersection at screen
@@ -147,15 +151,7 @@ def correct_bias(times, rays, depth, initial, center_y_cm, rotation=None):
     if not np.isfinite(reference) or reference <= 0:
         raise ValueError("Invalid calibration depth")
     slope = (np.array([0, center_y_cm]) - center) / reference
-    corrected = rays + (depth - reference)[:, None] * slope
-    if rotation is not None:
-        eyes, yaw = rotation
-        neutral = np.median(transfer.medians(times, yaw, initial))
-        with np.errstate(divide="ignore", invalid="ignore"):
-            slopes = (rays - eyes[:, :2]) / depth[:, None]
-        rotated = rotate_offset(slopes, slope, yaw - neutral)
-        corrected += depth[:, None] * (rotated - (slopes + slope))
-    return corrected
+    return rays + (depth - reference)[:, None] * slope
 
 
 def projection(data, initial, geometry):
@@ -171,10 +167,9 @@ def projection(data, initial, geometry):
         if geometry != "depth":
             eyes[:, 2] = origin[2]
     rays = evaluate.project(data[:, 1:3], eyes)
-    if geometry in ("bias", "yaw"):
+    if geometry == "bias":
         # Exploratory assumption for this laptop, not measured display geometry.
-        rotation = (eyes, data[:, 11]) if geometry == "yaw" else None
-        return correct_bias(times, rays, eyes[:, 2], initial, 10.0, rotation)
+        return correct_bias(times, rays, eyes[:, 2], initial, 10.0)
     return rays
 
 
@@ -210,6 +205,24 @@ def fixations(times, angles, points, window):
     return fixes
 
 
+def validate_crossed(tests):
+    """Require the full distance by direction design before computing held-out scores."""
+    if len(tests) != 81:
+        raise ValueError("Expected 81 evaluation targets")
+    grid = {(event["fx"], event["fy"]) for event in tests}
+    if len(grid) != 9 or {anchors.strict_cell(100 * x, 100 * y) for x, y in grid} != set(range(9)):
+        raise ValueError("Expected one common target per cell")
+    remaining = set(product((45, 60, 80), ("still", "turn-left", "turn-right")))
+    for number in range(1, 10):
+        group = [event for event in tests if event["round"] == number]
+        if {(event["fx"], event["fy"]) for event in group} != grid:
+            raise ValueError("Incomplete pose")
+        poses = {(event["requested_cm"], event["direction"]) for event in group}
+        if len(poses) != 1 or not poses <= remaining or (number == 1 and (60, "still") not in poses):
+            raise ValueError("Invalid pose order or duplicate pose")
+        remaining -= poses
+
+
 def score(trace, geometry="full", by_pose=False):
     """Replay raw DEC-115 features, ignoring all previously estimated screen columns."""
     stem = trace.stem.rsplit("-", 2)[0]
@@ -224,7 +237,10 @@ def score(trace, geometry="full", by_pose=False):
         raise ValueError("Check timestamps and calibration order")
     points = coordinates(data, initial, geometry)
     moving = max(event["round"] for event in tests) > 2
-    for window in (0, 5, 9):
+    crossed = meta.get("mode") == "crossed"
+    if crossed:
+        validate_crossed(tests)
+    for window in (5,) if crossed else (0, 5, 9):
         fixes = fixations(data[:, 0], data[:, 1:3], points, window)
         for event in tests:
             pose = "moved" if moving and event["round"] > 1 else "still"
@@ -238,9 +254,7 @@ def main():
     """Summarize time fractions and transitions separately for stable and displaced poses."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
-    parser.add_argument(
-        "--geometry", choices=["full", "binocular", "fixed", "xy", "depth", "bias", "yaw"], default="full"
-    )
+    parser.add_argument("--geometry", choices=["full", "binocular", "fixed", "xy", "depth", "bias"], default="full")
     parser.add_argument("--by-pose", action="store_true")
     parser.add_argument("traces", nargs="*", type=Path)
     args = parser.parse_args()
