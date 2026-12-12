@@ -7,6 +7,7 @@ import anchors
 import crossed
 import depth
 import grouping
+import movement
 import numpy as np
 import offline
 import transfer
@@ -18,6 +19,11 @@ def self_test():
     assert split([{"round": 4, "move": "still"}, {"round": 5, "move": "turn-left"}])[0] == [
         {"round": 4, "move": "still"}
     ]
+    points = np.array([[10, 20], [30, 40], [50, 60]])
+    iris = np.array([[-10, 21], [35, 41], [np.nan, 61]])
+    actual = horizontal(points, iris, np.array([False, True, False]))
+    np.testing.assert_equal(actual, [[-10, 20], [30, 40], [50, 60]])
+    assert points[0, 0] == 10
     grid = np.indices((3, 3)).reshape(2, -1).T.astype(float)
     labels = grid * 40 + 10
     observed = grid.copy()
@@ -105,14 +111,27 @@ def split(tests):
     return still, moved
 
 
-def evaluate(trace, totals):
+def horizontal(control, iris, changed):
+    """Replace only valid horizontal estimates in the direct-angle branch."""
+    result = control.copy()
+    valid = ~changed & np.isfinite(iris[:, 0]) & np.isfinite(control[:, 0])
+    result[valid, 0] = iris[valid, 0]
+    return result
+
+
+def evaluate(trace, totals, use_iris):
     """Separate standard two-round pilots from displaced sessions and depth probes."""
     data, initial, events = yaw.load(trace)
     tests = [event for event in events if event["set"] == "eval"]
     still, moved = split(tests)
     control = offline.coordinates(data, initial)
-    proposed, skipped = coordinates(data, initial)
-    print(trace.stem, "omitted angle/ray", skipped)
+    if use_iris:
+        _, changed = transfer.baseline({"times": data[:, 0], "initial": initial, "data": data})
+        proposed = horizontal(control, movement.iris_coordinates(trace, data[:, 0], initial), changed)
+        print(trace.stem, "horizontal iris")
+    else:
+        proposed, skipped = coordinates(data, initial)
+        print(trace.stem, "omitted angle/ray", skipped)
     for name, group in (("still", still), ("moved", moved)):
         if group:
             rows = [scores(data, points, group) for points in (control, proposed)]
@@ -130,6 +149,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
     parser.add_argument("traces", nargs="*", type=Path)
+    parser.add_argument("--iris", action="store_true", help="Test horizontal iris instead of trimming")
     args = parser.parse_args()
     if args.test:
         return self_test()
@@ -137,7 +157,7 @@ def main():
         parser.error("Provide one trace per session")
     totals = {"still": [], "moved": []}
     for trace in args.traces:
-        evaluate(trace, totals)
+        evaluate(trace, totals, args.iris)
     for name, rows in totals.items():
         if rows:
             values = np.array(rows)

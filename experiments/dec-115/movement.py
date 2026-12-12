@@ -124,18 +124,23 @@ def separable(times, points, stable, triples):
     return floor, successes
 
 
-def diagnose(trace, times, points, initial, stable, triples):
-    """Compare the two-eye average and full model on identical return windows."""
+def iris_coordinates(trace, times, initial):
+    """Fit the average eye-local iris offsets using neutral calibration only."""
     eyes = np.genfromtxt(trace, delimiter=",", skip_header=1, usecols=(14, 15, 17, 18))
     offsets = (eyes[:, :2] + eyes[:, 2:]) / 2
     labels = np.array([[event["fx"], event["fy"]] for event in initial]) * 100
     mapping = anchors.affine(transfer.medians(times, offsets, initial), labels)
     if mapping is None:
         raise ValueError("Degenerate iris calibration")
+    return mapping(offsets, None)
+
+
+def diagnose(trace, times, points, initial, stable, triples):
+    """Compare the two-eye average and full model on identical return windows."""
     probes = []
     for group in triples:
         probes.extend(group)
-    for name, estimates in (("full", points), ("iris", mapping(offsets, None))):
+    for name, estimates in (("full", points), ("iris", iris_coordinates(trace, times, initial))):
         for kind in ("near", "far"):
             subset = [group for group in triples if group[0]["kind"] == kind]
             print(name, kind, "noise %, separable", separable(times, estimates, stable, subset))

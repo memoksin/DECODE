@@ -978,3 +978,31 @@ Maksimum tek bir sıçramaya duyarlı. Eşik genelleme testi için kullanılmad�
 ### Yöntem
 
 Keşif ön planı. Önceki eşit ağırlıklı iki eksenli denemeden farklı olarak poz bayrağı kapalıyken yalnız x için iki gözün ortalama iris ofsetinin dokuz noktalı afin tahmini. Y ve poz değişiminde iki eksen full. Ham L2CS I-DT sınırları korunacak. Sekiz oturumda sabit doğru süre ortalaması ≥3 puan artmalı, bu fikri üreten son oturum hariç diğer yedide de ≥3 puan, en az beşinde artış. Hareketli ortalama kaybı ≤1 puan, iki kümede de toplam isabet ve doğru çift düşmemeli. Geri dönüşler ayrıca sayılacak.
+
+### Sonuç
+
+Elendi. Yalnız yeni oturumda +25,28 puanlık sabit baş kazancı önceki yedi kayıtta −2,64 puana döndü.
+
+### Ölçümler
+
+7b04980 planı, aynı sekiz kayıt, Mehmet, Codex ve aynı ortam. `robust.py --iris` aynı izlerle. Sabit %69,329 → 70,141 (4/8 artış), isabet 79 → 78, çift 48 → 44, geçiş 46 → 45. Hareketli %36,125 → 36,379, isabet 126 → 128, çift 59 → 57, geçiş 141 → 138. 14-08-01 sabit %41,815 → 67,091 fakat her iki türde 0/6 tam geri dönüş.
+
+### Sınırlamalar
+
+Yatay sinyal kalitesi oturumla değişiyor. Aynı kişinin kayıtlarından yöntem seçimi genellenemez.
+
+### Todo
+
+- Mesafe değişmeden zamanla kaymayı tekrarlı kalibrasyonla ölç.
+
+### SRS için cümle
+
+> The horizontal iris substitution lost 2.64 percentage points on the seven earlier sessions.
+
+## 12 Aralık 2026 · Sabit mesafede tekrarlı kalibrasyon planı
+
+### Yöntem
+
+Hipotez, uzun süre sonra oluşan mutlak kayma yeniden kalibrasyonla giderilebiliyorsa ikinci turda aynı test zaman çizelgesi üzerinde yakın tarihli dokuz noktanın ilk dokuzdan daha iyi sonuç vermesi. İki eski 5 Aralık standard pilotta yine ikinci turdaki sekiz uzun hedefte kontrol et. İkisinde de artış ve ortalama ≥3 puan varsa eski kayıtlarda destek var. Eski kayıtlarda gerçek dönüş yok.
+
+Yeni drift oturumunda 60 cm sabit, iki tur aynı dokuz kalibrasyon ve ayrı dokuz uzun test, ardından aynı 12 A-B-A dizisi. İkinci kalibrasyon ters sırada, testler ve üçlüler her tur ayrı karışık. Test hedefleri girdiye girmez. Yöntem full, merkezli beş kare, gruplama yok. İkinci tur ilk kalibrasyon kontrolü ile ikinci kalibrasyon karşılaştırılacak. Doğru süre ≥3 puan artmalı, isabet ve çift düşmemeli, hedef içi geçiş en çok iki artmalı. Yakın ve uzak tam dönüşler ayrı ayrı düşmemeli, yeni haritada her türde ≥1/6 ve toplamda en az iki ek tam dönüş gerekli. İlk tur ve iki kalibrasyondaki eş hedeflerin kayması tanı amaçlı. Bu test tekrar kalibrasyonu ürüne eklemez. Aynı mesafede yön ve zaman etkileri hâlâ karışabilir.
