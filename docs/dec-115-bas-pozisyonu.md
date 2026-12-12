@@ -1205,3 +1205,52 @@ Kayıtta 80 ms üstü boşluk yok. Bu, ekrandaki oynatıcının kare atlamadığ
 ### SRS için cümle
 
 > The second of two consecutive calibration grids improved correct dwell time by 10.32 percentage points on a new session without changing complete return counts.
+
+## 12 Aralık 2026 · Görüntüdeki titreme ve mutlak hata
+
+### Sonuç
+
+6c6b8c3 planı. On oturumun hepsinde P95 en az %25 azaldı ama yakın tam dönüş 3 → 2 /24, uzak 8 → 6 /24. **Görsel filtre elendi.** Mevcut çember tek kareden zaten daha kararlı. Konum yanlılığı sürüyor. Varsayılan I-DT değişmedi.
+
+### Yöntem
+
+[jitter.py](../experiments/dec-115/jitter.py) ile `rec/*-mesh-*.csv rec/*personal-7080.csv`. Mehmet'in on kaydı, Codex, aynı DEC-45 Python ve M4 Max ortamı. Her karenin süresi sonraki damga ve medyan kare periyodundan kısa olanla sınırlı. Eksik süre paydada. Nokta sabitken ilk 500 ms sonrası ardışık hareket ve hedefe Öklid uzaklığı CSS pikseli, oturumlara eşit ağırlık. Kare puanı I-DT puanından ayrı. Ardışık adım gerçek göz hareketi, baş hareketi, ölçüm gürültüsü ve yansımayı ayıramaz.
+
+### Ölçümler
+
+| Uzun hedefler | Medyan adım | P95 adım | Medyan hedef hatası | Doğru kare süresi % |
+|---|---:|---:|---:|---:|
+| 10 oturum ham | 40,11 | 134,35 | 220,15 | 48,84 |
+| Medyan 5 | 11,57 | 63,25 | 217,44 | 49,41 |
+| Açıya göre ortalama | 5,90 | 21,84 | 215,50 | 49,78 |
+| Paired ikinci harita ham | 35,34 | 116,76 | 162,63 | 69,97 |
+| Medyan 5 | 11,25 | 54,21 | 159,39 | 70,39 |
+| Açıya göre ortalama | 5,46 | 14,50 | 158,40 | 73,58 |
+
+Yakın ve uzak toplamı ham 2 ve 8, medyan 3 ve 8, filtre 2 ve 6. Yeni paired için sırasıyla 2 ve 4, 2 ve 4, 2 ve 3. Dört karelik yapay 6° dönüş korundu.
+
+### Sınırlamalar
+
+Tam dizi sayısı mutlak hücre yanlılığına duyarlı. Her ek kayıp gerçek sakkadın silindiğini kanıtlamaz. Aynı kişinin farklı protokolleri. EOTT'nin hareketli son nokta testi sabit hedef titremesi değildir.
+
+### Todo · bağımsız veri sınaması
+
+Geliştirme altılısı dışında P02, P14, P29, P47, P28, P53, P10, P12, P16, P20. Aynı görev ve kamera gruplarında sıradaki iki kimlik, PC lens grubunda başka katılımcı yok. İlk altılı için tanımlanan aynı zaman eşlemesi ve tıklama haritası. Kişi başına medyan ekran hatası ve 3×3 isabet esas. Eşit kişi ağırlıklı ortalamada isabet ≥3 puan artıp medyan hata azalmadıkça filtreyi doğruluk artışı sayma. Eksik tıklama veya eşleme başarısızlığını bildir. Test grubunda ayar seçme.
+
+### SRS için cümle
+
+> The additional smoothing reduced large step sizes but lost three correctly localized return sequences across four blocks.
+
+## 12 Aralık 2026 · EOTT saat kontrolü ve ek plan
+
+### Sonuç
+
+İlk hizalama kuralı geliştirme altılısının sadece 2/6'sında çalıştı. Son tıklama P01, P07, P24'te son kareden 511, 512 ve 529 ms sonra görünüyor. Bu durum 200 ms kalibrasyon penceresini boş bırakıyor. P17'de sekiz farklı hücre ve başlangıç görevinde kayıt sonu olayı eksik. P06 ve P08 puanlanabildi. Başlangıç saati ve medyan 5 ile kişi eşit isabet %55,892. İki kişi karşılaştırma için yeterli değil.
+
+### Yöntem
+
+Ek kural, bağımsız grubun sonuçlarını hesaplamadan önce. Başlangıç görevinde videonun son PTS değerini recording stop ile eşleştir. Fare tıklaması ilk görevde kalibrasyon girdisi, Tobii sadece ayrı final videosunda puanlamada. Kayıt bitişi veya dokuz farklı hücre eksikse ikinci analizde de başarısız say. Finalde iki zaman hizalamasını raporla. Ana ek karşılaştırma iki videoda da bitişten. Aynı 200 ms, ±25 ms ve 3 puan eşiği. İlk kural ayrı saklanır. Zamanı isabete göre kişiye özel ayarlama yok.
+
+### Todo · ikinci titreme deneyi
+
+İlk ortalama komşuluğu genişti ve kısa hedefler kayboldu. Yeni tek seçenek medyan 5 üzerine merkezli üç kareli [1, 2, 1]/4 çekirdek. Merkez ile komşunun medyan açı farkı toplamı >3° ise o komşunun ağırlığını merkeze ver. İki tarafta boşluk varsa kes. Aynı on oturum, 6c6b8c3 koşulları ve aynı sentetik dönüş. EOTT'de aynı iki filtre ve ham tahmin raporlanır. EOTT'de hareketli hedef zamanındaki adım P95'i doğrudan titreme sayılmaz.
