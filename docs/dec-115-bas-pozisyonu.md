@@ -548,3 +548,11 @@ Sonuç sonrası tanı için aynı I-DT sınırları ve ilk dokuz hedefle tüm ka
 ### SRS için cümle
 
 > The prespecified depth correction improved correct dwell time by 0.16 percentage points on a held-out session, below the three-point progression threshold.
+
+## 12 Aralık 2026 · Ayna deneyi ön planı
+
+### Yöntem
+
+Mehmet'in altı geliştirme videosunda hedef başına beş sabit kare (crops.py). Her karede aynı yüz kutusunu yatay çevir, L2CS yatay açısının işaretini geri al ve iki açı çiftini eşit ortala. Kontrol orijinal görüntü. İki kolda aynı 3B göz konumu ve sürekli ışın kesişimi, ilk dokuz hedefle ayrı afin harita. Hedef başına beş kesişimin medyanı, ekran dışı ve eksik tahmin yanlış. Poz etiketi yalnız raporda.
+
+Dört hareketli kayıtta ilk tur sonrası 3×3 isabet oranı farklarının eşit ağırlıklı ortalaması en az +5 yüzde puan, en az üç kayıtta artış ve altı ilk tur toplamında kayıp yoksa tam video testine geç. Sekizinci karışık tur dahil. Bu tarama doğru süreyi ölçmez. Ek tanı olarak son videoda yüz kutusu, iris ve gözler arası ölçek ile yatay hatayı karşılaştır.
