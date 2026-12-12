@@ -9,8 +9,10 @@ import anchors
 import compare
 import depth
 import drift
+import jitter
 import numpy as np
 import offline
+import paired
 import yaw
 
 FPS = 30
@@ -181,14 +183,26 @@ def overlay(image, target, point, raw, size):
     draw.circle((x, y), 2, "#f22b33")
 
 
+def metadata(trace):
+    """Read the paired JSON without decoding the webcam recording."""
+    video = trace.resolve().parents[2] / "dec-39" / "rec" / (trace.stem.rsplit("-", 2)[0] + ".webm")
+    return compare.dec39.load_meta(video)
+
+
+def viewport(trace):
+    """Reject an aspect ratio incompatible with the fixed canvas."""
+    screen = metadata(trace)["screen"]
+    size = screen["view_w"], screen["view_h"]
+    if abs(size[0] / size[1] - WIDTH / HEIGHT) > 0.003:
+        raise ValueError("This canvas requires the original laptop viewport ratio")
+    return size
+
+
 def sections(trace):
     """Use only scored test blocks, retaining complete reaction windows and actual timing."""
     data, initial, events = yaw.load(trace)
-    video = trace.resolve().parents[2] / "dec-39" / "rec" / (trace.stem.rsplit("-", 2)[0] + ".webm")
-    meta = compare.dec39.load_meta(video)
-    size = (meta["screen"]["view_w"], meta["screen"]["view_h"])
-    if abs(size[0] / size[1] - WIDTH / HEIGHT) > 0.003:
-        raise ValueError("This canvas requires the original laptop viewport ratio")
+    meta = metadata(trace)
+    size = viewport(trace)
     points = offline.coordinates(data, initial)
     if meta["mode"] == "depth":
         blocks, _ = depth.validate(events)
@@ -246,7 +260,7 @@ def comparison(trace):
         raise ValueError("Comparison requires a drift trace")
     early = offline.coordinates(data, initial)
     recent = offline.coordinates(data, drift.neutral(second[0]))
-    size = next(sections(trace))[-1]
+    size = viewport(trace)
     tests = second[1].copy()
     for group in second[2]:
         tests.extend(group)
@@ -306,16 +320,85 @@ def compare_marker(image, point, target, size, row, color):
     label(draw, 1240, row + 60, f"{chr(65 + cell)}   /   {match}", 23)
 
 
-def playback(trace, compare_maps):
+def panel(image, left, target, point, size, color):
+    """Show one synchronized estimate on a reduced viewport and report its distance."""
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(image, "RGBA")
+    scale = np.array([7.2, 4.52])
+    origin = np.array([left, 205])
+    x, y = np.rint(origin + target * scale).astype(int).tolist()
+    if point is None or not np.isfinite(point).all():
+        status = "İz yok"
+    else:
+        status = f"{distance(target, point, size)} px"
+        if anchors.strict_cell(*point) is None:
+            status += "   /   Ekran dışında"
+        else:
+            px, py = np.rint(origin + point * scale).astype(int).tolist()
+            draw.line((x, y, px, py), (185, 90, 30, 180), 2)
+            if color == GOLD:
+                draw.circle((px, py), 22, (255, 164, 40, 65), "#cd6200", 2)
+                draw.circle((px, py), 3, "#cd6200")
+            else:
+                marker = halo().resize((64, 64))
+                image.paste(marker, (px - 32, py - 32), marker)
+    draw.circle((x, y), 8, "#080c13", "white", 2)
+    draw.circle((x, y), 2, "#f22b33")
+    label(draw, left, 717, "Hedefe uzaklık", 21, MUTED)
+    label(draw, left + 180, 717, status, 26, color, True)
+
+
+def jitter_frames(trace):
+    """Compare the original display and the short zero-phase filter in the paired test."""
+    from PIL import Image, ImageDraw
+
+    data, _, events = yaw.load(trace)
+    _, second, early, late, _ = paired.validate(events)
+    size = viewport(trace)
+    _, baseline, _, short = jitter.arms(data, second)
+    times = data[:, 0]
+    base = Image.new("RGB", (1600, 900), "#091728")
+    draw = ImageDraw.Draw(base)
+    label(draw, 52, 65, "DECODE", 24, CYAN, True)
+    label(draw, 216, 65, "Bakış tahmininde titreme", 34, WHITE, True)
+    for left, color, title in ((52, GOLD, "Önceki gösterim"), (828, CYAN, "Kısa filtre")):
+        label(draw, left, 151, title, 26, color, True)
+        draw.rectangle((left, 205, left + 720, 657), "#f6f9fc")
+        for step in (1, 2):
+            x, y = left + 240 * step, 205 + round(452 * step / 3)
+            draw.line((x, 205, x, 657), "#bacbdc", 2)
+            draw.line((left, y, left + 720, y), "#bacbdc", 2)
+    label(draw, 52, 835, "Siyah nokta hedefi, çemberin merkezi tahmini gösterir.", 22, WHITE)
+    label(draw, 1548, 835, "Aynı kare   /   Aynı kalibrasyon   /   30 fps", 21, MUTED, anchor="rm")
+    start = early[0]["onset_ms"]
+    ends = [event["offset_ms"] for event in events[18:]]
+    for frame in range(round((late[-1]["offset_ms"] - start) * FPS / 1000)):
+        stamp = start + frame * 1000 / FPS
+        event = events[18 + np.searchsorted(ends, stamp, side="right")]
+        index = nearest(times, stamp)
+        target = np.array([event["fx"], event["fy"]]) * 100
+        image = base.copy()
+        draw = ImageDraw.Draw(image)
+        name = "Geri dönüş" if event["set"] == "return" else "Uzun hedef"
+        label(draw, 1548, 65, f"{name}   /   {stamp / 1000:.1f} sn", 23, MUTED, anchor="rm")
+        for left, color, points in ((52, GOLD, baseline), (828, CYAN, short)):
+            panel(image, left, target, points[index] if index is not None else None, size, color)
+        yield image
+
+
+def playback(trace, compare_maps, show_jitter):
     """Choose one continuous comparison or the ordinary sequence of test sections."""
-    if compare_maps:
+    if show_jitter:
+        yield from jitter_frames(trace)
+    elif compare_maps:
         yield from comparison(trace)
     else:
         for section in sections(trace):
             yield from frames(*section)
 
 
-def render(trace, output, compare_maps):
+def render(trace, output, compare_maps, show_jitter):
     """Stream RGB frames to an H.264 file without reading or embedding webcam pixels."""
     command = [
         "ffmpeg",
@@ -345,7 +428,7 @@ def render(trace, output, compare_maps):
         str(output),
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-        for image in playback(trace, compare_maps):
+        for image in playback(trace, compare_maps, show_jitter):
             encoder.stdin.write(image.tobytes())
         encoder.stdin.close()
         if encoder.wait():
@@ -356,7 +439,9 @@ def main():
     """Render a local pilot or run numerical tests without optional graphics packages."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
-    parser.add_argument("--compare", action="store_true", help="Overlay both maps on the second drift round")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--jitter", action="store_true", help="Compare display filters for the paired trial")
+    modes.add_argument("--compare", action="store_true", help="Overlay both maps on the second drift round")
     parser.add_argument("trace", nargs="?", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     args = parser.parse_args()
@@ -364,7 +449,7 @@ def main():
         return self_test()
     if not args.trace or not args.output:
         parser.error("Provide a mesh CSV and a new MP4 output path")
-    render(args.trace, args.output, args.compare)
+    render(args.trace, args.output, args.compare, args.jitter)
 
 
 if __name__ == "__main__":

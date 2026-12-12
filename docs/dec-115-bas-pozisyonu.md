@@ -1254,3 +1254,29 @@ Ek kural, bağımsız grubun sonuçlarını hesaplamadan önce. Başlangıç gö
 ### Todo · ikinci titreme deneyi
 
 İlk ortalama komşuluğu genişti ve kısa hedefler kayboldu. Yeni tek seçenek medyan 5 üzerine merkezli üç kareli [1, 2, 1]/4 çekirdek. Merkez ile komşunun medyan açı farkı toplamı >3° ise o komşunun ağırlığını merkeze ver. İki tarafta boşluk varsa kes. Aynı on oturum, 6c6b8c3 koşulları ve aynı sentetik dönüş. EOTT'de aynı iki filtre ve ham tahmin raporlanır. EOTT'de hareketli hedef zamanındaki adım P95'i doğrudan titreme sayılmaz.
+
+## 12 Aralık 2026 · Kısa filtre ve titreme kaynağı
+
+### Sonuç
+
+14204ee planı. Kısa filtre görsel eşiği geçti. On oturum P95 ortalaması 63,25 → 41,58 px, doğru kare süresi %49,414 → 49,366. Yakın 3/24 ve uzak 8/24 tam dönüş değişmedi. Bu puanlar görselleştirme için. Ana fixation çıkarıcı ve L2CS ağırlıkları değişmedi.
+
+### Yöntem
+
+Aynı on kayıt, yazılım, kişi ve cihaz. `jitter.py` aynı komut. `replay.py --jitter rec/*15-03-26-mesh-3692.csv rec/gaze-jitter.mp4`. 2307 kare 30 Hz, 76,90 s, iki tarafta aynı kare ve ikinci harita. Tam video FFmpeg ile çözüldü.
+
+### Ölçümler
+
+İlk kalibrasyonla tarihe göre P95 adım px medyan 5 → kısa. 44,53 → 28,73 · 38,89 → 26,41 · 75,26 → 51,63 · 61,38 → 40,47 · 75,21 → 47,87 · 87,00 → 55,61 · 52,50 → 33,51 · 90,04 → 61,09 · 51,07 → 33,39 · 56,64 → 37,14. On oturum ortalama medyan adım 11,57 → 11,66, medyan hata 217,44 → 216,99 px. Yeni paired ikinci harita medyan adım 11,25 → 11,13, P95 54,21 → 35,67, medyan hata 159,39 → 159,39 px, doğru süre %70,39 → 71,50.
+
+### Sınırlamalar
+
+Filtre büyük sıçramaları küçültüyor, tipik adımı ve konum hatasını belirgin düşürmüyor. Çevrimdışı iki yönlü filtre gerçek zamanlı tahmin değil.
+
+### Todo · neden deneyi
+
+Son üç oturumdaki her uzun test hedefinden crops.sample_indices ile beş ardışık kare çifti seç. L2CS ham açı adımını (iki eksenin Öklid normu) ölç. Aynı görüntüde yalnız kutuyu sonraki karenin kutusuyla değiştir, ardından kutuyu sabit tutup görüntüyü değiştir. Her oturumda sabit kutu medyan adımı normalden ≥%20 küçükse kutu kararlılığını yeni yöntem olarak araştır. Aynı görüntüde kutu değişikliğinin etkisini ayrıca ver. Farklar toplamsal değil.
+
+### SRS için cümle
+
+> The shorter display filter reduced large jumps while preserving aggregate return counts. Typical step size and location error changed little.
