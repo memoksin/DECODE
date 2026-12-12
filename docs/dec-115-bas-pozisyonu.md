@@ -640,3 +640,39 @@ Tek kişi, tek eğitim pozu, değişen mesafe, bilinen geliştirme kayıtları. 
 ### SRS için cümle
 
 > Transferring a right-turn correction across sessions improved correct dwell time by 0.39 percentage points on average, below the prespecified three-point threshold.
+
+## 12 Aralık 2026 · Aynı oturumda iki yönlü merkez kalibrasyonu
+
+### Sonuç
+
+Ön plan 6ee9d00, uygulama 0865749. Düzeltme elendi. İki dönüşte toplam doğru süre %59,47 → %50,58 (−8,89 yüzde puan), isabet 13 → 9 /18, geçiş 3 → 7. Düz baş korundu. Sağ dönüşte süre arttı ama sol dönüş, birleşik süre, isabet ve geçiş koşulları sağlanmadı. Varsayılan yöntem değişmedi.
+
+### Yöntem
+
+Mehmet, pilot-2026-12-12T04-34-15, yaw, tohum 1568363481. Gözlük, normal oda ışığı, beyan 60 cm. M4 Max MacBook Pro dahili kamera, macOS 27.2.1, Chrome 159, VP9 1920×1080 30 fps, görünüm 1728×1084 CSS piksel, tam ekran doğrulanmadı. Analiz Codex, Python 3.12.14, NumPy 1.26.4, MediaPipe 0.10.21 FaceLandmarker, OpenCV 4.11.0.86, PyTorch 2.5.1 MPS, yukarıdaki L2CS Gaze360 ResNet50. [stream.py](../experiments/dec-115/stream.py) mesh ardından [yaw.py](../experiments/dec-115/yaw.py) --source olmadan. Kalibrasyon ilk dokuz hedef ve her yöne iki bitişik merkez penceresi. Sonraki 27 gösterim yalnız değerlendirme. Aynı dokuz farklı konum üç pozda tekrarlı. Hiçbir hedef çıkarılmadı.
+
+### Ölçümler
+
+140,724 s, 4222 kare. Kalibrasyon sonu 67,160 s (boşluk beklemesi dahil), ilk test başlangıcı 73,746 s. 38 eksik kare kullanılabilir hedef aralıkları dışında. Bu aralıklarda 586 kalibrasyon ve 1215 test karesinin tamamında ölçüm var. Başlangıç referansı −0,237°. Sağa göreli dönüş −9,926°, öğrenilen yatay açı sapması +1,839°. Sola +5,201°, sapma −2,567°. İki sol pencere +5,287° ve +5,114° ile önceden konan 5° sınırını geçti.
+
+| Test | Medyan baş açısı | Kapsama % | Doğru süre % | İsabet /9 | Geçiş | Medyan mutlak yatay hata (ekran genişliği %) |
+|---|---:|---|---|---|---|---|
+| Düz | +1,35° | 88,70 → 88,70 | 66,55 → 66,55 | 6 → 6 | 1 → 1 | 6,81 → 4,44 |
+| Sağ | −6,14° | 78,76 → 88,71 | 46,00 → 67,06 | 6 → 6 | 1 → 1 | 4,36 → 6,38 |
+| Sol | +6,40° | 99,56 → 88,47 | 72,95 → 34,10 | 7 → 3 | 2 → 6 | 5,29 → 7,85 |
+
+Sonuç sonrası tanı. Ham karelerin hedef başına medyan ekran koordinatları kullanıldı. Solda imzalı yatay hata medyanı −%3,93 → +%6,38. Düzeltme yaklaşık %10,3 sağa kaydırdı. Örneğin x=%90,3 hedefi için %95,6 → %105,9. Sağda doğru süre artışı iki hedefte +1476,7 ve +1500,9 ms, birinde −132,3 ms, diğer altısında sıfır. Tek seferde bir dönüş hedefi dışarıda bırakılınca birleşik fark −15,30 ile −3,54 puan arasında kaldı. Bu duyarlılık hesabı karar için kullanılmadı.
+
+Özellik çıkarma ve çevrimiçi kontrol 109,85 s. İlk on kare hariç ortalama 25,97 ms, P95 27,82 ms, 9/4212 kare 33,33 ms üzerinde. Model yükleme, dosya yazma ve ayrı çevrimdışı analiz hariç.
+
+### Sınırlamalar
+
+Tek kişi ve tek oturum. Sol test dönüşü merkez kalibrasyonundan büyük olduğu için düzeltme doydu. Poz bayrağı puanlanan karelerde hiç açılmadı. Sapma hesabı 3B ışın kesişimine, uygulanan harita doğrudan açılara dayanıyor. Bu uyumsuzluk olası bir etken. Nedensellik ve STA sınıflandırma etkisi ölçülmedi. Sağ taraftaki süre kazancı tek başına daha düşük konum hatası göstermiyor.
+
+### Todo
+
+- Bu oturumu geliştirme verisi olarak tut. Sonraki deneyde açı ve ışın haritalarının kendi koordinatlarında kalibrasyon hatasını ayrı ölç. Yeni bağımsız kayıt öncesi yöntemi ve eşikleri sabitle.
+
+### SRS için cümle
+
+> Within-session center calibration reduced correct dwell time during head turns by 8.89 percentage points in one participant, with opposite effects across directions.
