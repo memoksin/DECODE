@@ -1889,7 +1889,7 @@ EOTT ön planı yukarıda. [kkeott.py](../experiments/dec-115/kkeott.py) `--mode
 
 Kişi dağılımı (gaze-nc 3×3 uyum): en düşük 32,5 (p61; eşit ortalama 4,3), medyan 93,3, en yüksek 99,3. Artış medyanı 31,1 puan, en düşük 0. A = LengthOfLast, B = Palindrome panel boyutu (DEC-87).
 
-Kapsama farkının nedeni ayrıştırılmadı (not recorded). gaze-nc her yüzlü karede tahmin üretiyor; L2CS kollarının kayıp kareleri ayrı incelenmeli. 3×3 uyum kapsanan kareler üzerinden; kapsama farkı uyum karşılaştırmasını etkileyebilir.
+Uyum paydası Tobii'nin ekranda olduğu tüm karelerdir; kayıp veya ekran dışı tahmin hata sayılır (eott.score). Kapsama = bu karelerde tahminin ekranda olma oranı. L2CS kollarının kapsama kaybının kaynağı (yüz bulunamama mı, ekran dışı mı) ayrıştırılmadı.
 
 ### Sınırlamalar
 
