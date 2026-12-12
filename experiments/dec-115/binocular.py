@@ -16,6 +16,9 @@ import yaw
 
 def self_test():
     """Recover offset labels, retain clicks on reference loss and check gaze angle order."""
+    points = np.array([[10, 30], [-20, 50], [30, 70]], float)
+    other = np.array([[20, 30], [-10, 60], [np.nan, np.nan]])
+    np.testing.assert_equal(combine(points, other), [[15, 30], [-15, 55], [np.nan, np.nan]])
     grid = np.indices((3, 3)).reshape(2, -1).T * 30 + 15
     times = np.arange(9) * 500
     clicks = [(stamp + 100, point) for stamp, point in zip(times, grid, strict=True)]
@@ -29,6 +32,11 @@ def self_test():
     np.testing.assert_allclose(mapping(grid, None), grid)
     angles = angular(np.array([[0, 0, -1], [1, 0, -1], [0, -1, -1]]))
     np.testing.assert_allclose(angles, [[0, 0], [0, 45], [-45, 0]])
+
+
+def combine(face, eyes):
+    """Average two calibrated estimates without clamping or replacing missing values."""
+    return (face + eyes) / 2
 
 
 def reference_map(data, clicks, truth):
@@ -88,7 +96,7 @@ def evaluate(folder, person):
     times = face[:, 0]
     control = direct(face[:, 1:], None)
     alternative = binocular(eyes[:, 1:], None)
-    estimates = [control, diagnostic(face[:, 1:], None), alternative, (control + alternative) / 2]
+    estimates = [control, diagnostic(face[:, 1:], None), alternative, combine(control, alternative)]
     predictions = [jitter.stabilize(times, points, points)[0] for points in estimates]
     samples = eott.reference(folder / f"{person}-tobii.txt", start, stop)
     scores = []
@@ -101,18 +109,28 @@ def evaluate(folder, person):
     return np.array(scores)
 
 
-def pilot(trace):
-    """Evaluate native fixation intervals with the same second grid in the paired pilot."""
-    data, _, events = yaw.load(trace)
-    _, second, early, late, triples = paired.validate(events)
+def pilot_maps(trace, data, second):
+    """Return both unfiltered screen maps and eye angles using only second-grid labels."""
     path = trace.with_name(trace.stem.rsplit("-", 2)[0] + "-eyes.csv")
     eyes = np.loadtxt(path, delimiter=",")
     np.testing.assert_allclose(eyes[:, 0] - eyes[0, 0], data[:, 0], atol=0.1)
     labels = np.array([[event["fx"], event["fy"]] for event in second]) * 100
-    for features, angles in ((data[:, 1:3], data[:, 1:3]), (eyes[:, 1:3], angular(eyes[:, 1:]))):
+    estimates = []
+    for features in (data[:, 1:3], eyes[:, 1:3]):
         centers = transfer.medians(data[:, 0], features, second)
-        points = maps.affine(centers, labels, features)
-        paired.score(np.column_stack((data[:, 0], angles)), points, early, late, triples)
+        estimates.append(maps.affine(centers, labels, features))
+    return estimates, angular(eyes[:, 1:])
+
+
+def pilot(trace):
+    """Evaluate native fixation intervals with the same second grid in the paired pilot."""
+    data, _, events = yaw.load(trace)
+    _, second, early, late, triples = paired.validate(events)
+    estimates, eye_angles = pilot_maps(trace, data, second)
+    paired.score(data, estimates[0], early, late, triples)
+    paired.score(np.column_stack((data[:, 0], eye_angles)), estimates[1], early, late, triples)
+    print("equal screen average with L2CS fixation bounds")
+    paired.score(data, combine(*estimates), early, late, triples)
 
 
 def main():

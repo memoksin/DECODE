@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import anchors
+import binocular
 import compare
 import depth
 import drift
@@ -350,25 +351,37 @@ def panel(image, left, target, point, size, color):
     label(draw, left + 180, 717, status, 26, color, True)
 
 
-def jitter_frames(trace, crop):
+def comparison_arms(trace, mode, data, second):
+    """Match the display medians to the selected experiment's calibration maps."""
+    if mode == "ensemble":
+        maps, _ = binocular.pilot_maps(trace, data, second)
+        combined = binocular.combine(*maps)
+        baseline = jitter.stabilize(data[:, 0], maps[0], maps[0])[0]
+        alternative = jitter.stabilize(data[:, 0], combined, combined)[0]
+        return baseline, alternative, "L2CS ve Intel göz modeli · eşit ortalama"
+    _, baseline, _, alternative = jitter.arms(data, second)
+    if mode == "crop":
+        stable = trace.with_name(trace.stem.rsplit("-", 2)[0] + "-stable.csv")
+        alternative = jitter.arms(stabilize.substitute(data, stable), second)[1]
+        return baseline, alternative, "Yüz kutusu yumuşatıldı"
+    return baseline, alternative, "Kısa filtre"
+
+
+def jitter_frames(trace, mode):
     """Compare the original display with a single intervention in the paired test."""
     from PIL import Image, ImageDraw
 
     data, _, events = yaw.load(trace)
     _, second, early, late, _ = paired.validate(events)
     size = viewport(trace)
-    _, baseline, _, alternative = jitter.arms(data, second)
-    heading = "Kısa filtre"
-    if crop:
-        stable = trace.with_name(trace.stem.rsplit("-", 2)[0] + "-stable.csv")
-        alternative = jitter.arms(stabilize.substitute(data, stable), second)[1]
-        heading = "Yüz kutusu yumuşatıldı"
+    baseline, alternative, heading = comparison_arms(trace, mode, data, second)
     times = data[:, 0]
     base = Image.new("RGB", (1600, 900), "#091728")
     draw = ImageDraw.Draw(base)
     label(draw, 52, 65, "DECODE", 24, CYAN, True)
-    label(draw, 216, 65, "Bakış tahmininde titreme", 34, WHITE, True)
-    for left, color, title in ((52, GOLD, "Önceki gösterim"), (828, CYAN, heading)):
+    title = "Yüz ve göz modelleri" if mode == "ensemble" else "Bakış tahmininde titreme"
+    label(draw, 216, 65, title, 34, WHITE, True)
+    for left, color, title in ((52, GOLD, "L2CS · yüz modeli"), (828, CYAN, heading)):
         label(draw, left, 151, title, 26, color, True)
         draw.rectangle((left, 205, left + 720, 657), "#f6f9fc")
         for step in (1, 2):
@@ -395,8 +408,8 @@ def jitter_frames(trace, crop):
 
 def playback(trace, mode):
     """Choose one continuous comparison or the ordinary sequence of test sections."""
-    if mode in ("jitter", "crop"):
-        yield from jitter_frames(trace, mode == "crop")
+    if mode in ("jitter", "crop", "ensemble"):
+        yield from jitter_frames(trace, mode)
     elif mode == "compare":
         yield from comparison(trace)
     else:
@@ -447,6 +460,7 @@ def main():
     parser.add_argument("--test", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--jitter", dest="mode", action="store_const", const="jitter", help="Compare display filters")
+    modes.add_argument("--ensemble", dest="mode", action="store_const", const="ensemble", help="Compare gaze models")
     modes.add_argument("--crop", dest="mode", action="store_const", const="crop", help="Compare face boxes")
     modes.add_argument(
         "--compare",

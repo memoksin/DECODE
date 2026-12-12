@@ -1452,3 +1452,34 @@ Kalan 35 kişiye tek karar. 7dd553b yöntemlerinden kontrol L2CS ve eşit ortala
 
 - Intel. [gaze-estimation-adas-0002](https://docs.openvino.ai/2023.3/omz_models_model_gaze_estimation_adas_0002.html), [head-pose-estimation-adas-0001](https://docs.openvino.ai/2023.3/omz_models_model_head_pose_estimation_adas_0001.html). Open Model Zoo 2023.0 FP32. [Gaze manifesti](https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/gaze-estimation-adas-0002/model.yml), [poz manifesti](https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/head-pose-estimation-adas-0001/model.yml), [göz kırpma bölgesi](https://github.com/openvinotoolkit/open_model_zoo/blob/master/demos/gaze_estimation_demo/cpp/include/eye_state_estimator.hpp), [gaze demo](https://github.com/openvinotoolkit/open_model_zoo/blob/master/demos/gaze_estimation_demo/cpp/src/gaze_estimator.cpp). Erişim 12 Aralık 2026.
 - OpenVINO Toolkit. [Model input and output](https://github.com/openvinotoolkit/openvino/blob/master/docs/articles_en/openvino-workflow/running-inference/model-input-output.rst), OpenVINO Runtime Python 2025.4.0. Erişim 12 Aralık 2026.
+
+## 12 Aralık 2026 · Eşit ekran ortalaması ve 1080p geri dönüşler
+
+### Sonuç
+
+76755de planı. 1080p koşulu geçmedi. Tam dönüşler 5/12 → 9/12 artarken doğru süre %74,886 → 65,913 ve uzun isabet 14 → 12 /18. L2CS temel yöntem olarak kaldı.
+
+### Yöntem
+
+Mehmet'in 15-03-26 paired kaydı, önceki M4 Max ortamı, Codex. İkinci dokuzlu ile her modelin ekran haritasını ayrı kurup eşit ortala. L2CS I-DT sınırları sabit. `binocular.py --pilot rec/*15-03-26-mesh*.csv`. [replay.py](../experiments/dec-115/replay.py) --ensemble ile yan yana gösterim, H.264, 2307 kare 76,90 s, tam video çözüldü. Videoda 5 kare merkezli ekran medyanı, tablodaki karar için I-DT.
+
+### Ölçümler
+
+| Uzun hedefler | Kapsama % | Doğru süre % | Geçiş | İsabet /9 |
+|---|---|---|---|---|
+| Erken | 99,896 → 88,787 | 76,646 → 75,475 | 2 → 3 | 7 → 7 |
+| Geç | 89,822 → 97,538 | 73,126 → 56,351 | 3 → 2 | 7 → 5 |
+
+Çift 10 → 6 /16. Yakın tam dönüş 2 → 4 /6, uzak 3 → 5 /6.
+
+### Sınırlamalar
+
+Tek kişi, önceden görülmüş oturum, sabit hedefler. Geri dönüşlerdeki artış diğer kod okuma koşullarını veya modelin bir sonraki bakışı öngördüğünü göstermez.
+
+### Todo · sonuç sonrası tanı
+
+Erken ve geç tekrarları hedef konumuna göre eşleştir. İki harita ve ortalamada geç eksi erken tahminin medyanını ve aynı işaretli hedef sayısını ölç. Bir eksende dokuz hedefin en az sekizinde aynı yön ve o eksende ekranın ≥%10'u büyüklüğünde medyan hareket varsa ortak kayma araştır. Test hedefleri model girdisi olamaz.
+
+### SRS için cümle
+
+> The combined estimate recovered nine of twelve returns but reduced long-target dwell accuracy by 8.97 percentage points in the paired pilot.
