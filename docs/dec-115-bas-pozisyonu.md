@@ -298,3 +298,50 @@ python experiments/dec-115/stream.py experiments/dec-39/rec/*12-12T*webm --train
 ### SRS için cümle
 
 > In an exploratory two-session comparison for one participant, a pose-triggered personal regression model improved 3×3 target accuracy after head movements from 45/128 to 83/128. Horizontal error at the farthest pose increased in both sessions.
+
+## 12 Aralık 2026 — Ayrı baş hareketi kaydında doğrulama
+
+### Sonuç
+
+Önceden seçilen kişisel model doğruluk eşiğini geçemedi. Hareketli 3×3 isabeti 18/64 → 19/64, beklenen artış en az 6 idi. Medyan mutlak yatay hata azaldı, dikey hata arttı. Hız eşiği geçti. Kişisel modeli varsayılan yapmıyoruz. Sağa dönüşü çıkarmak sonucu kurtarmıyor.
+
+### Yöntem
+
+Mehmet, Chrome 159, dahili MacBook Pro kamerası, 1920×1080 VP9 30 Hz, gözlük, normal oda ışığı. Analiz Codex, Apple M4 Max, macOS 27.2.1, önceki hız deneyiyle aynı ortam ve modeller. ba93f854 sürümünün 14 özellikli, cezası 10 olan modeline sadece önceki iki hareketli oturum verildi. Testte başlangıçtaki dokuz sabit hedef kullanıldı. [verify.py](../experiments/dec-115/verify.py) ham özelliklerden bütün poz bayraklarını ve koordinatları yeniden hesaplayıp kayıtla eşleştirdi. DEC-45 Python ortamında tekrar için önce iki eğitim kaydının mesh CSV'leri hazır olmalı.
+
+```sh
+python experiments/dec-115/stream.py experiments/dec-39/rec/pilot-2026-12-12T02-39-09.webm --train experiments/dec-39/rec/pilot-2026-12-09T17-14-51.webm experiments/dec-39/rec/pilot-2026-12-12T02-04-32.webm
+python experiments/dec-115/verify.py experiments/dec-115/rec/pilot-2026-12-12T02-39-09-personal-7080.csv experiments/dec-39/rec/pilot-2026-12-12T02-39-09.webm --train experiments/dec-39/rec/pilot-2026-12-09T17-14-51.webm experiments/dec-39/rec/pilot-2026-12-12T02-04-32.webm
+```
+
+### Ölçümler
+
+236,002 s kayıt, son video zaman damgası 235,989 s. 7080 karede eksik yüz yok. Sıra kontrol → kişisel model. Derinlik ve baş açısı hedef medyanlarının medyanı. Hata ekran genişliği ve yüksekliğinin yüzdesi.
+
+| Poz | Tahmini derinlik (cm) | Yatay baş açısı (°) | İsabet /16 | Mutlak x/y hatası (%) |
+|---|---:|---:|---:|---|
+| Sabit | 59,47 | 0,67 | 13 → 13 | 2,37 / 5,92 → 2,37 / 5,92 |
+| Sola yaslanma | 70,52 | 7,95 | 3 → 0 | 17,94 / 11,35 → 9,67 / 30,50 |
+| Yakın | 40,56 | 3,25 | 10 → 8 | 5,49 / 8,34 → 3,95 / 13,55 |
+| Uzak | 95,04 | 2,89 | 4 → 7 | 8,75 / 16,69 → 11,73 / 17,22 |
+| Sağa dönüş ve uzaklık | 91,31 | −13,17 | 1 → 4 | 22,48 / 26,65 → 10,74 / 20,88 |
+
+Hareketli 64 hedefte 10 kazanım, 9 kayıp. Hata 13,50 / 15,14 → 9,17 / 21,63. Ekran dışı tahmin 19 → 16, doğru kare 842 → 871 / 2882. İlk kullanılabilir 200 ms isabeti 18 → 20 / 64. Son poz hariç 17 → 15 / 48, hata 8,49 / 12,21 → 8,65 / 21,84.
+
+İlk kare 175,17 ms. İlk 10 kare hariç ortalama 26,16 ms, P95 27,98 ms, P99 29,16 ms, maksimum 62,96 ms. 17/7070 kare 1000/30 ms sınırını geçti. Ön uç ortalaması 8,86 ms.
+
+**Kalibrasyon süresi.** Yönerge ve geri sayım dahil ilk test 28,002 s'de başladı. Dokuz hedef 18,011 s sürdü. Her hedefte ilk 500 ms atıldı. İkinci saniyeyi de atıp yeniden oynatınca 9 Aralık, 12 Aralık ilk ve son kayıt sırasıyla hareketli 41 → 37, 42 → 40, 19 → 21 / 64, sabit 14 → 14, 13 → 14, 13 → 12 / 16. İlk ikisinde diğer tek hareketli kayıtla eğitim yapıldı. 9 saniyelik akış henüz seçilmedi.
+
+**Ek kayma deneyi.** Her hareketli pozun ilk hedefindeki gerçek konum eksi tahmin medyanı sonraki 15 hedefe eklendi. Kişisel modelde aynı sırayla 39 → 27, 41 → 24, 18 → 29 / 60. İlk iki veya üç hedefin medyan düzeltmesiyle sırasıyla 25, 21, 28 / 56 ve 25, 18, 25 / 52. Otomatik tek nokta düzeltmesi tutarsız.
+
+### Sınırlamalar
+
+Aynı kişi, aynı cihaz ve tekrarlanan hedef dizisi. Sağa dönüşte Mehmet yaklaşık 80–90 cm uzakta kaldığını bildirdi. Derinlik model tahmini, fiziksel ölçüm yapılmadı. Dönüş ve mesafe etkileri bu bölümde ayrılamaz. Kısaltma ve kayma analizleri keşif amaçlı. Gerçek hızlı hedef değişimi, yeni kişi, kamera ve görüşme yükü sınanmadı. Önceden etiketli oturum gereksinimi ilk kullanımda karşılanmıyor.
+
+### Todo
+
+- Önceki kişisel kayıt olmadan dokuz sabit nokta ve ayrı doğrulama hedefleriyle ilk kullanımı ölç. Sola yaslanmada dikey sapmayı incele. Sağ dönüş ve uzaklığı ayırmak için aynı mesafede kontrollü dönüş kullan.
+
+### SRS için cümle
+
+> On a held-out recording of the same participant, personal regression improved displaced-pose accuracy by one target out of 64 and increased median vertical error. Replay P95 was 27.98 ms on the M4 Max.
