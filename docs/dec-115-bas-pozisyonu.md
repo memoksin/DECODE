@@ -900,3 +900,29 @@ Tek kişi, tek yeni oturum. Mesafe fiziksel referansı ve eşzamanlı göz izley
 ### Yöntem
 
 Sonuç öncesi keşif planı. Bir bozuk hedefin afin haritayı çekmesi olasılığına karşı dokuz kalibrasyon noktasından sekiziyle tüm tam dereceli afin uyumları kur. Kendi sekiz noktasında toplam kare ekran hatası en küçük olanı seç. Açı ve ışın için ayrı, aynı poz bayrağı, full ve gruplamasız I-DT. Test etiketiyle nokta seçimi yok. Sekiz geliştirme oturumunda sabit doğru süre ortalaması ≥3 puan artmalı, en az beşinde artış, altı hareketli ortalamasında en çok 1 puan kayıp ve her iki kümede toplam isabet ve doğru çift düşmemeli. Ek tanı olarak 12 dönüşte ham ekran medyanlarının iki adımda da istenen eksende doğru yönde değişimini say. Her türde ≥5/6 ise mutlak konumdan ayrı olarak göreli hareket sinyalini araştır. Bu tanı bilinen pencereleri kullanır, bağımsız hareket tespiti değildir.
+
+### Sonuç
+
+[robust.py](../experiments/dec-115/robust.py) ile bir nokta eleme elendi. Sabit +2,018 puan, hareketli isabet ve çift birer azaldı. Ancak tam hücre dizisi 0/12 olan kontrolde **bilinen pencereler ve eksen verilince yön 12/12**. Mutlak konumdan bağımsız hareket deneyi gerekçesi sağlandı.
+
+### Ölçümler
+
+Plan 0c7e1cf. Mehmet'in aynı sekiz kaydı, Codex, aynı M4 Max ve DEC-45 ortamı. `python robust.py rec/*-mesh-*.csv rec/*personal-7080.csv`. 04-34 için ilk değerlendirme 4. tur, poz ayrımında move kullanıldı. Sabit doğru süre %69,329 → 71,347 (5/8 artış), isabet 79 → 81 /107, çift 48 → 53 /91, geçiş 46 → 46. Hareketli %36,125 → 37,228 (4/6 artış), 126 → 125 /300, 59 → 58 /261, geçiş 141 → 157. Yeni kayıtta iki harita da dördüncü noktayı eledi. 60 cm %41,815 → 42,789, 45+80 %21,255 → 24,651. Yakın tam dönüş 0 → 0, uzak 0 → 1. Her iki kolda da her tür ve eksende 3/3 doğru gidiş ve dönüş yönü.
+
+### Sınırlamalar
+
+Adım büyüklüğü ve diğer eksendeki hata yön testine girmiyor. Bu sonuç hedef zamanlarını bilmeyen bir dedektörün başarısı değil. Aynı kişinin geliştirme kayıtları.
+
+### Todo
+
+- Olay zamanlarını gizleyerek iki yönü bulmayı dene.
+
+### SRS için cümle
+
+> Removing one calibration point fell short of the prespecified dwell improvement and reduced displaced target hits by one.
+
+## 12 Aralık 2026 · Hedef zamanından bağımsız yön tespiti
+
+### Yöntem
+
+Keşif ön planı. Full kare konumlarında her sınırın iki yanındaki altışar karenin medyan farkını al. En büyük mutlak bileşen eksen ve işareti belirler. 80 ms üstü boşluk ve eksik kare üzerinden geçme. Eşik, ilk dokuz kalibrasyonun kullanılabilir pencereleri içinde kalan farkların en büyük mutlak bileşeni. Eşiği aşan tepelerden en güçlüyü önce seçip ±200 ms komşularını bastır. Test zamanları yalnız puanlamada. Her B ve son A başlangıcından itibaren 500 ms içinde birer tek tepe, doğru eksen ve işaret, üç kullanılabilir aralıkta fazladan tepe yoksa başarı. Her türde ≥4/6 ve sekiz oturumun uzun değerlendirme hedeflerinde toplam kullanılabilir dakikada ≤6 fazladan tepe aranacak. Geçmezse aynı kayıtlarla eşik ayarlanmayacak. Duyarlılık tanısı için eşik olmadan bilinen pencerelerde en büyük bileşenin yönünü de say.
