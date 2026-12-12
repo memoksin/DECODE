@@ -252,6 +252,7 @@ def windows_of(video, geometry, limit):
     capture = cv2.VideoCapture(str(video))
     times, windows = [], []
     first = None
+    last_millis = -1
     with vision.FaceLandmarker.create_from_options(options) as landmarker:
         while not limit or len(times) < limit:
             ok, frame = capture.read()
@@ -261,7 +262,9 @@ def windows_of(video, geometry, limit):
             first = stamp if first is None else first
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             # VIDEO mode tracks across frames and needs strictly increasing integer timestamps.
-            millis = max(round(stamp - first), len(times) and round(times[-1]) + 1)
+            # EOTT repeats PTS values; bump each repeat by 1 ms only for the tracker, not for our timestamps.
+            millis = max(round(stamp - first), last_millis + 1)
+            last_millis = millis
             result = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), millis)
             face = result.face_landmarks[0] if result.face_landmarks else None
             height, width = rgb.shape[:2]
