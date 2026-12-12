@@ -173,7 +173,13 @@ class GazeModel:
         options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_ENABLE_ALL
         frame_file = folder / self.info["files"]["fp32"]["file"]
         context_file = folder / self.info["kv_files"]["fp32"]["file"]
-        self.frame = onnxruntime.InferenceSession(str(frame_file), options, providers=providers)
+        if providers == ["mps"]:
+            import kkmps
+
+            self.frame = kkmps.Session(frame_file)
+            providers = ["CPUExecutionProvider"]
+        else:
+            self.frame = onnxruntime.InferenceSession(str(frame_file), options, providers=providers)
         self.calibration = onnxruntime.InferenceSession(str(context_file), options, providers=providers)
         self.slots = self.info["K"]
         self.empty = self.context([], [])
@@ -351,6 +357,7 @@ def main():
     parser.add_argument("--model", default="gaze-nc", choices=["gaze-nc", "gaze"])
     parser.add_argument("--provider", default="CPUExecutionProvider")
     parser.add_argument("--threads", type=int, default=0, help="CPU threads for onnxruntime (0 = all)")
+    # --provider mps runs the per-frame graph on the Apple GPU (kkmps.py).
     parser.add_argument("--limit", type=int, default=0, help="Only the first N frames (speed checks)")
     parser.add_argument("videos", nargs="*", type=Path)
     args = parser.parse_args()

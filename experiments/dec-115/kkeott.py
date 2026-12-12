@@ -103,13 +103,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--model", default="gaze-nc", choices=["gaze-nc", "gaze"])
+    parser.add_argument("--provider", default="CPUExecutionProvider", help="or mps (Apple GPU, kkmps.py)")
+    parser.add_argument("--threads", type=int, default=0)
     parser.add_argument("root", nargs="?", type=Path)
     args = parser.parse_args()
     if args.test:
         return self_test()
     if not args.root:
         parser.error("Provide the DEC-115 rec directory")
-    model = kkgaze.GazeModel(kkgaze.MODELS / args.model, ["CPUExecutionProvider"])
+    model = kkgaze.GazeModel(kkgaze.MODELS / args.model, [args.provider], args.threads)
     sizes = json.loads((args.root / "external" / "people.json").read_text())
     results, names = [], []
     for person in eott.DEVELOPMENT + eott.TEST + external.roster():
