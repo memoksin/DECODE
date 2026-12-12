@@ -432,3 +432,11 @@ Ekran merkezi ve fiziksel boyut ölçülmedi. Aynı kişinin daha önce incelene
 ### SRS için cümle
 
 > In exploratory offline replay for one participant, depth-dependent gaze correction increased correct AOI dwell time during displaced poses by 10.5 percentage points, with lower accuracy on right turns.
+
+## 12 Aralık 2026 — Baş dönüşüyle taşınan sapma, deney planı
+
+### Yöntem
+
+Sonuçları hesaplamadan belirlenen keşif planı. Mevcut beş kaydın hepsi aynı kişinin geliştirme verisi. Kontrol `bias`. Tek değişiklik, ilk dokuz noktada tahmin edilen sapma vektörünü başın başlangıca göre yatay dönüşüyle döndürüp ışını yeniden ekran düzlemine yansıtmak. Ek katsayı, poz etiketi, açı eşiği ve parametre taraması yok. Merkezli beş kare, I-DT, mevcut poz bayrağı ve 10 cm varsayımı aynı. Ana ölçüt poz değişiminde doğru hücre süresindeki yüzde puan farkının üç oturumdaki eşit ağırlıklı ortalaması. Oturumları veya başarısız pozları çıkarmayacağız.
+
+İlerleme kararı için en az +3 puan, üç oturumun hiçbirinde doğru sürede kayıp olmaması, sağ dönüş isabetinin artması, sabit başta kayıp olmaması ve toplam hareketli geçiş sayısının artmaması aranacak. Bunlar mühendislik eşikleri. İstatistiksel anlamlılık göstermez. Geçmezse aynı kayıtlarda yeni eşik aramayacağız.
