@@ -1609,3 +1609,42 @@ Son üç pilotta dört 60 cm blok (depth, drift 1/2, paired). Her blok kendi dok
 - Google AI Edge. [MediaPipe Face Mesh, Face Geometry](https://github.com/google-ai-edge/mediapipe/wiki/MediaPipe-Face-Mesh), metrik kamera eksenleri, erişim 12 Aralık 2026.
 - OpenCV contributors. [Image warping implementation](https://github.com/opencv/opencv/blob/5.x/modules/imgproc/src/imgwarp.cpp), ters örnekleme yönü, erişim 12 Aralık 2026. Yerel sürüm OpenCV 4.11.0.86.
 - Intel Open Model Zoo, yukarıdaki gaze-estimation-adas-0002 ve baş pozu dokümanları.
+
+## 12 Aralık 2026 · Yavaş farkı çıkarma ve kısa hareketler
+
+### Sonuç
+
+f26f126 ön planı. İki yöntem de koşulları geçemedi. Hizalı göz ve yüz ortalaması 9 → 30 /48 tam dönüş kazandırırken bir blokta 10,29 puan doğru süre, toplamda iki isabet ve üç çift kaybetti. Ağlar arası yavaş farkı çıkarınca tam dönüşler 12/48'e düştü. Drift 2 kaybı 7,64 puan. Tek başına zaman ortalaması bu kayıtlar için güvenilir konum düzeltmesi sağlamadı.
+
+### Yöntem
+
+[relative.py](../experiments/dec-115/relative.py) rec/*T1[45]-*mesh*.csv, mevcut frontal CSV'leriyle --score-only. Aynı Mehmet kayıtları, Codex ve önceki M4 Max ortamı. Depth ve drift için görüntü çıkarımı 56,96 ve 63,24 s, 4550 ve 5096 kare, sıfır kayıp. Aralarında en fazla 80 ms olan geçerli karelerde ±1 s, koordinat başına medyan. L2CS ve Intel doğrudan haritaları. Yalnızca istenen 60 cm. İlk 500 ms sonrası süre ve L2CS I-DT.
+
+### Ölçümler
+
+| Blok | L2CS süre % · tam dönüş | Hizalı eşit | Yavaş fark çıkarılmış |
+|---|---|---|---|
+| Depth | 41,81 · 0 | 46,04 · 2 | 49,48 · 1 |
+| Drift 1 | 68,82 · 3 | 58,53 · 7 | 70,77 · 5 |
+| Drift 2 | 90,66 · 1 | 99,94 · 10 | 83,02 · 0 |
+| Paired | 74,89 · 5 | 72,64 · 11 | 73,38 · 6 |
+| Ortalama süre ve toplam dönüş | 69,04 · 9 | 69,29 · 30 | 69,16 · 12 |
+
+Aynı sıra kapsama %95,17 / 96,78 / 95,40, uzun isabet 34 / 32 / 34 (45 hedef), çift 22 / 19 / 22 (40 çift), geçiş 21 / 15 / 17, yakın dönüş 2 / 12 / 3 ve uzak 7 / 18 / 9 (24'er).
+
+### Sınırlamalar
+
+Tek kişi, üç oturum, dört blok. Drift'teki iki tur aynı konumları tekrarlar. Hedefin 800 ms kaldığı dönüşler okuma sırasında daha kısa bakışları temsil etmeyebilir. Blok ortalaması tek başına riskleri saklıyor.
+
+### Todo · bileşen deneyi
+
+Aynı dört blokta L2CS, ham Intel, hizalı Intel ve L2CS ile her birinin eşit ortalaması. Kararı puanlama penceresi değiştirmesin diye tümünde L2CS I-DT. Hiza etkisi için iki eşit karışım arasında ≥4 ek tam dönüş, ikiden fazla blokta artış ve uzun süre ortalamasında en çok bir puan kayıp. Dönüşlerde ayrı gidiş, orta ve son hedefler, süre ve yanlış geçişler ayrıca ölçülecek. Sonuçta önce hizalamanın gerekli olup olmadığına karar ver.
+
+### SRS için cümle
+
+> The aligned ensemble recovered 30 of 48 return sequences compared with nine for L2CS alone, while losing two of 45 long-target hits.
+
+### Ek veri kaynakları
+
+- Evdokimov, A., Finegan-Dollak, C. ve Robbins, A. (2024). [WEyeDS: A Desktop Webcam Dataset for Gaze Estimation](https://robbinslab.github.io/weyeds/), ETRA '24, 52. DOI 10.1145/3649902.3655646. Yüz ve göz görüntüleri, hedef koordinatları, kurumsal e-posta ile talep. Eşzamanlı cihaz kaydı doğrulanmadı.
+- Kar, A. ve Corcoran, P. (2019). [NUIG_EyeGaze01](https://data.mendeley.com/datasets/cfm4d9y7bh/1), Mendeley Data, sürüm 1, DOI 10.17632/cfm4d9y7bh.1. Farklı mesafe ve pozlarda bakış CSV'leri, eşleşmiş yüz videosu doğrulanmadı. İki kaynağa erişim 12 Aralık 2026, sonuçlara katılmadılar.
