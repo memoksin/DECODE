@@ -1280,3 +1280,33 @@ Son üç oturumdaki her uzun test hedefinden crops.sample_indices ile beş ardı
 ### SRS için cümle
 
 > The shorter display filter reduced large jumps while preserving aggregate return counts. Typical step size and location error changed little.
+
+## 12 Aralık 2026 · Yüz kutusunun etkisi
+
+### Sonuç
+
+cab057d planı geçti. Aynı görüntüde yalnız yüz kırpması değiştiğinde bile L2CS çıktısı değişiyor. Ardışık iki karede kutuyu aynı tutunca medyan açı adımı her üç oturumda %33–41 azaldı. Bu oranı toplam ölçüm hatasının belirli bir payı olarak yorumlayamayız.
+
+### Yöntem
+
+[sensitivity.py](../experiments/dec-115/sensitivity.py) ve `../dec-39/rec/*T{14-08-01,14-35-31,15-03-26}.webm`. Aynı Mehmet kayıtları, M4 Max MPS, Codex. İlk kare ve kutusu referans. İki karenin normal kırpmaları arşiv açısıyla 0,001° toleransla doğrulandı. 315 çift, çalışma süresi 39,193 s.
+
+### Ölçümler
+
+| Kayıt | Çift | Normal medyan / P95 ° | Yalnız kutu ° | Aynı kutu, farklı kare ° |
+|---|---:|---|---|---|
+| Depth | 135 | 0,841 / 2,759 | 0,576 / 2,263 | 0,561 / 1,548 |
+| Drift | 90 | 0,683 / 1,695 | 0,519 / 1,634 | 0,401 / 0,965 |
+| Paired | 90 | 0,426 / 1,122 | 0,345 / 1,257 | 0,250 / 0,650 |
+
+### Sınırlamalar
+
+Kutu değişince kırpmanın konumu ile yeniden boyutlandırma birlikte değişir. Kalan adımda gerçek göz hareketi, yansıma, baş pozisyonu ve kamera etkisi birlikte. Tek katılımcı.
+
+### Todo · girişte kararlılık deneyi
+
+İlk aşama paired tam kayıt, ikinci kalibrasyon. Görüntüyü değiştirmeden yüz kutusunun dört kenarına merkezli beş kare medyanı, kayıp veya >80 ms boşlukta kes. Aynı ağ, aynı full ve I-DT, haritaları yeni açılardan tekrar kur. Ham ekran adımı medyanı ve P95 en az %20 düşmeli. Uzun doğru I-DT süre kaybı ≤1 puan, isabet, çift ve yakın/uzak ayrı tam dönüş sayıları düşmemeli. Geçerse diğer iki kayıtla da sına. Farklı kişilere genelleme için yeni veri ayrılmalı.
+
+### SRS için cümle
+
+> Holding the crop constant across adjacent frames reduced median angular steps by 33–41% in matched samples from three development sessions.
