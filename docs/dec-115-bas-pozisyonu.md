@@ -1483,3 +1483,82 @@ Erken ve geç tekrarları hedef konumuna göre eşleştir. İki harita ve ortala
 ### SRS için cümle
 
 > The combined estimate recovered nine of twelve returns but reduced long-target dwell accuracy by 8.97 percentage points in the paired pilot.
+
+## 12 Aralık 2026 · Tekrarlanan hedeflerde konum kayması
+
+### Ölçümler
+
+e720e7c tanısı. Aynı Mehmet paired izi, Codex, aynı ortam. Her test hedefinin ilk 500 ms sonrası kare tahminlerinin medyanı, aynı hedefte geç eksi erken. Ekran genişliği ve yüksekliği yüzdesi, sağ ve aşağı pozitif. L2CS x +5,285 (8/9 sağ), y +1,421 (6/9 aşağı). Intel x −14,270 (9/9 sol), y +25,327 (9/9 aşağı). Eşit ortalama x −3,844 (8/9 sol), y +13,552 (9/9 aşağı). Intel iki eksende ve ortalama dikey eksende ortak kayma eşiğini geçti.
+
+### Yöntem · ek tanı ön planı
+
+Aynı göz kırpmaları ve ağırlıklarla, Intel ağına her karede anlık baş açısı yerine ikinci kalibrasyonun dokuz hedef medyanının medyanını ver. Yeni yönler için ikinci dokuzlu ile aynı afin haritayı yeniden kur. Göz görüntüleri güncel kalacak. Amaç nedensel giriş duyarlılığı, baş hareketini atmak için ürün kararı değil. Medyan mutlak kayma büyüklüğü x ve y'de ayrı ayrı en az yarıya inerse iki eksen için baş pozu girdisini önceliklendir. Aksi halde her ekseni ayrı raporla. Değişen baş açısı, göz kırpması ve göze düşen ışık birlikte değişebilir.
+
+### Sonuç
+
+İki eksende de yarıya düşme eşiği geçilmedi. [poseprobe.py](../experiments/dec-115/poseprobe.py) aynı 3692 kareden göz kırpmalarını bellekte bir kez aldı. Anlık baş pozuyla tüm Intel yönleri önceki izle 0,00001 toleransta eşleşti. Sabit açı yaw −0,271°, pitch +3,816°, roll −2,605°. Erken → geç baş açısı değişim medyanları +0,180°, +10,840°, +0,781°. Aynı göz görüntüleriyle sabit baş girdisinde x −%13,383 ve y +%16,786. Dokuz hedefte de sola ve aşağı kayma sürdü. Intel tek başına doğru süre %30,691 → 39,398, uzun isabet 6 → 7, çift 2 → 2, yakın 1 → 2, uzak 1 → 3. M4 Max CPU, yukarıdaki ortam, iki çıkarım dahil 55,06 s.
+
+### Sınırlamalar
+
+Bir kişinin aynı oturumunda, baş pozu sayısal girdisi sabitlenirken göz görüntülerindeki poz etkisi devam ediyor. Kalan sapmanın nedenini bu deney açıklamıyor. Baş açısı referans cihaz ölçümü değildir.
+
+### Todo
+
+- Baş pozuna göre geometrik olarak normalize edilmiş göz görüntülerini yeni protokolde araştır. Mevcut kişi sonuçlarıyla karışım ağırlığı ayarlama.
+
+### SRS için cümle
+
+> Holding head-pose inputs constant reduced vertical shift but left a consistent offset across all nine repeated targets.
+
+## 12 Aralık 2026 · EOTT bağımsız katılımcı karşılaştırması
+
+### Sonuç
+
+**Önceden tanımlanan doğrulama geçmedi.** Eşit ortalama ölçülebilen 18 kişinin 14'ünde hücre uyumunu artırdı, 15'inde medyan hatayı azalttı. Dört performans koşulu sağlandı ancak 20 kişi koşulu sağlanmadı. 18 kişi üzerinde ortalama uyum %48,763 → 56,631 (+7,868 puan), normalize hata göreli %14,77 azaldı. Geliştirme grubundan kişi eklenmedi. Varsayılan sistem değişmedi.
+
+### Yöntem
+
+Plan 76755de, puanlayıcı e720e7c, analiz Codex. [Brown HCI EOTT](https://webgazer.cs.brown.edu/data/) Release20180420, yukarıdaki kaynak ve sürümler. Önceki 16 kişi dışındaki 35 kimlik. Eğitim yapılmadı. Girdi olarak her kişinin sadece ilk görevindeki tıklama etiketleri ve kendi videoları kullanıldı. Tobii sadece ayrı final değerlendirmesinde. [external.py](../experiments/dec-115/external.py) aynı dokuz hücrenin her birinde son tıklamadan önceki 200 ms, iki ayrı afin harita. L2CS veya iki ekran tahmininin eşit ortalaması, ardından merkezli beş kare medyanı. Medyan 80 ms üstü boşluk veya iz kaybını geçmez. Aynı PTS'de bir gözlem. Bitiş hizalaması ve ±25 ms eşleştirme önceki EOTT bölümüyle aynı. Her kişiye eşit ağırlık. 10.000 kişisel eşleştirilmiş bootstrap yeniden örneklemesi, NumPy tohum 115. Tek kişinin kareleri bağımsız tekrar sayılmadı.
+
+MacBook Pro M4 Max, macOS 27.2.1, L2CS-Net Gaze360 ResNet50 MPS ve Intel iki ağ CPU FP32. Kaynak kameralar 640×480 VP8, nominal 30 Hz, model not recorded, Tobii Pro X3-120. Python 3.12.14, NumPy 1.26.4, MediaPipe 0.10.21, OpenCV 4.11.0.86, PyTorch 2.5.1, OpenVINO 2025.4.0. CRC denetimli seçili ZIP üyeleri rec/external içinde. Ekran boyutları people.json dosyasında participant_characteristics.csv tablosundan. Yerel olay kayıtlarında iki nokta testinin başlama, durma ve tıklama alanları saklandı. 20 tam kamera çifti, 13.259 + 15.749 kare, L2CS yüz kaybı 13 + 13. 969,618 s toplam son PTS. İşlemler kısmen paralel, toplam özellik çıkarma süresi not recorded. Puanlayıcı 13,61 s. 18 puanlanan kayıtta 13 laptop 1440×900, 5 PC 1920×1200.
+
+```sh
+cd experiments/dec-115
+export PYTHONPATH="$PWD/.venv/ov"
+# OpenVINO 2025.4.0 in .venv/ov, verified FP32 XML and BIN pairs under models/.
+# Process only complete pairs, with the original identifiers retained.
+for video in rec/external/*-final.webm; do
+    initial="${video%-final.webm}-start.webm"
+    ../dec-45/.venv/bin/python eyes.py "$initial" "$video"
+    ../dec-45/.venv/bin/python extract.py "$initial" "$video"
+done
+../dec-45/.venv/bin/python external.py rec/external
+../dec-45/.venv/bin/python poseprobe.py rec/*15-03-26-mesh-3692.csv
+```
+
+### Ölçümler
+
+| Birincil ölçüm | L2CS | Eşit ortalama | Fark ve %95 bootstrap aralığı |
+|---|---:|---:|---|
+| Geçerli ekran içi Tobii % | 86,271 | 86,271 | aynı |
+| Ekran içi webcam % | 70,210 | 73,222 | +3,012 [−1,373, +7,069] |
+| 3×3 hücre uyumu % | 48,763 | 56,631 | +7,868 [+2,603, +13,442] |
+| Medyan hata / ekran köşegeni % | 11,913 | 10,154 | −1,759 [−2,695, −0,831] |
+| Adım P95 px | 128,833 | 120,048 | −8,785 |
+
+Kişi başına hücre uyumu %. P15 60,04 → 76,92 · P34 56,87 → 44,78 · P35 61,22 → 74,34 · P41 94,16 → 97,08 · P46 80,47 → 77,18 · P48 63,70 → 59,32 · P50 57,00 → 69,14 · P51 58,43 → 59,01 · P52 65,39 → 55,73 · P55 55,44 → 64,51 · P56 29,77 → 42,05 · P57 56,58 → 70,56 · P58 21,98 → 56,04 · P60 18,52 → 35,19 · P61 1,95 → 4,26 · P62 47,46 → 52,19 · P63 35,09 → 37,90 · P64 13,66 → 43,17.
+
+Sadece final saati başlangıca göre eşlenince %44,625 → 51,624 (+6,999 puan, aralık +2,258 ile +12,186), 11/18 artış. Normalize hata %12,802 → 10,703. Önceden belirlenmiş bitiş hizalaması değişmedi.
+
+### Sınırlamalar
+
+- 35 kişiden 17'si puanlanamadı. P13, 18, 19, 23, 25, 27, 31, 40, 42, 44, 45, 59 ilk kayıt bitişi eksik, P31 final bitişi de eksik. P37, 38, 39 final yönergesi var ancak final webcam videosu arşivde yok. P33 ve P54'ün Tobii günlüklerinde finali çevreleyen boşluklar 831,35 ve 307,82 s. Bu iki kişinin finalinde hiçbir Tobii örneği yok.
+- Aralıklar sadece puanlanabilen katılımcılar için. Eksik kişilerdeki sonuç bilinmiyor. P61'de birleşik uyum bile %4,26. Herkes için güvenilir sonuç çıkarılamaz. EOTT hücre uyumu, pilot doğru süresi ve STA deneyim sınıflandırması ayrı ölçüler.
+
+### Todo
+
+- Bu veri setinin tüm 51 kimliği tarandı. Yeni bağımsız karşılaştırma için ayrı, güvenilir eşzamanlı referans kaydı olan kişiler gerekiyor. Eksik veriyi tamamlamak için farklı protokolleri bu gruba ekleme.
+
+### SRS için cümle
+
+> Agreement with Tobii increased by 7.87 percentage points among 18 evaluable held-out participants. The study fell short of the prespecified minimum of 20 participants.

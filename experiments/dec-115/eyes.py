@@ -2,6 +2,7 @@
 
 import argparse
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import head
@@ -42,7 +43,7 @@ def tensor(frame, box):
     return np.ascontiguousarray(image.transpose(2, 0, 1)[None], dtype=np.float32)
 
 
-def predict(frame, landmarker, pose, gaze):
+def observations(frame, landmarker, pose):
     """Use image-left and image-right eye corners, keeping roll in the head input."""
     import cv2
     import mediapipe as mp
@@ -51,19 +52,26 @@ def predict(frame, landmarker, pose, gaze):
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     result = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
     if not result.face_landmarks:
-        return np.full(3, np.nan)
+        return None
     points = np.array([[mark.x * width, mark.y * height] for mark in result.face_landmarks[0]])
     left = square(points[33], points[133], width, height)
     right = square(points[362], points[263], width, height)
     if left is None or right is None:
-        return np.full(3, np.nan)
+        return None
     outputs = pose([tensor(frame, stream.crop(points, width, height))])
     angles = np.array([outputs[key].item() for key in ("fc_y", "fc_p", "fc_r")], dtype=np.float32)
-    inputs = {
+    return {
         "left_eye_image": tensor(frame, left),
         "right_eye_image": tensor(frame, right),
         "head_pose_angles": angles[None],
     }
+
+
+def predict(frame, landmarker, pose, gaze):
+    """Apply the original instant head pose and paired eye crops."""
+    inputs = observations(frame, landmarker, pose)
+    if inputs is None:
+        return np.full(3, np.nan)
     return direction(gaze(inputs)["gaze_vector"][0])
 
 
@@ -88,8 +96,9 @@ def process(video, landmarker, pose, gaze):
     return data
 
 
-def run(videos):
-    """Reuse the local CPU models, saving only numeric outputs beside each trace."""
+@contextmanager
+def models():
+    """Load the face landmarker and both Intel networks for local CPU inference."""
     import openvino as ov
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision
@@ -105,6 +114,12 @@ def run(videos):
         num_faces=1,
     )
     with vision.FaceLandmarker.create_from_options(options) as landmarker:
+        yield landmarker, pose, gaze
+
+
+def run(videos):
+    """Process selected videos without reloading the models."""
+    with models() as (landmarker, pose, gaze):
         for video in videos:
             start = time.perf_counter()
             data = process(video, landmarker, pose, gaze)
