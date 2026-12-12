@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+import anchors
 import depth
 import numpy as np
 import offline
@@ -27,6 +28,9 @@ def self_test():
     assert not resolved(group, peaks + [(750, 1)])
     assert not resolved(group, [(1100, 2), (1900, -2)])
     assert not resolved(group, [(1100, 1), (1199, 1), (1900, -1)])
+    stable = [{"use_from_ms": 0, "offset_ms": 800}]
+    assert separable(times, points, stable, [group]) == (0, 1)
+    assert separable(times, points, [{"use_from_ms": 0, "offset_ms": 3000}], [group]) == (15, 0)
     shifted = times.copy()
     shifted[33:] += 100
     assert len(detect(shifted, points, initial)[0]) == 1
@@ -40,8 +44,8 @@ def direction(delta):
     return int(np.sign(delta[axis]) * (axis + 1))
 
 
-def detect(times, points, initial):
-    """Threshold two adjacent six-frame medians against within-calibration noise."""
+def differences(times, points, initial):
+    """Return changes and the maximum within the specified stationary windows."""
     windows = np.lib.stride_tricks.sliding_window_view(points, 12, axis=0)
     stamps = np.lib.stride_tricks.sliding_window_view(times, 12)
     valid = np.isfinite(windows).all(axis=(1, 2)) & (np.diff(stamps, axis=1).max(1) <= 80)
@@ -54,6 +58,12 @@ def detect(times, points, initial):
     strength = abs(delta).max(1)
     threshold = strength[calibration & valid].max()
     centers = stamps[:, 6]
+    return centers, delta, strength, valid, threshold
+
+
+def detect(times, points, initial):
+    """Use only the original calibration targets to set the detection threshold."""
+    centers, delta, strength, valid, threshold = differences(times, points, initial)
     active = valid & (strength > threshold)
     peaks = []
     for index in np.argsort(-strength, kind="stable"):
@@ -98,6 +108,43 @@ def report(times, points, triples, peaks):
             print(kind, expected(group), "known", known, "peaks", observed, "resolved", resolved(group, peaks))
 
 
+def separable(times, points, stable, triples):
+    """Diagnose response peaks against held-out stationary noise, never for inference."""
+    centers, delta, strength, valid, floor = differences(times, points, stable)
+    indices = np.flatnonzero(valid & (strength > floor))
+    peaks = [(centers[index], direction(delta[index])) for index in indices]
+    successes = 0
+    for group in triples:
+        steps = []
+        for event, sign in zip(group[1:], expected(group), strict=True):
+            steps.append(
+                any(event["onset_ms"] <= stamp < event["use_from_ms"] and value == sign for stamp, value in peaks)
+            )
+        successes += int(all(steps))
+    return floor, successes
+
+
+def diagnose(trace, times, points, initial, stable, triples):
+    """Compare the two-eye average and full model on identical return windows."""
+    eyes = np.genfromtxt(trace, delimiter=",", skip_header=1, usecols=(14, 15, 17, 18))
+    offsets = (eyes[:, :2] + eyes[:, 2:]) / 2
+    labels = np.array([[event["fx"], event["fy"]] for event in initial]) * 100
+    mapping = anchors.affine(transfer.medians(times, offsets, initial), labels)
+    if mapping is None:
+        raise ValueError("Degenerate iris calibration")
+    probes = []
+    for group in triples:
+        probes.extend(group)
+    for name, estimates in (("full", points), ("iris", mapping(offsets, None))):
+        for kind in ("near", "far"):
+            subset = [group for group in triples if group[0]["kind"] == kind]
+            print(name, kind, "noise %, separable", separable(times, estimates, stable, subset))
+        for events in (stable, probes):
+            targets = np.array([[event["fx"], event["fy"]] for event in events]) * 100
+            errors = transfer.medians(times, estimates, events) - targets
+            print(name, len(events), "median absolute %", np.median(abs(errors), axis=0))
+
+
 def evaluate(trace):
     """Score only after blind detection, using the original nine-point full map."""
     data, initial, events = yaw.load(trace)
@@ -109,7 +156,8 @@ def evaluate(trace):
     minutes = sum(event["offset_ms"] - event["use_from_ms"] for event in tests) / 60000
     print(trace.stem, "threshold %, extra, minutes", round(threshold, 3), count, round(minutes, 4))
     if any(event["set"] == "return" for event in events):
-        _, triples = depth.validate(events)
+        blocks, triples = depth.validate(events)
+        diagnose(trace, times, points, initial, blocks[60], triples)
         report(times, points, triples, peaks)
     return count, minutes
 

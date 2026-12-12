@@ -952,3 +952,29 @@ Ek tepe sayısı hedefin sabit olduğu zamana göre hesaplandı. Gerçek göz ha
 ### Yöntem
 
 Keşif ön planı. Aynı altışar kare farklarını full ile iki gözün ortalama iris ofsetinden ilk dokuz hedefle afin kalibre edilen konumda karşılaştır. Her 500 ms yanıt penceresinde doğru yöndeki en büyük bileşen, aynı oturumun 60 cm uzun sabit değerlendirmesindeki tüm kullanılabilir altışar kare farklarının mutlak maksimumunu aşmalı. Test verisinden çıkan bu maksimum yalnız ayrışabilirlik tanısıdır, dedektör girdisi olamaz. İki adımı da aşan yakın dizi sayısı ≥4/6 ve full'den yüksekse, ayrıca uzak ≥5/6 ise iris ile yeni kör deney. Aynı ölçümde iki eksenden büyük olanı zorunlu tut. İkinci tanı olarak 60 cm uzun test ve dönüş pencerelerindeki mutlak konum hatalarını karşılaştır.
+
+### Sonuç
+
+İris ofsetleri küçük hareket dedektörü için elendi. Buna karşılık uzun pencerelerde yatay medyan hata düştü.
+
+### Ölçümler
+
+97011d7 planı. Aynı movement.py komutu, 14-08-01 Mehmet kaydı, Codex ve aynı yazılım/donanım. Sabit pencerede en büyük fark full %50,12, iris %106,49. İki tepesi de bu sınırı geçen yakın 0 → 0, uzak 5 → 0 /6. Hedef başına medyanın mutlak x/y hatası medyanı 60 cm uzun %8,97 / 7,16 → 3,69 / 13,21 ve 36 kısa gösterim %14,17 / 23,44 → 8,43 / 23,47.
+
+### Sınırlamalar
+
+Maksimum tek bir sıçramaya duyarlı. Eşik genelleme testi için kullanılmadı. Dönüşlerde pencere medyanı için gösterim süreleri farklı.
+
+### Todo
+
+- İrisin yatay avantajının başka oturumlarda sürüp sürmediğini kontrol et.
+
+### SRS için cümle
+
+> In one session the iris-based map reduced median horizontal error but failed the movement separation test.
+
+## 12 Aralık 2026 · Sabit pozda yalnız yatay iris haritası
+
+### Yöntem
+
+Keşif ön planı. Önceki eşit ağırlıklı iki eksenli denemeden farklı olarak poz bayrağı kapalıyken yalnız x için iki gözün ortalama iris ofsetinin dokuz noktalı afin tahmini. Y ve poz değişiminde iki eksen full. Ham L2CS I-DT sınırları korunacak. Sekiz oturumda sabit doğru süre ortalaması ≥3 puan artmalı, bu fikri üreten son oturum hariç diğer yedide de ≥3 puan, en az beşinde artış. Hareketli ortalama kaybı ≤1 puan, iki kümede de toplam isabet ve doğru çift düşmemeli. Geri dönüşler ayrıca sayılacak.
