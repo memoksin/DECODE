@@ -676,3 +676,13 @@ Tek kişi ve tek oturum. Sol test dönüşü merkez kalibrasyonundan büyük old
 ### SRS için cümle
 
 > Within-session center calibration reduced correct dwell time during head turns by 8.89 percentage points in one participant, with opposite effects across directions.
+
+## 12 Aralık 2026 · Harita uyumu, kalibrasyon ve hata kaynakları
+
+### Yöntem
+
+Geliştirme planı. Tüm kayıtların sonuçları daha önce görülmüş durumda. Test hedefleri hiçbir modelin girdisi olamaz. Katsayı taraması yapılmayacak.
+
+1. 04-34-15 oturumunda iki sabit harita (doğrudan açı, ışın) × üç yatay düzeltme (yok, aynı merkezde ham açı farkı, önceki 3B açı farkı). Aynı dönüş ölçeği ve doyum, aynı ham I-DT sınırları. Harita uyumu açıklamasını desteklemek için her iki haritada kendi düzeltmesi kontrolü ve diğer düzeltmeyi birleşik doğru sürede geçmeli. Ana ilerleme koşulu 6ee9d00 ile aynı.
+2. Yedi oturumda ilk dokuz hedefle iki ayrı tek değişkenli doğru (yatay ve dikey) ile tam afin haritayı karşılaştır. Harita seçimi her ikisinde de eski poz bayrağı. Gerekçe dokuz noktayla çapraz eksen katsayıları gürültüyü öğrenebilir. Ayrı kontrol olarak ilk dokuz noktanın her birini dışarıda bırakarak kendi kalibrasyonunda iki haritadan düşük medyan Öklid hatalı olanı seç, eşitlikte tam afin. Seçim her harita için bağımsız. Düzeltmesiz full temel. Karşılaştırma birimi oturum. İlk iki eski sabit oturumda iki tur da sabit, diğerlerinde ilk değerlendirme sabit. Beş hareketli oturumda ortalama ≥3 puan, en az dört artış, sabit oturum ortalaması en çok 1 puan kayıp, hareketli toplam isabet düşmeyecek ve geçiş en çok iki artacak. İki alternatif de keşif.
+3. Temel hatayı zaman üzerinden ayrıştır. Sabitleme oluşmayan, ekran dışı, yanlış satır, yanlış sütun, ikisi yanlış ve doğru süreler birbirini dışlasın. Aynı hedefteki kareler bağımsız tekrar sayılmaz.
