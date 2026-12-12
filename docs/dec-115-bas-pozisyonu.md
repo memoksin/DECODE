@@ -80,3 +80,117 @@ Rapor yazılırken her künye açılıp kontrol edilecek. Scout'un Jung et al. (
 - Papoutsaki, A., et al. (2016). WebGazer: Scalable webcam eye tracking using user interactions. *IJCAI-16*, 3839–3844.
 - Chen, A., et al. (2021). Webcam-based online eye-tracking for behavioral research. *Judgment and Decision Making, 16*(6), 1485–1505. (yarıda yeniden kalibrasyon)
 - Ablavatski, A., et al. (2020). Real-time pupil tracking from monocular video for digital puppetry. arXiv:2006.11341. (iris ~11,7 mm; künye bellekten, kontrol edilecek)
+
+## Ek deney — Poz değişince dört hedefle yeniden kalibrasyon (12 Aralık 2026)
+
+### Sonuç
+
+Donmuş karşılaştırma yukarıda korunuyor. DEC-84 [accuracy.cell](../experiments/dec-84/accuracy.py) ekran dışı koordinatları en yakın kenara kırpıyor. Örneğin x = %130, y = %50 sağ orta hücrede doğru sayılabiliyor. DEC-66 [to_aoi.cell_of](../experiments/dec-66/to_aoi.py) ise panel dışını eliyor. Tam ekranı panel alıp dışarıdaki hedef tahminlerini hata sayınca A'nın 32 isabetinden 12'si, C'nin 33 isabetinden 18'i kayboluyor. Bu ölçütte C'yi devreye almak için gerekçe yok.
+
+### Yöntem
+
+Mehmet'in 9 Aralık kaydının yukarıdaki ortamda üretilen CSV'lerini Codex yeniden puanladı. Python 3.12, NumPy 1.26.4 ve 2.5.5 aynı tabloyu verdi. Video ve ağlar tekrar çalıştırılmadı.
+
+```sh
+python experiments/dec-115/anchors.py experiments/dec-39/rec/pilot-2026-12-09T17-14-51.webm
+```
+
+[Deney](../experiments/dec-115/anchors.py) DEC-115 fixation'larını ve DEC-84 hedef pencerelerini kullanıyor. Her poz için dört bilinen hedefte süre ağırlıklı ortalama yaw/pitch ile iki boyutlu afin dönüşüm öğreniliyor. Aynı turdaki diğer 12 hedefte A, C ve yeni dönüşüm test ediliyor. A ve C yalnız ilk tur kalibrasyonunu kullanıyor. Ekran dışı kontrolü her hedefin süre ağırlıklı ortalamasına uygulanıyor. Tek tek fixation'ların AOI doğruluğu ayrıca ölçülmeli.
+
+### Ölçümler
+
+| Ayrılan hedefler | Yöntem | Doğru | Ekran dışı | Medyan mutlak x / y hatası (% genişlik / yükseklik) |
+|---|---|---:|---:|---:|
+| Yok, 2–5. turlar | A | 20/64 | 18 | 11,14 / 22,30 |
+| Yok, 2–5. turlar | C | 15/64 | 24 | 7,24 / 20,44 |
+| Her turun ilk dördü | A | 15/48 | 14 | 9,71 / 22,30 |
+| Her turun ilk dördü | C | 14/48 | 16 | 7,42 / 18,75 |
+| Her turun ilk dördü | Afin | 17/48 | 11 | 7,73 / 13,12 |
+| Her turun dört köşesi | A | 15/48 | 10 | 10,15 / 23,04 |
+| Her turun dört köşesi | C | 10/48 | 14 | 6,68 / 21,11 |
+| Her turun dört köşesi | Afin | 28/48 | 6 | 5,11 / 8,35 |
+
+Eksik hedef yok. Köşe kalibrasyonunda sola yaslanma 9/12, yaklaşma 8/12, uzaklaşma 2/12, sağa çevirme 9/12. Uzaklaşma en zayıf koşul. Yansıma ile gözün görüntüde küçülmesinin etkileri ayrıştırılmadı.
+
+### Sınırlamalar
+
+Tek kişi, tek kamera, keşif analizi. Köşeler (%5 ve %95) bazı test noktalarından sonra gösterildi. İlk dört ve köşe deneylerinin test kümeleri farklı. Kalibrasyon hedefleri, dönüşüm tipi ve kalibrasyon zamanı birlikte değişti. Kazancı tek bir etkene bağlayamayız. Hareketli başta sabit 60 cm ile derece hesabı yanıltıcı olur. Medyan hata üst sınır vermez. DEC-101'deki yarım hücre hesabı tek başına güvence sağlamaz.
+
+### Todo — mühendislik sırası
+
+1. **Ölçüm.** Eski skoru karşılaştırma için sakla. Yeni deneylerde gerçek kod paneli sınırlarını ve zamanını kaydet. Panel dışı, yüz kaybı ve düşük güveni ayrı say. Tüm hedeflerde isabeti, geçerli veri oranını ve yalnız geçerli tahminlerde hatayı birlikte ver. AOI'ye zorla yuvarlamadan önce ham konumu sakla. DEC-84 yüzsüz kareleri silip kalanları yumuşatıyor. Uzun boşlukta filtre ve I-DT penceresini sıfırla. İki sabit bakışı yüz kaybı üzerinden birleştirmeyen bir test ekle.
+2. **Poz ve kalibrasyon.** İlk dokuz hedefi koru. Yeni kayıtta her pozun başında dört köşeyi göster, sonra bağımsız ve rastgele aynı hedefleri ölç. İlk tur afin, ilk tur ridge, poz başına yalnız kayma düzeltmesi ve poz başına afin yöntemlerini eşleştir. Poz değişimini göz orta noktası, derinlik oranı ve baş dönüşüyle izle. Tekrar kalibrasyon eşiğini ayrı geliştirme kayıtlarında yanlış alarm ve kaçırma maliyetiyle seç. Bilinen doğrulama hedefi olmadan tahmin edilen AOI'yi eğitim etiketi yapma.
+3. **Yüz ve 3B.** RetinaFace yüz kutusu buluyor. Kimlik eşlemesi gerekmiyor. head.py sabit 11,7 mm iris çapı ve yaklaşık odak uzaklığı kullanıyor. compare.py ışını z=0 düzlemiyle kesiştiriyor. Baş dönüşü ölçülse de C bunu açıkça kullanmıyor. Önce kalibre edilmiş bir cihazda kamera iç parametrelerini, distorsiyonu ve ekranın kamera koordinatlarındaki konumunu ölç. İki gözün görüntüsünü baş pozuna göre normalize et. Göz bazında yansıma, kırpma ve netlik kalitesini ölç. Her göz için ışın başlangıcı o, yön d, ekran normali n ve düzlem noktası p ile kesişim o + d·(n·(p−o))/(n·d). Paralel ve geriye giden ışınları reddet. Ekran eksenlerine izdüşürüp güvenle ağırlıklandır. L2CS tek yüz yönü üretiyor, iki bağımsız ışın için ayrı göz çıktılı model gerekir. Kişiye özel küçük düzeltmeyi [FAZE](https://openaccess.thecvf.com/content_ICCV_2019/papers/Park_Few-Shot_Adaptive_Gaze_Estimation_ICCV_2019_paper.pdf) yaklaşımıyla ayrı deney olarak kıyasla. Cihaz geometrisi bilinmeyen uzaktan oturumlarda 2B kontrol grubunu koru.
+4. **Hız.** [DEC-62](dec-62-makine-bagimliligi.md) M4 Max MPS üzerinde her 10 karede aramayla 70,5 → 22,9 ms/kare ölçtü. Ara karelerde kutuyu yüz işaretleriyle güncellemeyi ve iz kaybında hemen yeniden aramayı sabit 10 kareyle karşılaştır. Kamera örneklerini atlama. Çözme, yüz, göz, eşleme ve filtre dahil toplam süreyi, P95 gecikmeyi ve kuyruk büyümesini ölç. 30 fps için ortalama bütçe 33,3 ms/kare. Merkezli beş karelik filtre canlıda iki kare ileriye bakar. Çevrimdışı toplu işlem süresini canlı gecikmeden ayır.
+5. **Doğrulama.** Aynı kişide eşzamanlı referans cihaz ve webcam, ortak zaman işaretleri, farklı günler, gözlük, ışık, farklı kamera ve baş hareketi. Kalibrasyon ve test hedeflerini ayır. Katılımcı bazında ayrılmış testte açısal hata medyanı ve P95, sabit hedefte ardışık örnek farklarının RMS'i, veri kaybı, 3×3 karışıklık matrisi ve STA yol farkını ölç. Güven aralıklarını katılımcı bazında hesapla. Referansla fark için kabul sınırını testten önce belirle. Ham ve filtrelenmiş sonuçları ayır.
+
+### SRS için cümle
+
+> In an exploratory replay of one participant’s recording, fitting a separate affine map per head pose using four corner targets increased correct 3×3 assignments from 15 to 28 of 48 held-out targets. Prospective validation is pending.
+
+### Kaynaklar
+
+- Kaduk, T., Goeke, C., Finger, H. ve König, P. (2024). [Webcam eye tracking close to laboratory standards: Comparing a new webcam-based system and the EyeLink 1000](https://doi.org/10.3758/s13428-023-02237-8). Behavior Research Methods, 56, 5002–5022. Webcam için genel hata 1,4°. DECODE ile ortak protokol yok.
+- Park, S., De Mello, S., Molchanov, P., Iqbal, U., Hilliges, O. ve Kautz, J. (2019). [Few-Shot Adaptive Gaze Estimation](https://openaccess.thecvf.com/content_ICCV_2019/papers/Park_Few-Shot_Adaptive_Gaze_Estimation_ICCV_2019_paper.pdf). ICCV.
+- Tobii AB. [Tobii Pro Fusion, Technical specifications](https://www.tobii.com/products/eye-trackers/screen-based/tobii-pro-fusion), erişim 12 Aralık 2026. İdeal koşullarda 0,3° doğruluk, ham 0,2° RMS hassasiyet, sürüme göre en çok 250 Hz.
+
+## 30 FPS deneyi — 12 Aralık 2026
+
+### Sonuç
+
+MediaPipe yüz ağından tek geçişte yüz kutusu, gözler ve poz çıkarıldı. L2CS-Net aynı karede bu kutuyu kullandı. Ek RetinaFace araması gerekmedi. Poz değiştiğinde ilk kalibrasyondan öğrenilen 3B ışın eşlemesine geçiş, aynı yüz kutusundaki sabit afin eşlemeye göre hareketli hedeflerde **8/64 → 23/64** kazandırdı. Sabit başta ikisi de **35/48**. Bu karşılaştırma yalnız yeni, geçmiş kareleri kullanan iki yöntem arasında. Eski çevrimdışı A yöntemi hareketli hedeflerde 20/64 idi.
+
+### Yöntem
+
+- [stream.py](../experiments/dec-115/stream.py) videoyu kare atlamadan sıralı çözer. FaceLandmarker IMAGE, 478 işaretin sınır kutusu, RGB 224×224 kırpma, L2CS paketi içinde 448×448 giriş, ResNet50 Gaze360, MPS. İrislerin iki ayrı konumu ve kapak açıklıkları kaydedilir. Ağ tek bakış yönü verir.
+- [L2CS-Net 4a0f978](https://github.com/edavalosanaya/L2CS-Net/tree/4a0f978d5b4c426a7d37022d8c927d6ea031dcb6/l2cs) yerel kaynak denetimi. model.py önce yaw sonra pitch döndürürken pipeline.py bunları pitch, yaw diye alıyor. Eski CSV şeması korundu. Üç kayıtta yatay hedef hareketini pitch sütunu izliyor. Yeni ışına girişte sıra çevrildi. İki açıyı da öğrenen A için sütun adları tek başına sorun oluşturmuyor. Eski C sonucu korunuyor.
+- [online.py](../experiments/dec-115/online.py) ilk dokuz hedefin her birinde medyan açı ve düzeltilmiş ışın kesişimi için ayrı afin harita kurar. Son beş örneğin medyanını kullanır. Takip kaybı veya 80 ms üzeri boşlukta geçmişi siler. Derinlik ilk kalibrasyon medyanından %15 veya yatay/dikey konum 3 cm üzerinde 500 ms boyunca değişirse ışın haritasına geçer. Bu eşikler aynı üç kayıt incelendikten sonra seçildi. Dört yeni hedef verilirse yerel açı haritasına geçer. Otomatik kalibrasyon çağrısı henüz yok.
+- [evaluate.py](../experiments/dec-115/evaluate.py) çevrimiçi ve çevrimdışı sonuçları ayrı hesaplar. İlk tur kalibrasyonuyla yetinir. 5 Aralık'taki ikinci kalibrasyon kullanılmaz. Ekran dışı ve kayıp tahminler isabet sayılmaz. Çevrimiçi hedef puanı ilk 500 ms sonrasındaki tahminlerin medyanıyla, kare puanı o aralıktaki tüm karelerle hesaplanır. Poz bayrağı pencerenin yarısından fazlasında açıksa hedef işaretlenir. Çevrimdışı puan DEC-84 fixation sürelerini kullanır, boşluklarda I-DT yeniden başlatılır.
+
+### Ölçümler
+
+Kayıtlar Mehmet, analiz Codex. MacBook Pro M4 Max dahili kamera 1920×1080, yaklaşık 30 Hz, macOS 27.2.1 (kayıt bilgisi), PyTorch 2.5.1, MediaPipe 0.10.21, OpenCV 4.11.0, Python 3.12. Kamera ve bilgisayar aynı. Üç dosyada 11.747 kare ve sıfır boş yüz kutusu. İlk 10 kare süre dağılımından çıkarıldı. Birim ms/kare.
+
+| Pilot | Kare | Çözme ve yüz ort. | Açıya kadar ort. | P95 | 33,33 ms üstü | Maks. |
+|---|---:|---:|---:|---:|---:|---:|
+| 5 Aralık 16-26-22 | 2133 | 8,71 | 26,04 | 27,97 | %0,19 | 84,21 |
+| 5 Aralık 18-12-48 | 2131 | 8,66 | 25,63 | 27,81 | %0,19 | 59,62 |
+| 9 Aralık 17-14-51 | 7483 | 8,73 | 25,83 | 27,87 | %0,32 | 93,80 |
+
+İlk geçiş yalnız açıya kadardı. 5 Aralık 16-26-22 dosyasında poz bayrağı ve tek afin harita dahil tekrar 25,62 ms ortalama, 27,88 ms P95 verdi.
+
+**Son hız testi, 9 Aralık videosu.** Çözmeden poz kontrolü, iki eşleme, geçmiş filtresi ve 3×3 hücre kararına kadar 7483 kare işledi. İlk 10 kare hariç ortalama 26,33 ms, P95 28,17 ms, P99 30,88 ms, en yüksek 109,19 ms. 7473 karenin 51'i (%0,68) 33,3 ms'yi aştı. 30 Hz sabit gelişle tek işçi kuyruk simülasyonu P95 28,61 ms. Çözme ve yüz bölümü ortalama 8,87 ms. Kaydedilen koordinatlar, hücre ve poz bayrağı 7483 karede CSV'den tekrar hesaplanıp eşleşti. Süreler fixation gruplamasını içermiyor.
+
+| Çevrimiçi karşılaştırma | Sabit hedef | Değişen poz | Değişen poz, kare | Dışarıda hedef | Medyan mutlak x/y hatası, hareketli (%) |
+|---|---:|---:|---:|---:|---:|
+| Sabit harita | 35/48 | 8/64 | 406/2880 | 27 | 14,19 / 28,80 |
+| Pozla geçiş | 35/48 | 23/64 | 1037/2880 | 18 | 7,09 / 12,57 |
+
+Poz göstergesi sabit 0/48, hareketli 64/64 hedefte açık. Bunlar dört pozdan gelen pencereler, 64 bağımsız hareket yok. Sabit kare isabetleri sırasıyla 502/720, 441/721 ve 603/721.
+
+| Çevrimdışı, hareketli 64 hedef | A | Eski C | Eksen düzeltmesi | Yalnız derinlik |
+|---|---:|---:|---:|---:|
+| Eski RetinaFace CSV | 20 | 15 | 22 | 27 |
+| Yeni MediaPipe kırpması | 14 | 18 | 24 | 14 |
+
+- Yalnız derinlik kazancı kırpmaya bağlı. MediaPipe ile göz açıklığına göre ağırlıklı iris ofsetleri 12/64, bunlarla A'nın eşit ağırlıklı ortalaması 18/64. İki gözün açıklığı da kalibrasyon medyanlarının %60'ından düşükken kare elemek 216 kareyi çıkardı, eksen düzeltmesi 24/64 kaldı. Bunlar varsayılan yapılmadı.
+- Yeni kırpma, geriye dönük köşe deneyinde aynı 48 hedefte A 10, yalnız kayma düzeltmesi 15, yerel afin 30 isabet verdi. Yerel afin medyan hatası %4,25 / %7,68. Dört köşe daha sonra gösterilmiş olabildiğinden bu sonuç çevrimiçi tabloya dahil edilmedi.
+
+### Sınırlamalar
+
+Kayıt tekrarında kamera pozlama, tarayıcı, ağ, canlı görüşme yükü ve disk çıktısı süreye dahil değil. Beş örneklik geçmiş filtresinin hareketi yansıtma gecikmesi işlem süresinden ayrı. Her karenin bütçeyi tutturduğu gösterilmedi. Gözleri tam görememek yüz kaybı sayılmıyor. Tek kişi, gözlük yansıması, yaklaşık 68° görüş açısı ve sabit iris çapı. Fiziksel ekran pozu ve kamera distorsiyonu ölçülmedi. Endüstriyel cihazla eşzamanlı referans yok.
+
+### Todo — yeni kayıt için karar
+
+[Dört nokta testi](../experiments/dec-39/pilot.html) ilk turdan sonra her pozda önce %10/%90 köşelerini sonra farklı konumlardaki 16 hedefi gösterir. İlk dört hedef test puanından hariçtir. Birincil karşılaştırma 64 hedefte aynı çevrimiçi yöntem, yerel kalibrasyon açık ve kapalı. Devam ölçütü önerisi en az 6 ek isabet, iki eksende daha düşük medyan hata ve 33,33 ms altında P95. Yeni kişide ayrıca doğrulanmalı.
+
+```sh
+# From the repository root, using the existing DEC-45 environment on Apple Silicon.
+experiments/dec-45/.venv/bin/python experiments/dec-115/stream.py experiments/dec-39/rec/*webm
+experiments/dec-45/.venv/bin/python experiments/dec-115/evaluate.py --method mesh experiments/dec-39/rec/*webm
+# Add --blink to evaluate.py for the eyelid filter. Original comparison needs legacy gaze and head CSVs.
+```
+
+### SRS için cümle
+
+> During sequential replay of three recordings from one participant, the 95th percentile of processing time from video decoding to gaze angles was below 28 ms on an Apple M4 Max. Live camera latency and cross-participant accuracy remain unverified.

@@ -69,7 +69,8 @@
   </div>
   <label for="mode">Mod</label>
   <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
-    <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option></select>
+    <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option>
+    <option value="anchors">Dört nokta testi (~5 dk) — her yönergeden sonra pozunu koru ve noktaları izle</option></select>
   <label for="note">Not (kamera konumu, ekran ölçeği vb.)</label><input id="note">
   <button id="camBtn">1. Kamerayı aç</button>
   <video id="preview" autoplay muted playsinline></video>
@@ -120,12 +121,17 @@ let onSpace = null;
 function waitSpace() { return new Promise(r => { onSpace = r; }); }
 const now = () => performance.now() - t0;
 
-function headSchedule() {
+function headSchedule(withAnchors = false) {
   const s = [];
   HEAD_ROUNDS.forEach((step, index) => {
     const r = index + 1;
     if (step.text) s.push({ round: r, set: "instr", move: step.move, text: step.text });
     if (r === 1) CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1], move: step.move }));
+    // Separate calibration from evaluation in both time and screen position.
+    if (withAnchors && r > 1) {
+      const corners = [[0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9]];
+      corners.forEach(([fx, fy], idx) => s.push({ round: r, set: "anchor", idx, fx, fy, move: step.move }));
+    }
     shuffled(EVAL.map((p, i) => ({ p, i })), SEED + r)
       .forEach(({ p, i }) => s.push({ round: r, set: "eval", idx: i, fx: p[0], fy: p[1], move: step.move }));
   });
@@ -139,6 +145,7 @@ function beep() {
 }
 
 function schedule() {
+  if ($("mode").value === "anchors") return headSchedule(true);
   if ($("mode").value === "head") return headSchedule();
   const s = [];
   for (let r = 1; r <= ROUNDS; r++) {
