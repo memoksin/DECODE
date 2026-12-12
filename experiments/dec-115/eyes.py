@@ -97,7 +97,7 @@ def process(video, landmarker, pose, gaze):
 
 
 @contextmanager
-def models():
+def models(with_rotation=False):
     """Load the face landmarker and both Intel networks for local CPU inference."""
     import openvino as ov
     from mediapipe.tasks import python as mp_python
@@ -112,6 +112,7 @@ def models():
         base_options=mp_python.BaseOptions(model_asset_path=str(head.DEC45 / "models" / "face_landmarker.task")),
         running_mode=vision.RunningMode.IMAGE,
         num_faces=1,
+        output_facial_transformation_matrixes=with_rotation,
     )
     with vision.FaceLandmarker.create_from_options(options) as landmarker:
         yield landmarker, pose, gaze

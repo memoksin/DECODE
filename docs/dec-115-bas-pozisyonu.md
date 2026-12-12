@@ -1573,3 +1573,39 @@ Keşif ön planı. Önceki 1080p paired kaydının ikinci dokuzlu kalibrasyonu. 
 - Baş koordinatları. Ağda baş açısı sıfır, çıkış yönünü MediaPipe dönüşüyle kamera koordinatlarına geri al. İki dokuzluda da sola bakarken Intel x pozitif, aşağı bakarken y negatif, ön yönde z negatif. Kamera görüntüsü aynalanmamış. MediaPipe sağ, yukarı, kameraya doğru pozitif. Dönüşün iki yanında z işaretini ters çevir. Bu deneysel eksen varsayımıdır.
 
 Kontrolün eş hedeflerde mutlak kayma medyanını iki eksende de ≥%50 düşürme, Intel tekil doğru süresinde ≥3 puan artış ve tekil yakın/uzak tam dönüşlerde kayıp olmaması mekanizma ölçütü. Kullanım için ayrıca L2CS ile eşit ortalama L2CS'yi ≥3 puan geçmeli, isabet, çift ve yakın/uzak tam dönüşler düşmemeli. İkinci kol için referans pozda birim dönüş, bilinen yapay yaw ve ters dönüş sayısal kontrolü yapılacak. İlk kayıt kararı sonrası farklı protokoller ayrı. Tüm eski EOTT kişileri artık önceden görülmüş kabul edilir, yeni bağımsızlık iddiası yok.
+
+### Sonuç
+
+29b5c9c planı geçmedi. Görüntüyü hizalayıp baş açısını olduğu gibi vermek, L2CS ile birleşimde 11/12 tam dönüş çözdü. İki eksendeki kayma büyüdü ve birleşim uzun hedeflerde L2CS'yi geçemedi. Yönü geri döndürme kolunda geç dokuz hedefin tamamı kaçtı.
+
+### Ölçümler
+
+12 Aralık, Mehmet paired 15-03-26, Codex. Aynı 1080p kayıt, M4 Max CPU ve OpenVINO ortamı. [frontal.py](../experiments/dec-115/frontal.py) rec/*15-03-26-mesh*.csv, tekrar --score-only. 3692 kare. Ham Intel kontrolü tüm karelerde arşivle 0,00001 toleransta eşleşti. Üç kol için çıkarım 46,25 s (kayıt dakikası başına 22,55 s), komut toplamı 46,70 s. Kayma eşleşmiş hedeflerin konum farkının medyanı, ekran yüzdesi. Birleşimler L2CS sabitleme sınırlarında.
+
+| Tahmin | Kayma x / y % | Doğru süre % | İsabet /18 | Çift /16 | Geçiş | Yakın / uzak |
+|---|---|---:|---:|---:|---:|---|
+| L2CS | +5,28 / +1,42 | 74,89 | 14 | 10 | 5 | 2 / 3 |
+| Intel | −14,27 / +25,33 | 30,69 | 6 | 2 | 1 | 1 / 1 |
+| Görüntü hizalı | −14,78 / +28,02 | 34,85 | 7 | 3 | 3 | 1 / 1 |
+| Yön döndürülmüş | −16,00 / +50,79 | 23,23 | 4 | 1 | 3 | 0 / 0 |
+| L2CS + Intel | −3,84 / +13,55 | 65,91 | 12 | 6 | 5 | 4 / 5 |
+| L2CS + hizalı | −3,64 / +15,96 | 72,64 | 13 | 7 | 4 | 5 / 6 |
+| L2CS + döndürülmüş | −1,76 / +28,90 | 41,64 | 9 | 5 | 5 | 0 / 1 |
+
+### Sınırlamalar
+
+Tek oturum, sabit hedefler, modelin eğitim dağılımına uygunluğu bilinmeyen perspektif düzeltmesi. Merkezler düzlemde, gerçek göz yüzeyi eğri. Geometrik kayma ve kişinin gerçekten baktığı konum ayrı ölçülmedi. 11/12 gözlenen geliştirme sonucu, yeni kişiye genellenemez.
+
+### Todo · iki ağın göreli hareketini ayırma
+
+Son üç pilotta dört 60 cm blok (depth, drift 1/2, paired). Her blok kendi dokuzlu kalibrasyonunu kullanır. L2CS konumu F, görüntü hizalı güncel baş pozlu Intel konumu E. Üç kol F, (F+E)/2 ve F + ((E−F) − medyan(E−F))/2. Medyan iki eksende ayrı, merkezli ±1000 ms, 80 ms üstü boşluk ve iz kaybında kes. Test hedefi, blok zamanı ve hücre bilgisi düzeltme girdisi değil. L2CS I-DT sınırları sabit. Amaç uzun konum sapmasını eklemeden kısa göz hareketi bilgisini korumak. Her yeni kolu F ile karşılaştır. Eşit blok ağırlıklı uzun doğru süre kaybı ≤1 puan, tek blokta ≤3 puan kayıp, toplam isabet ve çift düşmemeli. Her dönüş türünün toplamı düşmemeli ve toplamda en az üç ek tam dizi, en az iki blokta artış. Kontrolün sıfır kaldığı bloklar dahil. Tümünün sağlanması gerekli. Sonuç sürerse daha büyük veri setinde ayrı kontrol et.
+
+### SRS için cümle
+
+> Eye-plane normalization combined with the face model recovered 11 of 12 return sequences in one pilot, but reduced long-target dwell accuracy and did not correct positional drift.
+
+### Kaynaklar
+
+- Google AI Edge. [MediaPipe Face Mesh, Face Geometry](https://github.com/google-ai-edge/mediapipe/wiki/MediaPipe-Face-Mesh), metrik kamera eksenleri, erişim 12 Aralık 2026.
+- OpenCV contributors. [Image warping implementation](https://github.com/opencv/opencv/blob/5.x/modules/imgproc/src/imgwarp.cpp), ters örnekleme yönü, erişim 12 Aralık 2026. Yerel sürüm OpenCV 4.11.0.86.
+- Intel Open Model Zoo, yukarıdaki gaze-estimation-adas-0002 ve baş pozu dokümanları.
