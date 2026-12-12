@@ -600,3 +600,13 @@ Tek kişi, aynı geliştirme kayıtları. Kutunun genişliği ve iki derinlik he
 ### SRS için cümle
 
 > Averaging reflected and original gaze estimates improved displaced target accuracy by 4.21 percentage points across four development sessions but lost five of 73 first-round hits.
+
+## 12 Aralık 2026 · Baş dönüşüne göre kişisel yatay açı düzeltmesi
+
+### Yöntem
+
+Sonuç öncesi plan. 02-04-32 kaydında yalnız ilk dokuz kalibrasyon ve sağa dönüşteki dört anchor kullanılacak. Her köşede düz poz ışınının yatay kesişimi X olsun. Dönük pozda göz x ve z ile aynı X için beklenen açı atan2(x−X,z). Gözlenen yatay açıdan bu değeri çıkar. Dört farkın medyanını medyan baş dönüşüne böl. Başka oturumda ilk dokuz kalibrasyonun medyan baş açısına göre sağ dönüşle çarp, eğitim açısında doyur ve yatay açıdan çıkar. Sola ekstrapolasyon yok. Başlangıç haritaları, full poz seçimi ve ham açılardan merkezli beş kare I-DT sabit.
+
+Ana geliştirme testi ayrı üç kayıtta (09.12, 02-39-09, 03-23-32) tüm sağ dönüş turları, karışık tur dahil. Doğru süre farkı oturum başına eşit ağırlıkla ≥3 yüzde puan, en az iki oturumda artış, toplam isabette düşüş yok, toplam fazladan geçiş en çok iki. Beş ayrı kayıtta ilk tur doğru süresi ortalaması en çok 1 puan düşebilir. Eğitim oturumu sonuçlara girmez. Test etiketleri sadece puanlama için.
+
+Ayrı, ileriye dönük deneyde aynı yöntem her iki yönde tek oturumda uygulanacak. İlk dokuz hedef, sonra her yön için merkezde iki ölçüm. Yeni konumlarda düz, sol, sağ dokuzar test hedefi. İki dönüşün her birinde doğru süre artsın, birleşik artış ≥3 puan, toplam dönüş isabeti düşmesin ve geçiş en çok iki artsın, düz kayıp ≤1 puan. Bu, oturumlar arası aktarımdan ayrı bir hipotez. İki yön için de en az 5° kalibrasyon dönüşü şart.
