@@ -769,3 +769,32 @@ Yalnız dikey değişim ilk üç hareketli kayıtta yoğunlaşıyor. 04-34'te po
 ### Yöntem
 
 Üçüncü keşif planı. Full ve yalnız dikey ile ayrı ayrı karşılaştır. Ham I-DT sınırları sabit. Arası en çok 80 ms, veri kaybı olmayan ve sabitleme açı medyanlarının grup içi toplam yayılımı en çok 3° olan komşu ekran içi parçaları soldan sağa grupla. Karar tüm grup karelerinin medyanından. Zaman boşluklarına süre ekleme. Ekran dışını değiştirme. Süre ve isabet eşikleri d5790d9 ile aynı, kontrol orijinal full. Ayrıca aynı turda farklı hücreli ardışık iki hedefin ikisinde de doğru baskın hücre sayısı düşmemeli (sabit ve hareketli ayrı). Sentetik 30 Hz, 6° dört karelik dönüş korunmalı. Grup kararı ham merkezli beş kare yerine geçmez. 3° altındaki gerçek hareketi gizleme riski ayrıca gösterilecek.
+
+### Sonuç
+
+Geliştirme eşiğini yalnız dikey düzeltme ile komşu sabitleme kararının birleşimi geçti. Beş hareketli kaydın beşinde artış. Sabit kayıtlarda ortalama +2,15 puan, birinde −2,03 puan. Yeni bağımsız oturum gerekli. Varsayılan sistem henüz değişmedi.
+
+### Ölçümler
+
+12 Aralık, aynı Mehmet kayıtları, Codex. [grouping.py](../experiments/dec-115/grouping.py), ca581f7 planı ve aynı yedi iz. Dizilim doğru süre %, hedef içi geçiş, isabet, ardışık çift isabeti. Tüm kollarda sabitleme zamanları ve ekran dışı işaretleri birebir kontrol edildi (aynı izdüşümde gruplama öncesi ve sonrası).
+
+| Yöntem | Sabit /98, çift /83 | Hareketli /282, çift /245 |
+|---|---|---|
+| Full | 73,26 · 38 · 74 · 47 | 39,10 · 135 · 122 · 59 |
+| Full ve grup | 75,41 · 16 · 79 · 53 | 40,10 · 78 · 124 · 60 |
+| Dikey | 73,26 · 38 · 74 · 47 | 45,67 · 152 · 141 · 76 |
+| Dikey ve grup | 75,41 · 16 · 79 · 53 | 47,05 · 91 · 147 · 85 |
+
+Hareketli full → birleşim. 09.12 %33,87 → 41,26, 02-04 %34,12 → 52,05, 02-39 %30,10 → 39,78, 03-23 %37,94 → 40,43, 04-34 %59,47 → 61,73. İlk üç aynı hedefli kayıt hariç iki oturum ortalama +2,37 puan. 30 Hz dört kare 6° dönüş korundu. 2° sınır geçişine ait önceden ayrılmış üç sabitleme ise tek hücreye atandı.
+
+### Sınırlamalar
+
+Ardışık hedef isabeti gerçek sakkadın yakalandığını kanıtlamaz. Grup kararı komşu hücreler arasındaki küçük ama gerçek hareketleri silebilir. Zaman kazancının çoğu ilk üç kayıtta, daha önce incelenen tek kişi. Son iki kayıt da geliştirme verisi.
+
+### Todo
+
+- Önce mevcut her uygun hücre çiftinin iki hedefinden kararlı kare kesitleri kullanarak yapay A-B-A dizisi kur. Her turda ardışık ve hücreleri farklı hedefler, A için 15'er kare, B için ortadan 4, 8 ve 15 kare, 30 Hz. Başarı üç pencerede de doğru baskın hücre. Dikey düzeltme ile grup öncesi ve sonrası eşleştir. Gerçek kayıt doğrulaması ayrı.
+
+### SRS için cümle
+
+> Vertical correction with adjacent fixation grouping raised mean correct dwell time from 39.10% to 47.05% during displaced poses across five development recordings of one participant.
