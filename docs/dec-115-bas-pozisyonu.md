@@ -232,3 +232,69 @@ Tek kişi, tek oturum. [guard.py](../experiments/dec-115/guard.py) sonuçları g
 ### SRS için cümle
 
 > In one prospective replay, four-point recalibration improved target accuracy from 22/64 to 24/64 after head movement, below the six-target threshold. Processing time from decoding to cell assignment was 27.99 ms at the 95th percentile.
+
+## Oturumlar arası kişisel model ve uzak mesafe — 12 Aralık 2026
+
+### Sonuç
+
+**Bir hareketli kayıttan diğerine geçişte 45/128 → 83/128 doğru hedef** (%35,2 → %64,8). Aynı kişide, iki günün kayıtları sırayla test ve eğitim için ayrıldı. Sadece 9 Aralık'tan 12 Aralık'a yön gerçek zaman sırasını izliyor. 12 Aralık'ta 22/64 → 42/64. Bu bir keşif deneyi. Yeni kullanıcıya veya önceden hiç görmediğimiz bir kayda genelleme henüz ölçülmedi.
+
+### Yöntem
+
+Mehmet'in 5 Aralık'taki iki sabit ve 9, 12 Aralık'taki iki hareketli kaydı. Analiz Codex, Apple M4 Max, macOS 27.2.1, dahili 1920×1080 kamera, yaklaşık 30 Hz. Model ve bağımlılıklar yukarıdaki 30 FPS deneyiyle aynı. Kayıtlar ve ara CSV'ler yerel.
+
+1. [crops.py](../experiments/dec-115/crops.py) her hedefin kullanılabilir penceresini beşe ayırıp her parçanın ortasına en yakın kareyi aldı. 1310 eşleşmiş karede mevcut kutu, yalnız üstten %10 genişletme ve her yönden %10 genişletme karşılaştırıldı. İlk dokuz hedefle her kırpmaya ayrı afin ışın haritası kuruldu. Orijinal açılar kayıtlı mesh CSV ile eşleşti.
+2. [transfer.py](../experiments/dec-115/transfer.py) ilk dokuz hedefe göre merkezlenmiş 14 özellik kullandı. Düzeltilmiş ışın kesişimi (2), L2CS açıları (2), iki gözün ortalama iris ofseti (2), baş açıları (3), göz orta noktası (3), iki gözün ayrı kapak açıklıkları (2). Eğitimde bir hedef bir satır, her sütun kendi standart sapmasına bölündü. Ridge cezası 10. Eğitim oturumunun hedef etiketleri kullanılır. Test oturumundan sadece ilk dokuz kalibrasyon noktası sabit terimi ayarlar. Sonraki dört noktalı kalibrasyonlar kullanılmaz.
+3. [stream.py](../experiments/dec-115/stream.py) içindeki isteğe bağlı `--train` ile değişim bayrağı kapalıyken eski harita, açıkken son beş tahminin medyanı kullanılır. Boş kare veya 80 ms üzeri aralık geçmişi temizler. İki yöntem de aynı poz bayrağını kullanır.
+
+### Ölçümler
+
+**Kırpma.** Uzaklaşırken medyan yüz genişliği ve tahmini iris çapı 9 Aralık'ta 328 → 248 px ve 27,8 → 20,0 px, 12 Aralık'ta 301 → 209,5 px ve 25,3 → 16,8 px. Uzakta orijinal / üst / geniş isabeti sırasıyla 6 / 6 / 4 ve 5 / 7 / 4 (16'da). Hareketli dört poz toplamında aynı sıra 23 / 26 / 13 ve 22 / 28 / 28 (64'te). Üst genişletme araştırılabilir. Tüm yönlere genişletme tutarsız. Seyrek örnekleme bu deneyi canlı zaman serisinden ayırıyor. İris çapı ile hatanın beraber değişmesi nedensellik göstermiyor.
+
+**Kare kare hız doğrulaması.** 12 Aralık'ta 10.965 karelik dosya diğer üç kayıtla öğrenilen katsayılarla yeniden işlendi. Giriş açıları, poz bayrakları ve ekran çıktıları önceden kaydedilmiş mesh verisinden hesaplananlarla eşleşti. 39/64 doğru hedef, 1536/2884 doğru kare. Video çözme, yüz, göz, kişisel model ve hücre seçimi dahil ilk 10 kare hariç ortalama 26,06 ms, P95 27,83 ms, P99 28,85 ms, maksimum 75,12 ms. 32/10.955 kare 33,3 ms'yi aştı. İlk kare 176,93 ms. Kamera, disk çıktısı, model yükleme, eğitim ve görüşme yükü dahil değil. 42/64 sonucundaki tek eğitim kaydı için ayrı süre ölçülmedi.
+
+**Eğitim seçimi.** Test kaydı her satırda tamamen ayrı tutuldu. Hareketli pozlar, 64'er hedef.
+
+| Eğitim ve poz değişiminde kullanılan yöntem | 9 Aralık test | 12 Aralık test |
+|---|---:|---:|
+| Kontrol, aynı oturumun 3B haritası | 23 | 22 |
+| Diğer üç kayıt, 14 özellik | 37 | 39 |
+| Diğer hareketli kaydın 9 başlangıç + 20 köşe hedefi | 39 | 37 |
+| Diğer hareketli kaydın 9 başlangıç + 40 kenar/köşe hedefi | 42 | 39 |
+| Diğer hareketli kaydın tüm 89 hedefi | 41 | 42 |
+| Aynı 89 hedeflik kümeden puanlanan konum da çıkarılınca | 40 | 42 |
+
+Son satırda her konum için yeniden eğitim yapıldı. Test etiketi sadece katlamayı belirledi. Yalnız diğer hareketli kaydın sabit ilk turuyla eğitim ayrı kontrolde 0/64 ve 2/64 verdi. Bu yüzden eğitim komutu en az bir çok pozlu protokol arıyor. Bu kontrol gerçekten hareket edildiğini doğrulamaz.
+
+**Tek hareketli eğitim kaydı ve 14 özellik**, karşılaştırma kontrol → yeni.
+
+| Ölçüt | 9 Aralık | 12 Aralık |
+|---|---:|---:|
+| Uzak poz isabeti | 6 → 10 / 16 | 5 → 9 / 16 |
+| Hareketli kare isabeti | 1037 → 1799 / 2880 | 994 → 1691 / 2884 |
+| İlk kullanılabilir 200 ms'de hedef isabeti | 24 → 43 / 64 | 23 → 33 / 64 |
+| Hareketli medyan mutlak x/y hatası (%) | 7,09 / 12,57 → 5,49 / 9,94 | 6,72 / 15,79 → 4,46 / 8,57 |
+| Ekran dışına düşen hedef | 18 → 4 | 20 → 8 |
+| Uzak poz medyan mutlak x/y hatası (%) | 6,73 / 12,40 → 7,69 / 13,62 | 3,61 / 20,26 → 11,07 / 12,45 |
+
+Uzak pozda hücre sayısı artarken yatay hata iki günde de büyüdü. 9 Aralık'ta dikey hata da büyüdü. Uzak mesafe sorunu çözülmedi. Ekran dışına bakma pencerelerinde kontrol 0/957 kareyi içeride saydı, yeni yöntem 4/957. Dördü de 9 Aralık'ın yönergeye tam uyulmayan sola bakma penceresinde. Dört kayıtta sabit hedeflerde poz bayrağı kapalı kaldı, kontrolle aynı 48/64.
+
+### Sınırlamalar
+
+Dört kayıt da aynı gözlüklü kişiden. Yöntem, ceza ve eğitim alt kümeleri bu veriler incelenirken denendi. İki hareketli kayıt arasında çapraz kontrol yapılması bağımsız doğrulama sağlamaz. Birbirini izleyen kareler bağımsız gözlem sayılmaz. Eğitim için önceki oturumda bilinen hedefler gerekiyor. Gerçek kod okuma sırasında bu etiketler yok. Kişiye özel ağırlıklar başka bir kişiye aktarılmamalı.
+
+### Todo
+
+- Yeni bağımsız baş hareketi kaydında yalnız 9 ve 12 Aralık hareketli oturumlarından öğrenilen 14 özelliği ve sabit 10 cezayı dene. Başlangıçtaki dokuz hedef yeterli. Oturum ortasında yeni etiket gerekmez. Kontrole göre en az 6/64 ek isabet, iki eksende daha düşük hata ve P95 < 33,33 ms ara hedefleri korunsun. Uzak poz x/y ayrıca raporlansın.
+- Tekrar için DEC-45 Python ortamında repo kökünden aşağıdaki komutlar kullanılır. Önce her videonun mesh CSV'si hazırlanmış olmalı.
+
+```sh
+python experiments/dec-115/crops.py experiments/dec-39/rec/*webm
+python experiments/dec-115/transfer.py --ablate experiments/dec-39/rec/*webm
+python experiments/dec-115/transfer.py --spatial experiments/dec-39/rec/*09T*webm experiments/dec-39/rec/*12-12T*webm
+python experiments/dec-115/stream.py experiments/dec-39/rec/*12-12T*webm --train experiments/dec-39/rec/*05T*webm experiments/dec-39/rec/*09T*webm
+```
+
+### SRS için cümle
+
+> In an exploratory two-session comparison for one participant, a pose-triggered personal regression model improved 3×3 target accuracy after head movements from 45/128 to 83/128. Horizontal error at the farthest pose increased in both sessions.

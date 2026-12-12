@@ -10,6 +10,7 @@ import compare
 import head
 import numpy as np
 import online
+import transfer
 
 sys.path.insert(0, str(head.HERE.parent / "dec-62"))
 import face_search
@@ -80,14 +81,16 @@ def mesh_features(landmarker, frame):
     return box, [*geometry, *left, *right]
 
 
-def replay(video, pipe, landmarker, limit, method):
+def replay(video, pipe, landmarker, limit, method, weights=None):
     """Time decode through the causal AOI estimate and pose flag. Exclude file writing and model startup."""
     import cv2
 
     capture = cv2.VideoCapture(str(video))
     search = face_search.FaceSearch(pipe.detector, "reuse-10")
     events = compare.dec39.load_meta(video)["events"]
-    tracker = online.Adaptive(events)
+    initial = [event for event in events if event["set"] == "calib" and event["round"] == 1]
+    tracker = online.Adaptive(events if weights is None else initial)
+    personal = transfer.Personal(initial, weights) if weights is not None else None
     rows = []
     try:
         while not limit or len(rows) < limit:
@@ -106,6 +109,9 @@ def replay(video, pipe, landmarker, limit, method):
             pitch, yaw = face_search.gaze_from_box(pipe, frame, box) if box else ("", "")
             eye = (np.array(features[:3]) + features[3:6]) / 2 if features else None
             position, changed = tracker.update(round(stamp - first, 1), yaw, pitch, eye)
+            if personal is not None:
+                row = np.array([stamp - first, yaw, pitch, 0, 0, *features]) if features else None
+                position = personal.update(round(stamp - first, 1), row, changed, position)
             end = time.perf_counter()
             features = (features or [""] * 15) + list(position or ("", "", "")) + [int(changed)]
             rows.append(
@@ -174,6 +180,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("videos", nargs="*", type=Path)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--train", nargs="+", type=Path, help="Other mesh pilot sessions for the pose switch")
     parser.add_argument("--frames", type=int, default=0)
     parser.add_argument("--method", choices=["mesh", "reuse"], default="mesh")
     args = parser.parse_args()
@@ -182,6 +189,12 @@ def main():
     if not args.videos:
         parser.error("Provide pilot videos")
 
+    weights = None
+    if args.train:
+        names = {video.stem for video in args.train}
+        if args.method != "mesh" or len(names) != len(args.train) or any(v.stem in names for v in args.videos):
+            parser.error("Use separate mesh training and replay sessions")
+        weights = transfer.fit_sessions([transfer.session(video) for video in args.train], slice(None))
     import torch
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision
@@ -197,7 +210,11 @@ def main():
     )
     with vision.FaceLandmarker.create_from_options(options) as landmarker, torch.inference_mode():
         for video in args.videos:
-            save(video, replay(video, pipe, landmarker, args.frames, args.method), args.method)
+            save(
+                video,
+                replay(video, pipe, landmarker, args.frames, args.method, weights),
+                "personal" if args.train else args.method,
+            )
 
 
 if __name__ == "__main__":
