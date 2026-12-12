@@ -1404,3 +1404,13 @@ Tek kişi. Ardışık çift örneğinde kutu tamamen sabitken gerçek dizide be�
 ### SRS için cümle
 
 > Stabilizing the input crop reduced median steps but lost one large return and failed to preserve target accuracy across sessions.
+
+## 12 Aralık 2026 · Tıklama kalibrasyonu ve iki gözlü ağ ön planı
+
+### Yöntem
+
+Keşif. Puanları daha önce görülmüş 16 EOTT kişisinin tamamı artık geliştirme verisi. Önceki bitiş hizalamasıyla değerlendirilebilen 13 kişide aynı kontrol, ekran sınırları ve referans paydası. Diğer 35 kişi kullanılmayacak. İlk görevde tıklamadan önceki 200 ms, son görevde 5 kare merkezli ekran medyanı. Test referansı hiçbir haritaya girmiyor.
+
+1. Kalibrasyon tanısı. İlk videodaki eş zamanlı Tobii ile sadece kalibrasyon etiketlerini değiştir. Her hücrede geçerli eşleşmelerin medyanı, hiç yoksa aynı tıklama etiketi. L2CS ve kare seçimi aynı. Testte +3 puan ve ekran köşegenine bölünmüş medyan hata ortalamasında azalma varsa etiket uyuşmazlığına öncelik ver. Referans cihaz isteyen bu kol ürüne girmeyecek.
+2. Yeni görüntü modeli. Intel Open Model Zoo gaze-estimation-adas-0002 ve head-pose-estimation-adas-0001, MediaPipe göz köşeleri, 1,8 göz genişliğinde kare kutular. Yönün normalize x,y bileşenlerinden dokuz tıklamaya ayrı afin harita. L2CS ile tek başına ve iki tahminin eşit ekran ortalamasıyla karşılaştır. Eksik göz tahmini yanlış. Her kol için en az +3 puan, kişilerin yarısından fazlasında artış, normalize medyan hata ortalamasında en az %5 göreli düşüş, kapsamada en çok 1 puan kayıp. Başlangıç saatiyle final hizalamasında değişim ayrıca gösterilecek. Test kişileriyle katsayı taraması yapılmayacak.
+3. Ayrı 1080p tanısı. Paired son oturum, ikinci dokuzlu, iki ağ için aynı doğrudan açı haritası türü. Her modelin ham açılarından I-DT. Uzun doğru sürede ≥3 puan, isabette ve iki dönüş türünde kayıp olmaması. Bir kişinin sonucu EOTT kararı yerine geçmez.
