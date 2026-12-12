@@ -1818,3 +1818,53 @@ Ek ölçümler: uzun hedeflerde medyan ve P95 konum hatası (ekran %), kare adı
 [kkeott.py](../experiments/dec-115/kkeott.py). Aynı 31 puanlanabilir kişi, bitiş hizalaması, ±25 ms Tobii eşleşmesi. Kalibrasyon ilk görevde her hücrenin son tıklamasından 100 ms önceki yüzlü tek kare (external.py'nin 200 ms penceresinin ortası). EOTT fiziksel ekran boyutu kaydetmediği için demo ile aynı nominal 0,2646 mm/px. Tahminler L2CS kollarıyla aynı merkezli 5 kare medyanından geçer. Karşılaştırma aynı kişide L2CS ve eşit medyan ortalaması.
 
 **Karar kuralı (gaze-nc ve m91c ayrı ayrı):** Kişi ortalamasında 3×3 hücre uyumu eşit ortalamadan ≥ 5 puan yüksek, 31 kişinin yarısından fazlasında artış, normalize medyan hata düşük ve kapsama kaybı ≤ 2 puan. Panel yarım hücre oranları (DEC-87 A ve B) ikincil sonuç. EOTT'nin tamamı önceden görüldü; sonuç geliştirme verisidir, bağımsız doğrulama değildir. Model EOTT ile eğitilmedi (model kartında yok).
+
+## 13 Aralık 2026 · kkrausse gaze pilot sonucu (dört 60 cm blok)
+
+### Sonuç
+
+İki model de önceden yazılan karar kuralını geçti. L2CS sınırlarıyla uzun doğru süre dört blok ortalamasında %69,0'dan gaze-nc ile %94,0'a, m91c ile %93,5'e çıktı; her blokta artış var. Tam dönüş 38/48 (gaze-nc) ve 31/48 (m91c), önceki en iyi birleşim 30/48. Konum hatası medyanı 38,7 mm'den 17,8 mm'ye (gaze-nc) indi. Tek kişi, geliştirme verisi; endüstriyel göz izleyici düzeyi iddiası yok, eşzamanlı referans yok.
+
+### Yöntem
+
+Ön plan yukarıda (12 Aralık). [kkscore.py](../experiments/dec-115/kkscore.py), girdiler `rec/pilot-2026-12-12T14-08-01-mesh-4550.csv`, `…T14-35-31-mesh-5096.csv`, `…T15-03-26-mesh-3692.csv` ve aynı kayıtların `-kk-gaze-nc.csv`, `-kk-gaze.csv` çıktıları ([kkgaze.py](../experiments/dec-115/kkgaze.py)). Ayar veya tarama yapılmadı. Kaydeden: Mehmet (12 Aralık), analiz: agent (13 Aralık).
+
+### Ölçümler
+
+| Kol | Kapsama % | Uzun doğru süre % (blok ort.) | Bloklar | Değişim | İsabet | Çift | Yakın/uzak dönüş | Hata medyan / P95 mm | Ekran dışı % | Titreme mm |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L2CS | 95,2 | 69,0 | 41,8 / 68,8 / 90,7 / 74,9 | 21 | 34 | 22 | 2 / 7 | 38,7 / 71,0 | 3,65 | 9,3 |
+| gaze-nc (L2CS sınırları) | 98,5 | 94,0 | 87,8 / 97,0 / 99,9 / 91,4 | 12 | 43 | 38 | 17 / 21 | 17,8 / 37,6 | 0 | 3,8 |
+| gaze-nc (kendi I-DT) | 99,0 | 95,2 | 92,2 / 99,6 / 99,9 / 88,9 | 10 | 43 | 37 | 19 / 21 | 17,8 / 37,6 | 0 | 3,8 |
+| m91c (L2CS sınırları) | 98,5 | 93,5 | 85,1 / 97,0 / 99,9 / 92,0 | 15 | 44 | 38 | 13 / 17 | 21,9 / 44,3 | 0 | 5,2 |
+| m91c (kendi I-DT) | 98,6 | 95,0 | 89,5 / 99,6 / 99,9 / 90,9 | 12 | 44 | 38 | 14 / 18 | 21,9 / 44,3 | 0 | 5,2 |
+
+Bloklar: depth, drift 1, drift 2, paired ikinci kalibrasyon. Kural: dört kolun dördü de geçti.
+
+İşlem süresi (Apple M4 Max, macOS 27.2.1, onnxruntime 1.32.0 CPU, fp32; gaze-nc 4 iş parçacığı nice 15, m91c 6 iş parçacığı; ikisi aynı anda koştu):
+
+| Kayıt | Kare | gaze-nc ms/kare/blok | m91c ms/kare/blok | Kayıt dakikası başına sn (gaze-nc / m91c) |
+|---|---|---|---|---|
+| 14-08-01 (1 blok) | 4550 | 256,7 | 220,8 | 478 / 414 |
+| 14-35-31 (2 blok) | 5096 | 255,8 | 211,5 | 935 / 777 |
+| 15-03-26 (2 blok) | 3692 | 251,0 | 199,3 | 920 / 733 |
+
+Her kalibrasyon bloğu için model ayrı koşuyor; gerçek oturumda tek blok kullanılırsa süre ~yarıya iner. Yüz bulma tüm karelerde başarılı (13 338/13 338). MediaPipe + pencere kesimi ~0,5 sn/kayıt sn.
+
+### Sınırlamalar
+
+- Tek kişi, tek makine, tek oturum; ön plan bu kayıtlardan sonra yazıldı (kayıtlar önceden görüldü, model çıktıları görülmedi).
+- Hata ve dwell gerçek bakış yerine ekran hedefine göre; eşzamanlı referans göz izleyici yok.
+- İşlem süresi makineye bağlı ve gerçek zaman değil (~8–15× yavaş). Çevrimdışı sunucu analizi için uygun; canlı kullanım için değil.
+- Ağırlık lisansları ticari olmayan kullanım (gaze-nc) ve Sapiens2 lisansı; ürünleşme (Haziran 2027) öncesi tekrar bakılmalı.
+- Gözlük parlaması (DEC-113) bu kayıtlarda test edilmedi.
+
+### Todo
+
+- EOTT sonucu (31 kişi, ön plan yukarıda).
+- Gerçek kod paneli boyutunda pilot (panel yarım hücre aktarımı tekrar).
+- Hız: GPU (MPS) yolu ~245–300 ms/kare, CPU'dan hızlı değil; tek blok ve kare atlama ayrı ön planla.
+
+### SRS için cümle
+
+> In a single-person development pilot, a calibration-conditioned gaze model raised long-target dwell accuracy from 69% to 94% and halved the median position error (38.7 mm → 17.8 mm) compared with L2CS-Net, at about 8 s of offline processing per recorded second on an Apple M4 Max CPU.
