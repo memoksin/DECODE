@@ -163,12 +163,13 @@ def mm_to_page(millimetres, page, scale=MM_PER_CSS_PX):
 class GazeModel:
     """One kkrausse model: the per-frame graph (xattn) and the calibration graph (kv)."""
 
-    def __init__(self, folder, providers):
-        """Load both fp32 graphs from a model folder and pack the empty context."""
+    def __init__(self, folder, providers, threads=0):
+        """Load both fp32 graphs from a model folder and pack the empty context; threads 0 = all cores."""
         import onnxruntime
 
         self.info = json.loads((folder / "model.json").read_text())
         options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = threads
         options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_ENABLE_ALL
         frame_file = folder / self.info["files"]["fp32"]["file"]
         context_file = folder / self.info["kv_files"]["fp32"]["file"]
@@ -299,11 +300,11 @@ def build_context(model, times, windows, found, dots):
     return context, scale_reference
 
 
-def process(video, model_name, providers, limit):
+def process(video, model_name, providers, limit, threads):
     """Predict every frame of one pilot video under each of its calibration blocks; write a CSV."""
     meta = json.loads(video.with_suffix(".json").read_text())
     page = (meta["screen"]["view_w"], meta["screen"]["view_h"])
-    model = GazeModel(MODELS / model_name, providers)
+    model = GazeModel(MODELS / model_name, providers, threads)
     started = time.perf_counter()
     times, windows = windows_of(video, model.info["window"], limit)
     found = np.array([window is not None for window in windows])
@@ -349,6 +350,7 @@ def main():
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--model", default="gaze-nc", choices=["gaze-nc", "gaze"])
     parser.add_argument("--provider", default="CPUExecutionProvider")
+    parser.add_argument("--threads", type=int, default=0, help="CPU threads for onnxruntime (0 = all)")
     parser.add_argument("--limit", type=int, default=0, help="Only the first N frames (speed checks)")
     parser.add_argument("videos", nargs="*", type=Path)
     args = parser.parse_args()
@@ -357,7 +359,7 @@ def main():
     if not args.videos:
         parser.error("Provide pilot videos from experiments/dec-39/rec")
     for video in args.videos:
-        process(video, args.model, [args.provider], args.limit)
+        process(video, args.model, [args.provider], args.limit, args.threads)
 
 
 if __name__ == "__main__":
