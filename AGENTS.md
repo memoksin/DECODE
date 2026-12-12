@@ -97,6 +97,15 @@ Supervisors and paper reviewers read this code. A first-time reader must follow 
 - Spoken answers: max 10 seconds, short structure ("two reasons: …")
 - Related work sources go into References
 
+## DECODE research direction (Mehmet, 12 Dec 2026)
+
+- The core question is whether webcam gaze can support individual novice/experienced classification during code reading using Scanpath Trend Analysis (STA). Prioritize reliable fixation locations, durations and transitions over throughput.
+- Record calibration and code-reading segments with timestamps and code panel bounds. Process offline on the server. The research pipeline is face and eye tracking, head-pose compensation, calibrated gaze, fixations, panel-relative 3×3 AOIs, then similarity to both group trending paths for one held-out Developer.
+- Evaluate STA on reference eye-tracker data first. Measure webcam error separately and its effect on classification. Exclude every recording of the test person from both group paths and model selection. Only their session calibration may personalize gaze. Report coverage, balanced accuracy and confusion counts. Target pilots alone cannot validate classification.
+- Keep 30 fps capture. Treat 33.3 ms/frame as a throughput reference. Measure total processing time per recorded minute and report hardware. Allow 30–60 s calibration if accuracy improves. The proposed 49 s sequence (13 points, head motion at a fixed target, independent validation) is unvalidated.
+- December 2026 prototype and January 15, 2027 paper come before June 2027 productization. The meeting platform and server support the proof of concept. Deployment on Mehmet’s Mac is planned. Container design and GPU access remain open. Keep the offline analysis runnable independently.
+- For measurements see [DEC-115](docs/dec-115-bas-pozisyonu.md), [DEC-87](docs/dec-87-kod-secimi.md) and [DEC-63](docs/dec-63-sta-araci.md). Keep experimental choices separate from confirmed requirements.
+
 ## Plan (Dec 2026)
 
 - Prototype first: target done 15 Dec; demo in Progress Evaluation III from 21 Dec
