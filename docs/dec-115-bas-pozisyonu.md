@@ -1868,3 +1868,41 @@ Her kalibrasyon bloğu için model ayrı koşuyor; gerçek oturumda tek blok kul
 ### SRS için cümle
 
 > In a single-person development pilot, a calibration-conditioned gaze model raised long-target dwell accuracy from 69% to 94% and halved the median position error (38.7 mm → 17.8 mm) compared with L2CS-Net, at about 8 s of offline processing per recorded second on an Apple M4 Max CPU.
+
+## 13 Aralık 2026 · kkrausse gaze-nc EOTT sonucu
+
+### Sonuç
+
+gaze-nc EOTT ön planındaki kuralı geçti. Kişi ortalaması 3×3 hücre uyumu eşit ortalamada %57,1, gaze-nc ile %89,4; 31 kişinin 30'unda artış, birinde eşit (p41, 97,08). Kod paneli yarım hücre oranı LengthOfLast'ta %20,5'ten %44,1'e, Palindrome'da %10,4'ten %24,5'e çıktı; ama hâlâ yarıdan az. EOTT önceden görüldü: geliştirme verisi, bağımsız test değil.
+
+### Yöntem
+
+EOTT ön planı yukarıda. [kkeott.py](../experiments/dec-115/kkeott.py) `--model gaze-nc --provider mps`: kare grafı PyTorch MPS'te (onnx2torch, CPU'ya göre fark ≤ 0,06 mm), kv grafı onnxruntime CPU. Ayar veya tarama yok. Koşu 12–13 Aralık gecesi, agent.
+
+### Ölçümler
+
+| Kol | Kapsama % | 3×3 uyum % | Medyan hata / köşegen % | Yarım hücre: tam ekran / A / B % |
+|---|---|---|---|---|
+| L2CS | 70,3 | 47,8 | 12,2 | 54,9 / 14,0 / 7,4 |
+| Eşit ortalama | 75,5 | 57,1 | 10,4 | 65,4 / 20,5 / 10,4 |
+| gaze-nc | 99,9 | 89,4 | 5,9 | 85,6 / 44,1 / 24,5 |
+
+Kişi dağılımı (gaze-nc 3×3 uyum): en düşük 32,5 (p61; eşit ortalama 4,3), medyan 93,3, en yüksek 99,3. Artış medyanı 31,1 puan, en düşük 0. A = LengthOfLast, B = Palindrome panel boyutu (DEC-87).
+
+Kapsama farkının nedeni: L2CS kolları yüz/göz bulunamayan veya ekran dışı kareleri kaybediyor; gaze-nc yalnız MediaPipe yüz bulduğunda tahmin üretiyor ve ekran dışı tahmin neredeyse yok.
+
+### Sınırlamalar
+
+- EOTT tamamı önceden görüldü; sonuç geliştirme verisi.
+- Fiziksel ekran boyutu kaydı yok; nominal 0,2646 mm/px. Gerçek ölçek farkı mm tahminini ölçekler, 3×3 uyumu daha az etkiler.
+- Tobii referansıyla ±25 ms eşleşme; Tobii hatası da içeride.
+- Kod paneli yarım hücre hâlâ < %50: panel ölçeğinde AOI kararları için yeterli değil (12 Aralık panel tetikleyicisi geçerli).
+
+### Todo
+
+- m91c EOTT (koşuyor).
+- p61 gibi düşük kişilerde hata nedeni (ışık, gözlük, baş pozu).
+
+### SRS için cümle
+
+> On the EOTT development data (31 people), the calibration-conditioned model raised mean 3×3 cell agreement with the Tobii reference from 57% to 89% and improved 30 of 31 people.
