@@ -19,6 +19,7 @@ def self_test():
     rays = np.column_stack([depth * 0.1, 10 - depth * 0.2])
     expected = np.tile([6, -2], (9, 1))
     np.testing.assert_allclose(correct_bias(times, rays, depth, initial, 10), expected)
+    check_rotation()
     angles = np.zeros((12, 2))
     times = np.arange(12) * 33.3
     times[6:] += 100
@@ -38,6 +39,16 @@ def self_test():
     points = np.full((30, 2), 50)
     points[10:14, 0] = 90
     assert [row[2] for row in fixations(times, angles, points, 5)] == [4, 5, 4]
+
+
+def check_rotation():
+    """Zero yaw must recover bias exactly and a rotated offset changes ray depth."""
+    slopes = np.array([[0.2, 0.1], [0.2, 0.1], [0.2, 0.1]])
+    offset = np.array([0.1, -0.1])
+    rotated = rotate_offset(slopes, offset, np.array([0, 90, -90]))
+    np.testing.assert_allclose(rotated[:, 0], [0.3, 0.2 / 0.9, 0.2 / 1.1])
+    np.testing.assert_allclose(rotated[:, 1], 0)
+    np.testing.assert_allclose(rotate_offset(slopes, np.zeros(2), np.arange(3)), slopes)
 
 
 def check_depth():
@@ -112,7 +123,19 @@ def binocular(data, initial):
     return midpoint
 
 
-def correct_bias(times, rays, depth, initial, center_y_cm):
+def rotate_offset(slopes, offset, yaw_delta):
+    """Rotate a camera-plane correction around the vertical head axis in degrees."""
+    angle = np.radians(yaw_delta)
+    # MediaPipe uses z toward the camera. The unit ray starts at z = -1 here.
+    denominator = 1 - np.sin(angle) * offset[0]
+    shifted = slopes + np.column_stack([np.cos(angle) * offset[0], np.full(len(angle), offset[1])])
+    valid = np.isfinite(denominator) & (denominator > 0)
+    result = slopes + offset
+    result[valid] = shifted[valid] / denominator[valid, None]
+    return result
+
+
+def correct_bias(times, rays, depth, initial, center_y_cm, rotation=None):
     """Cancel the depth-dependent part of a constant gaze slope error.
 
     The symmetric calibration grid estimates the ray intersection at screen
@@ -124,7 +147,15 @@ def correct_bias(times, rays, depth, initial, center_y_cm):
     if not np.isfinite(reference) or reference <= 0:
         raise ValueError("Invalid calibration depth")
     slope = (np.array([0, center_y_cm]) - center) / reference
-    return rays + (depth - reference)[:, None] * slope
+    corrected = rays + (depth - reference)[:, None] * slope
+    if rotation is not None:
+        eyes, yaw = rotation
+        neutral = np.median(transfer.medians(times, yaw, initial))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            slopes = (rays - eyes[:, :2]) / depth[:, None]
+        rotated = rotate_offset(slopes, slope, yaw - neutral)
+        corrected += depth[:, None] * (rotated - (slopes + slope))
+    return corrected
 
 
 def projection(data, initial, geometry):
@@ -140,9 +171,10 @@ def projection(data, initial, geometry):
         if geometry != "depth":
             eyes[:, 2] = origin[2]
     rays = evaluate.project(data[:, 1:3], eyes)
-    if geometry == "bias":
+    if geometry in ("bias", "yaw"):
         # Exploratory assumption for this laptop, not measured display geometry.
-        return correct_bias(times, rays, eyes[:, 2], initial, 10.0)
+        rotation = (eyes, data[:, 11]) if geometry == "yaw" else None
+        return correct_bias(times, rays, eyes[:, 2], initial, 10.0, rotation)
     return rays
 
 
@@ -206,7 +238,9 @@ def main():
     """Summarize time fractions and transitions separately for stable and displaced poses."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
-    parser.add_argument("--geometry", choices=["full", "binocular", "fixed", "xy", "depth", "bias"], default="full")
+    parser.add_argument(
+        "--geometry", choices=["full", "binocular", "fixed", "xy", "depth", "bias", "yaw"], default="full"
+    )
     parser.add_argument("--by-pose", action="store_true")
     parser.add_argument("traces", nargs="*", type=Path)
     args = parser.parse_args()

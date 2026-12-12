@@ -440,3 +440,32 @@ Ekran merkezi ve fiziksel boyut ölçülmedi. Aynı kişinin daha önce incelene
 Sonuçları hesaplamadan belirlenen keşif planı. Mevcut beş kaydın hepsi aynı kişinin geliştirme verisi. Kontrol `bias`. Tek değişiklik, ilk dokuz noktada tahmin edilen sapma vektörünü başın başlangıca göre yatay dönüşüyle döndürüp ışını yeniden ekran düzlemine yansıtmak. Ek katsayı, poz etiketi, açı eşiği ve parametre taraması yok. Merkezli beş kare, I-DT, mevcut poz bayrağı ve 10 cm varsayımı aynı. Ana ölçüt poz değişiminde doğru hücre süresindeki yüzde puan farkının üç oturumdaki eşit ağırlıklı ortalaması. Oturumları veya başarısız pozları çıkarmayacağız.
 
 İlerleme kararı için en az +3 puan, üç oturumun hiçbirinde doğru sürede kayıp olmaması, sağ dönüş isabetinin artması, sabit başta kayıp olmaması ve toplam hareketli geçiş sayısının artmaması aranacak. Bunlar mühendislik eşikleri. İstatistiksel anlamlılık göstermez. Geçmezse aynı kayıtlarda yeni eşik aramayacağız.
+
+### Sonuç
+
+**Elendi.** e8fa362 ile sabitlenen +3 puan eşiğine karşı −0,195 puan. Sağ dönüşte 13/48 değişmedi. Geçiş sayısı 81 → 84. Yatay baş açısına göre sapma döndürmeyi sonraki doğrulamaya taşımıyoruz.
+
+### Ölçümler
+
+12 Aralık 2026, Mehmet'in aynı beş kaydı, önceki çevrimdışı deneyle aynı Mac, ortam ve analiz. `offline.py` deney sürümünde `--geometry bias` ve `--geometry yaw`, `--by-pose`, pencere 5. Kamera düzlemindeki sapma (a,b), nötr baştan yatay dönüş θ, orijinal ışın eğimi (u,v). Dönmüş eğim ((u+a cos θ)/(1−a sin θ), (v+b)/(1−a sin θ)). Nötr başta kontrolle aynı.
+
+| Kayıt | Doğru süre % | Geçiş | İsabet |
+|---|---:|---:|---:|
+| 9 Aralık hareket | 38,384 → 38,384 | 24 → 25 | 25 → 25 /64 |
+| 12 Aralık ilk hareket | 51,045 → 51,045 | 33 → 33 | 38 → 38 /64 |
+| 12 Aralık son hareket | 40,168 → 39,584 | 24 → 26 | 30 → 30 /64 |
+| Beş kayıt sabit | 75,017 → 75,017 | 30 → 30 | 61 → 61 /80 |
+
+Yakınlaşmada doğru süre %68,411 → %67,633. Diğer üç hareketli pozda aynı. Hareketli toplam isabet 93/192, ekran içi süre %71,052 kaldı.
+
+### Sınırlamalar
+
+Yatay dönüş ve uzaklık son kayıtta beraber değişti. Poz bayrağı yalnız göz konumunu izliyor, konumu değişmeyen saf dönüşte düzeltme devreye girmeyebilir. Tek kişinin geliştirme kayıtlarından farklı kişilere genelleme çıkarılamaz.
+
+### Todo
+
+- Önceki derinlik düzeltmesini ayrı kayıtla, mesafe ve dönüşü çaprazlayarak kontrol et. Sonuçtan sonra değiştirilen sürüm için yeni test verisi ayır.
+
+### SRS için cümle
+
+> Rotating the calibration bias with head yaw did not improve target accuracy in exploratory replay.
