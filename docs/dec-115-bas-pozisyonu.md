@@ -1172,3 +1172,36 @@ Yeni paired kaydı, 60 cm düz, tek oturum, normal sıra ve hemen ardından ters
 ### Uygulama · Çift kalibrasyon
 
 458a7d1 planı. [pilot.html](../experiments/dec-39/pilot.html) paired modu, 12 Aralık Codex, aynı M4 Max ortamı. Boşluk beklemesi hariç 118,8 s. Ters sıraya geçişte iki bitişik pencere aynı köşeyi gösterir. İki bağımsız bakış sayılmaz. Node.js 24.19.0 schedule-test.js ve Python doğrulayıcıları ile 100'er paired ve drift dizisi. Dört bozuk olay türü reddedildi. Tohum 99, önceki yapay 30 Hz senaryosu, ikinci dokuzlu başından itibaren +9° yatay sapma. İlk → ikinci harita erken ve geç %0 → 100, isabet 0 → 18 /18, çift 0 → 16 /16, geçiş 0 → 0, yakın 0 → 3 /6 ve uzak 0 → 6 /6. İnsan doğrulaması bekleniyor. Yeni videoda stream.py mesh ardından [paired.py](../experiments/dec-115/paired.py) yalnız o CSV ile çalıştırılır.
+
+## 12 Aralık 2026 · Çift kalibrasyon doğrulaması
+
+### Sonuç
+
+**458a7d1 planı geçti.** Erken ve geç 18 gösterimde doğru süre %64,5624 → 74,8856 (+10,3232 puan), isabet 11 → 14 /18, çift 6 → 10 /16, geçiş 3 → 5. Yakın tam dönüş 2 → 2 /6, uzak 3 → 3 /6. Kazanç uzun hedeflerde. Aynı kişinin yeni oturumu, kişi bağımsız doğrulama sağlamaz.
+
+### Yöntem
+
+299a1af, Mehmet, paired 15-03-26 UTC, tohum 3337889695, gözlük, normal oda ışığı, 60 cm beyanı. Aynı MacBook Pro M4 Max MPS, macOS 27.2.1 ve DEC-45 yazılımları, Chrome 159 1920×1080 30 Hz VP9, görünüm 1728×1084. Codex, stream.py ardından `paired.py rec/*15-03-26-mesh-3692.csv`. 72 gösterim dahil. İlk 500 ms hariç, kayıp ve ekran dışı süre paydada.
+
+### Ölçümler
+
+| Blok | Kapsama % | Doğru süre % | Geçiş | İsabet /9 |
+|---|---|---|---|---|
+| Erken | 99,896 → 99,896 | 66,605 → 76,646 | 0 → 2 | 6 → 7 |
+| Geç | 86,675 → 89,822 | 62,520 → 73,126 | 3 → 3 | 5 → 7 |
+
+123,0749 s, son damga 123,059 s, 3692 kare, yüz kaybı yok. Kare aralığı min / medyan / P95 / maks 17 / 34 / 38 / 48 ms. Özellikler 98,14 s. İlk on kare hariç ortalama 26,50 ms, P95 28,12 ms. stream.py 100,58 s ve paired.py 0,496 s, toplam 49,28 s/kayıt dakikası.
+
+### Sınırlamalar
+
+Kayıtta 80 ms üstü boşluk yok. Bu, ekrandaki oynatıcının kare atlamadığını göstermez. Nokta sabitken gözün tam sabit kaldığı bilinmiyor. İki dokuzlunun sıra, zaman ve alışma etkileri ayrılamaz. Tek donanım ve aynı gözlük. Bu oturum artık geliştirme verisi.
+
+### Todo · titreme ön planı
+
+- Kareden kareye Öklid adımı ve hedefe uzaklık ayrı ölçülecek. Kontrol videodaki merkezli beş kare ekran medyanı. Ham tahmin de gösterilecek. Yeni kol medyanı ±5 kare içinde, merkeze göre medyan açıların toplam mutlak farkı ≤3° olan komşularla ortalar. 80 ms üzeri boşluk veya kayıp kare üzerinden geçme. Hedef zamanı filtreye girmez.
+- On oturum, ilk kalibrasyondan full, uzun eval hedefleri. Paired ikinci kalibrasyon ayrıca. İlk 500 ms sonrası her oturumda ardışık adım P95'i ≥%25 düşmeli, eşit oturum ortalaması doğru kare süresi kaybı ≤1 puan. Depth, drift ve paired dönüşlerinde her bloğun kendi kalibrasyonuyla yakın ve uzak tam dönüş toplamları ayrı ayrı azalmamalı. 30 Hz sentetik dört kare 6° geri dönüş korunmalı. Koşullar yalnız görsel filtre için. I-DT değişmez.
+- Dış veri geliştirme örneği Brown EOTT. Laptop ve PC'de Normal, Glasses, Contacts gruplarından ilk kimlikler P01, P07, P24 ve P06, P08, P17. İlk dot testinde her hücre için son tıklamadan önceki 200 ms medyanı ve tıklama ekran konumuyla afin harita. Ayrı final videosunda en yakın geçerli Tobii örneği (±25 ms, geçerli gözlerin ortalaması) referans. Videonun recording start zamanı + PTS, eşit damgalar tek medyan. Zaman belirsizliği için ayrıca bitişten hizalama. Puan için referansı ekran içinde olan zamanlar, kayıp ve ekran dışı webcam yanlış. 3×3 isabet, kapsama, medyan piksel hatası ve adım P95. Altı kişi geliştirme, diğer kişiler yöntem seçiminden ayrı tutulacak.
+
+### SRS için cümle
+
+> The second of two consecutive calibration grids improved correct dwell time by 10.32 percentage points on a new session without changing complete return counts.
