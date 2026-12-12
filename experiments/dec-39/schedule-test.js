@@ -50,3 +50,30 @@ for (const [mode, count] of [["head", 80], ["anchors", 80], ["standard", 32]]) {
   assert.equal(events.filter(event => event.set === "eval").length, count);
   assert.equal(events.filter(event => event.set === "anchor").length, mode === "anchors" ? 16 : 0);
 }
+
+/** Ensure both turn calibrations finish before any unseen test target. */
+function checkYaw(seed) {
+  const events = context.schedule("yaw", seed);
+  const points = events.filter(event => event.set !== "instr");
+  assert.equal(events.length, 46);
+  assert.equal(points.length, 40);
+  assert(points.slice(0, 9).every(event => event.set === "calib"));
+  for (const move of ["turn-left", "turn-right"]) {
+    const anchors = points.slice(9, 13).filter(event => event.move === move);
+    assert.equal(anchors.length, 2);
+    assert(anchors.every(event => event.set === "yaw-anchor" && event.fx === 0.5 && event.fy === 0.5));
+  }
+  const tests = points.slice(13);
+  assert(tests.every(event => event.set === "eval"));
+  const grid = new Set(tests.map(event => [event.fx, event.fy].join()));
+  assert.equal(grid.size, 9);
+  for (const move of ["still", "turn-left", "turn-right"]) {
+    const group = tests.filter(event => event.move === move);
+    assert.equal(group.length, 9);
+    assert.equal(new Set(group.map(event => event.idx)).size, 9);
+    for (const point of points.slice(0, 9)) assert(!grid.has([point.fx, point.fy].join()));
+  }
+  return JSON.stringify(events);
+}
+for (let seed = 0; seed < 100; seed++) checkYaw(seed);
+assert.notEqual(checkYaw(115), checkYaw(116));

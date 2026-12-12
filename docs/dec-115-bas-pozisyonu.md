@@ -610,3 +610,33 @@ Sonuç öncesi plan. 02-04-32 kaydında yalnız ilk dokuz kalibrasyon ve sağa d
 Ana geliştirme testi ayrı üç kayıtta (09.12, 02-39-09, 03-23-32) tüm sağ dönüş turları, karışık tur dahil. Doğru süre farkı oturum başına eşit ağırlıkla ≥3 yüzde puan, en az iki oturumda artış, toplam isabette düşüş yok, toplam fazladan geçiş en çok iki. Beş ayrı kayıtta ilk tur doğru süresi ortalaması en çok 1 puan düşebilir. Eğitim oturumu sonuçlara girmez. Test etiketleri sadece puanlama için.
 
 Ayrı, ileriye dönük deneyde aynı yöntem her iki yönde tek oturumda uygulanacak. İlk dokuz hedef, sonra her yön için merkezde iki ölçüm. Yeni konumlarda düz, sol, sağ dokuzar test hedefi. İki dönüşün her birinde doğru süre artsın, birleşik artış ≥3 puan, toplam dönüş isabeti düşmesin ve geçiş en çok iki artsın, düz kayıp ≤1 puan. Bu, oturumlar arası aktarımdan ayrı bir hipotez. İki yön için de en az 5° kalibrasyon dönüşü şart.
+
+### Sonuç
+
+Eski oturumdan sağ dönüş katsayısı taşımayı eledik. Ortalama doğru süre farkı +0,39 yüzde puan, üç kayıttan birinde artış. Sağ dönüşte toplam 26 → 27 /59 isabet, 31 → 32 geçiş. Beş ilk turun ortalama farkı +1,58 puan. Aynı oturumda çift yön kalibrasyonunun insan verisi henüz yok.
+
+### Ölçümler
+
+12 Aralık 2026, Mehmet'in aynı altı kaydı. Codex, M4 Max macOS 27.2.1, DEC-45 Python 3.12.14, önceden çıkarılan MediaPipe ve L2CS izleri. [yaw.py](../experiments/dec-115/yaw.py) --source ile 10965 karelik mesh kaydı, test olarak 2133, 2131, 7483, 7080 (personal ham sütunları), 13864 karelik izler. Plan 6ee9d00. Kalibrasyon dönüşü −16,189°, yatay sapma +1,906°. Doğru süre yüzdeleri tüm kullanılabilir zamanı içerir.
+
+| Kayıt UTC | İlk tur % | Sağ % | Sağ isabet | Sağ geçiş |
+|---|---:|---:|---:|---:|
+| 05.12 16-26-22 | 80,64 → 80,64 | — | — | — |
+| 05.12 18-12-48 | 66,43 → 66,43 | — | — | — |
+| 09.12 17-14-51 | 85,18 → 86,60 | 35,62 → 39,67 | 7 → 9 /16 | 9 → 8 |
+| 12.12 02-39-09 | 72,72 → 79,22 | 10,14 → 8,95 | 2 → 2 /16 | 7 → 9 |
+| 12.12 03-23-32 | 71,20 → 71,20 | 53,85 → 52,14 | 17 → 16 /27 | 15 → 15 |
+
+[Kişisel dönüş testi](../experiments/dec-39/pilot.html) mod yaw. 60 cm sabit. Başlangıç ve üç yönergenin geri sayımları dahil 38 s kalibrasyon, 63 s test, boşluk beklemeleri hariç. Dört saniyelik merkez bakışı iki bitişik pencereye ayrılır. Node.js 24.19.0 schedule-test.js ile 100 tohum. Tohum 115 çıktısı Python denetiminden geçti. Yapay ±12° dönüş ve ∓6° sapma geri kazanıldı. Bu kontrol yalnızca yazılımı sınar.
+
+### Sınırlamalar
+
+Tek kişi, tek eğitim pozu, değişen mesafe, bilinen geliştirme kayıtları. Karışık tur dahil. İlk turda da küçük baş hareketleri düzeltmeyi tetikleyebilir. İki bitişik pencere bağımsız tekrar değildir. Kamera ve indirme akışı yeni modda henüz canlı denenmedi.
+
+### Todo
+
+- Yeni yaw oturumunda mesh izini yaw.py ile --source olmadan değerlendir. Başarı halinde farklı kişide doğrula.
+
+### SRS için cümle
+
+> Transferring a right-turn correction across sessions improved correct dwell time by 0.39 percentage points on average, below the prespecified three-point threshold.
