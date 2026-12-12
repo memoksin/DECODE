@@ -1722,3 +1722,31 @@ Mehmet, 5 Aralık 2026 16-26-22 ve 18-12-48 UTC, 12 Aralık Codex tekrar hesabı
 Keşif. İki modelin ayrı ekran haritalarını eşit ortalamak yerine L2CS iki açısı ve Intel birim yönünün ilk iki bileşeniyle tek afin harita. Kalibrasyonda yalnız hedef medyanı yerine tüm geçerli eşleşmiş kareleri kullan. Her dokuz hedefin toplam ağırlığı bir, kare ağırlığı hedefteki kare sayısının tersi. Kareler bağımsız örnek sayılmaz. Sabit terim serbest, ek ceza veya katsayı taraması yok. Ayrı kontrol iki modelin kendi ağırlıklı kare haritalarının eşit ortalaması. Karşılaştırma önceki iki medyan haritasının eşit ortalaması.
 
 Dört 60 cm pilot blokta ham Intel ve aynı L2CS sabitleme sınırları. EOTT'nin artık tamamı geliştirme verisi olan 31 puanlanabilir kişisinde bitiş hizalaması, aynı 200 ms kalibrasyon, 5 kare medyanı. Yeni kolun ilerlemesi için pilotlarda ortalama ≥3 puan doğru süre kazancı, hiçbir blokta >3 puan kayıp yok, toplam isabet, çift, yakın ve uzak dönüş sayılarında düşüş yok. EOTT'de ≥3 puan hücre artışı, yarıdan fazla kişide artış, normalize medyan hata ve kapsamada kötüleşme yok. İki koşul da gerekli. Test kişi etiketleri ağırlıklara girmez. Yeni bağımsız doğrulama sayılmaz.
+
+### Sonuç
+
+7a27128 planında iki yöntem de elendi. Ortak harita uzun doğru sürede +5,57 puan kazandırdı ancak tek blokta −3,60 puan ve toplam altı tam dönüş kaybı var. EOTT'de iki kolun da kazancı üç puanın altında.
+
+### Ölçümler
+
+12 Aralık, aynı Mehmet pilotları ve önceden puanlanmış 31 EOTT kişisi, önceki M4 Max ortamı, Codex. [joint.py](../experiments/dec-115/joint.py) rec/*T1[45]-*mesh*.csv ve --cohort rec. Her kalibrasyon hedefinde tasarım ve çıktı satırları geçerli kare sayısının kareköküne bölündü. Kontrol medyan çıktıları önceki EOTT izleriyle 0,000001 toleransta doğrulandı.
+
+| Harita | Pilot doğru % | İsabet /45 | Çift /40 | Yakın / uzak | EOTT kapsama % | EOTT uyum % | EOTT hata / köşegen % |
+|---|---:|---|---|---|---:|---:|---:|
+| İki medyan haritası | 65,315 | 30 | 18 | 11 / 17 | 75,493 | 57,057 | 10,440 |
+| Ayrı kare haritaları | 66,205 | 31 | 19 | 11 / 17 | 76,590 | 58,292 | 10,316 |
+| Ortak kare haritası | 70,885 | 34 | 22 | 6 / 16 | 73,933 | 58,169 | 10,651 |
+
+İki kolda da EOTT'de 17/31 kişide uyum arttı. Ortak haritada P64 %43,17 → 80,87, P55 %64,51 → 26,17. Ortalama, kişilerdeki farklılığı gizliyor.
+
+### Sınırlamalar
+
+EOTT önceki iki grubun tamamı. Geliştirme ve önceki test birleştirildiği için bu tablo bağımsız doğrulama sonucu değildir. EOTT ve Mehmet kayıtlarının payda ve görevleri farklı.
+
+### Todo · panel boyutları için duyarlılık
+
+[DEC-87](dec-87-kod-secimi.md) 1920×1080 ekran, A 747×435, B 791×210. Aynı 31 EOTT kişisinin tüm bitiş hizalamalı geçerli referans örnekleri. Yalnız L2CS ve önceki eşit medyan ortalaması. Normalize ekran x/y artıklarını varsayımsal 1920×1080 ekran boyutlarına ölçekle. Tam ekran ve iki panel için her eksende yarım hücreden küçük hata payını ve iki eksenin ortak payını bul. Ayrıca hücre içinde düzgün dağılımlı bir başlangıç noktası için hücrede kalma olasılığını (1−|dx|/hücre genişliği) ve (1−|dy|/hücre yüksekliği) pozitif kısımlarının çarpımıyla hesapla. Geçersiz webcam sıfır, ekran dışı artıklar kırpılmadan dahil. Kişiler eşit ağırlıklı. Bunlar karşılaştırmalı duyarlılık hesapları. Gerçek okuma veya STA ölçümü değildir. İki panelde de yarım hücre koşulunu örneklerin en az yarısı karşılamazsa tam ekran ölçümünü özgün panel için dayanak sayma.
+
+### SRS için cümle
+
+> Joint calibration improved long-target dwell but lost six complete returns and increased normalized position error on the pooled development data.
