@@ -1310,3 +1310,55 @@ Kutu değişince kırpmanın konumu ile yeniden boyutlandırma birlikte değişi
 ### SRS için cümle
 
 > Holding the crop constant across adjacent frames reduced median angular steps by 33–41% in matched samples from three development sessions.
+
+## 12 Aralık 2026 · EOTT webcam ve Tobii karşılaştırması
+
+### Sonuç
+
+İlk dış kişi testinde kısa filtre 3×3 isabeti artırmadı. 10 test kişisinden 8'i bitiş zamanıyla eşleşti. Eşit kişi ortalaması medyan 5 %42,810 → kısa %42,667. Geniş filtre %42,801. Üç puan eşiğini ikisi de geçmedi. Ölçülen değerler hareketli hedef görevinin zaman dizisindeki Tobii hücresi ile uyumdur. Kod okuma veya deneyim sınıflandırması değil.
+
+### Yöntem
+
+6c6b8c3 ve 14204ee planları. 12 Aralık 2026, Codex. Brown HCI EOTT [kaynak arşivi](https://webgazer.cs.brown.edu/data/WebGazerETRA2018Dataset_Release20180420.zip) 21.263.599.023 bayt, 51 kişiden 16 kişi, yaklaşık 2,6 GB yerel alt küme ve çıktılar. ZIP merkezi dizini ve seçili üyeler HTTP Range ile alındı, ZipFile üye CRC denetimi. Arşivdeki P_NN dizinlerinden başlangıç ve final dot_test webcam videoları, olay JSON'u, P_NN.txt Tobii kaydı ve final_dot_test_locations.tsv. Ekran videosu gerekmedi. Yerel adlar rec/eott/pNN-start.webm, pNN-final.webm, pNN-events.json, pNN-tobii.txt, pNN-locations.tsv. Modele yalnız webcam kırpması ve ilk görevdeki tıklamalar girdi. Son hedef TSV dosyası girdi değil. Ham veriler, izler ve kişi videoları Git dışında.
+
+Aynı M4 Max MPS ve DEC-45 Python ortamı. Kaynak görüntü 640×480 VP8, nominal 30 Hz, EOTT MacBook Pro ekran 1440×900 ve PC ekran 1920×1200. Kamera model ve gerçek optik parametreler bu analizde not recorded. Referans Tobii Pro X3-120, 120 Hz. [extract.py](../experiments/dec-115/extract.py) her karede MediaPipe kutusu, 16'lı L2CS çıkarımı. Her videonun ilk geçerli karesi tekil çıkarımla 0,01° toleransta eşleşti. 32 video, başlangıç 11.011 ve final 12.646 kare, her grupta dokuz eksik yüz. Toplam son PTS 791,875 s, iki çalıştırma toplamı 355,50 s (26,94 s/kayıt dakikası, özellik çıkarımı). Eşit PTS nedeniyle başlangıçta 3.642 ve finalde 4.669 ek kare tek medyan içinde birleşti. 30 Hz bağımsız zaman noktası varsayılmadı.
+
+[eott.py](../experiments/dec-115/eott.py) kişi başına ilk dot_test içinde her hücrenin son tıklamasından önceki 200 ms, ekran koordinatına afin eşleme. Ürün için varsayılan fiziksel derinlik modeli kullanılmadı. Final görevinin geçerli bir veya iki gözünün ortalaması, true_time ile ±25 ms içinde en yakın örnek. Sadece ekran içi referansı olan benzersiz damgalar paydada. Webcam dışarıda veya eksikse hata. Referans yüzdesi tüm benzersiz damgalar içinde geçerli ekran içi referans. Kapsama bu referanslarda ekran içi webcam. Piksel hatası sonlu tahminlerde, ekran dışı dahil. Adım P95 tüm ardışık ≤80 ms çiftlerde. Kişiler eşit ağırlıklı.
+
+```sh
+cd experiments/dec-115
+../dec-45/.venv/bin/python extract.py rec/eott/*.webm
+../dec-45/.venv/bin/python eott.py rec/eott --end-aligned
+../dec-45/.venv/bin/python eott.py rec/eott --held-out --end-aligned
+```
+
+### Ölçümler
+
+İlk kural (--end-aligned olmadan, iki görevde başlangıç saati) testte 2/10, P10 ve P16. Ham / medyan / geniş / kısa %52,362 / 56,167 / 62,119 / 57,252. Bu alt küme yalnız PC. Bitiş hizalaması geliştirmede 5/6. Medyan 5 isabet %52,345, kısa %52,218. Test grubunda iki görev de bitişten hizalandığında aşağıdaki sonuçlar elde edildi.
+
+| Yöntem | Referans % | Kapsama % | İsabet % | Medyan hata px | Adım P95 px |
+|---|---:|---:|---:|---:|---:|
+| Ham | 84,173 | 66,163 | 40,964 | 250,930 | 258,174 |
+| Medyan 5 | 84,173 | 67,624 | 42,810 | 244,368 | 145,153 |
+| Geniş | 84,173 | 67,354 | 42,801 | 242,526 | 137,457 |
+| Kısa | 84,173 | 67,501 | 42,667 | 244,302 | 125,027 |
+
+Medyan 5 → kısa kişi isabeti %. Laptop normal P02 12,13 → 12,36 ve P14 60,00 → 59,40. Gözlük P29 38,99 → 39,38 ve P47 22,71 → 22,50. Lens P28 24,30 → 22,80 ve P53 67,46 → 67,16. PC normal P10 62,12 → 63,28, gözlük P16 54,77 → 54,46. P12 ile P17 başlangıç görevinde kayıt sonu ve dokuzuncu farklı hücre yok, P20 kayıt sonu eksik. P28'in Tobii günlük dosyasının son satırı eksik. Görevden yaklaşık 35 s sonra, puanlama penceresi bitince okuma durduruldu. Bu düzeltme öncesi 7/10, medyan 5 %45,454 idi.
+
+### Sınırlamalar
+
+Son video saati başlangıca göre laptopta 495–564 ms, PC'de 111–113 ms oynadı (puanlanan sekiz test kişisi). Aynı sekiz kişide kalibrasyonu sabit tutup sadece finali başlangıçtan hizalamak medyan 5 isabetini %42,810 → 38,049 değiştiriyor. Zaman belirsizliği filtre farkından büyük. Kameralar önerilen 720p altı, iki ekranın piksel ölçeği farklı ve görevler arasında zaman var. EOTT veri setinde test kişisi başına yalnız bir son video seçildi. Alt gruplardan gözlük, lens veya mesafe etkisi çıkarılamaz. Eğitim veya hiperparametre taraması yapılmadı.
+
+### Todo
+
+- Kalan 35 EOTT kişisini yeni yöntem seçimine katma. Yeni bağımsız karşılaştırma için sakla. Yüksek çözünürlük ve daha güvenilir zaman için EVE erişimi araştırılabilir. İzin gerektiren iki kaynağa başvuru yapılmadı.
+
+### SRS için cümle
+
+> On eight evaluable held-out EOTT participants, the shorter filter changed agreement with Tobii screen cells from 42.81% to 42.67%. Clock alignment materially affected the results.
+
+### Kaynaklar
+
+- Papoutsaki, A., Gokaslan, A., Tompkin, J., He, Y., Huang, J. (2018). [The Eye of the Typer Dataset (EOTT)](https://webgazer.cs.brown.edu/data/). Brown HCI, ETRA 2018, Release20180420. Veri ve şema, erişim 12 Aralık 2026.
+- Park, S., Aksan, E., Zhang, X., Hilliges, O. (2020). [Towards End-to-end Video-based Eye-Tracking](https://ait.ethz.ch/eve). ECCV 2020. Eşzamanlı ekran, yüz kamerası ve gaze verisi, erişim başvurulu. Erişim 12 Aralık 2026.
+- Funes Mora, K. A., Monay, F., Odobez, J.-M. (2014). [EYEDIAP, a database for the development and evaluation of gaze estimation algorithms from RGB and RGB-D cameras](https://zenodo.org/records/4467455). ACM ETRA 2014, Idiap. Ticari olmayan araştırma ve lisans başvurusu. Erişim 12 Aralık 2026.
