@@ -497,3 +497,54 @@ Node.js 24.19.0, `node experiments/dec-39/schedule-test.js --test`. 100 tohumda 
 ### SRS için cümle
 
 > The validation protocol crosses three viewing distances with three head directions and uses a separate calibration set.
+
+## 12 Aralık 2026 — İlk bağımsız mesafe ve dönüş oturumu
+
+### Sonuç
+
+**Derinlik sapması düzeltmesi ilerleme eşiğini geçmedi.** Kontrol → düzeltme, 72 hedefte doğru süre %37,938 → %38,096 (+0,158 puan, gereken +3), isabet 31 → 32, geçiş 56 → 59. 60 cm düz başta ikisi de %71,203 ve 7/9. Yöntemi varsayılan yapmıyoruz. Sekizinci turu tekrarlamak karar için gerekli değil.
+
+### Yöntem
+
+d3582b1 planı, Mehmet, 12 Aralık 2026, 03-23-32 UTC adlı kayıt, tohum 3567823622. Mezura ile yaklaşık mesafeler, gerçek kare başına mesafe ve açı için harici referans yok. Gözlük, normal oda ışığı. Dahili MacBook Pro kamera, 1920×1080 VP9, Chrome 159, görüntü alanı 1728×1084, tam ekran bayrağı kapalı. Aynı M4 Max ve yazılım ortamı, analiz Codex. FFprobe 9.1 ile 13.864 paket, son damga 462,141 s, JSON 462,137 s. İlk dokuz hedefle kalibrasyon, 81 test. Kalibrasyon ve test boyunca 5404 karede sıfır iz kaybı. Kayıt genelindeki 1485 kayıp bu pencerelerin dışında. Poz bayrakları yeniden hesaplamayla birebir eşleşti.
+
+```sh
+python experiments/dec-115/stream.py experiments/dec-39/rec/pilot-2026-12-12T03-23-32.webm
+python experiments/dec-115/crossed.py experiments/dec-115/rec/pilot-2026-12-12T03-23-32-mesh-13864.csv --sensitivity 8
+```
+
+[Denetim](../experiments/dec-115/crossed.py) iki yöntemi aynı offline.score ile çalıştırır. İlk poz dışındaki kullanılabilir toplam süre 108,101 s. Mehmet puanlar hesaplanmadan önce sekizinci turda baş yönünün değiştiğini bildirdi. Ana hesap tüm hedefleri içerir.
+
+### Ölçümler
+
+Tahmini derinlik cm ve yatay açı derece olarak P10 / medyan / P90. Bayrak kullanılabilir karelerde düzeltme yolunun seçilme oranı. Son üç sütun full → bias.
+
+| Tur ve istenen poz | Derinlik | Yatay açı | Bayrak % | Doğru süre % | İsabet /9 | Geçiş |
+|---|---|---|---:|---|---|---|
+| 1 · 60 düz | 60,8 / 62,1 / 64,1 | 0,5 / 0,9 / 1,6 | 0 | 71,20 → 71,20 | 7 → 7 | 7 → 7 |
+| 2 · 60 sol | 61,8 / 64,0 / 66,2 | 12,7 / 13,0 / 13,4 | 0 | 18,63 → 18,63 | 2 → 2 | 8 → 8 |
+| 3 · 45 sol | 56,2 / 58,5 / 60,2 | 14,1 / 14,5 / 15,1 | 23,82 | 19,47 → 19,47 | 2 → 2 | 5 → 5 |
+| 4 · 60 sağ | 74,5 / 77,3 / 79,6 | −12,9 / −12,3 / −11,9 | 94,83 | 61,63 → 63,14 | 7 → 7 | 5 → 5 |
+| 5 · 45 sağ | 58,1 / 59,7 / 63,3 | −14,2 / −13,8 / −13,1 | 100 | 73,19 → 73,19 | 7 → 7 | 0 → 3 |
+| 6 · 80 düz | 82,6 / 84,5 / 87,0 | 1,2 / 2,1 / 2,5 | 100 | 37,23 → 34,89 | 3 → 3 | 8 → 9 |
+| 7 · 45 düz | 60,2 / 61,3 / 63,2 | 1,2 / 1,6 / 2,0 | 0 | 48,15 → 48,15 | 5 → 5 | 6 → 6 |
+| 8 · 80 sağ, karışık | 96,3 / 98,4 / 101,7 | −15,0 / 0,6 / 1,2 | 100 | 26,73 → 29,49 | 3 → 3 | 10 → 9 |
+| 9 · 80 sol | 93,7 / 96,9 / 100,5 | 19,2 / 20,5 / 21,7 | 100 | 18,48 → 17,82 | 2 → 3 | 14 → 14 |
+
+Tur 8 hedef medyan açıları 0,6 / 1,0 / 0,7 / 1,3 / 0,9 / 0,7 / −15,5 / −14,6 / −14,5°. İlk altı hedefte 3/6, son üçünde 0/3 (iki yöntem de). Sekizinci tur hariç ikincil analizde doğru süre %39,539 → %39,326, isabet 28 → 29 /63, geçiş 46 → 50. Ana karar değişmedi.
+
+Özellik çıkarma ve çevrimiçi kontrol toplam 395,16 s. İlk 10 kare hariç ortalama 28,49 ms, P95 56,03 ms, 1866/13854 kare 33,33 ms üzerinde. Model yükleme, çıktı yazımı ve sonraki çevrimdışı analiz hariç.
+
+### Sınırlamalar
+
+Aynı kişinin yeni oturumu. Sekizinci turdan sabit sağ dönüş başarısı çıkarılamaz. Etiketler hedeflenen poz. Mesafe tahmini özellikle 45 cm düz başta 61,3 cm verdi. Bunun nedeni tek başına bu videodan belirlenemez. Eski hedef dizisiyle isabetler doğrudan kıyaslanamaz.
+
+Sonuç sonrası tanı için aynı I-DT sınırları ve ilk dokuz hedefle tüm karelerde tek bir harita zorlandı. 60 cm sol dönüşte poz bayrağı hiç açılmadı. Açmaya zorlayınca iki ışın haritası da 2/9'dan 0/9'a indi. Tüm 72 hedefte doğrudan açı %24,89 ve 18/72, sürekli full %35,42 ve 29/72, sürekli bias %35,57 ve 30/72. Tek başına dönüşte bayrağı açmak çözüm görünmüyor.
+
+### Todo
+
+- Bu oturum artık geliştirme verisi. Yeni bir yöntemi farklı kişilerde sınamadan genelleme iddiasında bulunma. Sol ve sağ dönüşte göz konumu ve açı hatasını ayrı incele.
+
+### SRS için cümle
+
+> The prespecified depth correction improved correct dwell time by 0.16 percentage points on a held-out session, below the three-point progression threshold.
