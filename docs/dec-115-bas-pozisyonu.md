@@ -194,3 +194,41 @@ experiments/dec-45/.venv/bin/python experiments/dec-115/evaluate.py --method mes
 ### SRS için cümle
 
 > During sequential replay of three recordings from one participant, the 95th percentile of processing time from video decoding to gaze angles was below 28 ms on an Apple M4 Max. Live camera latency and cross-participant accuracy remain unverified.
+
+## Dört nokta testi — 12 Aralık 2026, 02-04-32 UTC
+
+### Sonuç
+
+Önceden seçilen yöntem **devam ölçütünü geçmedi**. Poz değişiminde ışın haritasına dönen kontrol 22/64, dört yeni hedefle yerel afin 24/64. Fark +2, eşik +6. İki medyan hata azaldı ve hız koşulu geçti. 16 hedef kazanıldı, 14 kaybedildi, 34 hedefin doğru/yanlış durumu aynı kaldı. Sürekli yeniden kalibrasyonu varsayılan yapmıyoruz.
+
+### Yöntem
+
+Mehmet, 60 cm başlangıç, gözlük, normal oda ışığı. Apple M4 Max MacBook Pro dahili kamera, 1920×1080, macOS 27.2.1, Safari 27.2. Yukarıdaki DEC-45 ortamı, analiz Codex. Yerel pilot-2026-12-12T02-04-32.webm ve JSON. FFprobe 9.1 ile VP9, 10.965 paket, son zaman 365,527 s, JSON 365,568 s. Görüntü alanı 1728×1084, ekran 1728×1117. Test yarıda kesilmedi. İlk tur dokuz kalibrasyon, 16 test. Sonraki her tur dört bağımsız kalibrasyon sonra 16 test. Her hedef için ilk 500 ms hariç tutuldu. Ana karşılaştırmada 19b0a704 sürümündeki çevrimiçi yöntemler kullanıldı. Tüm kayıtlı ekran koordinatları ve poz bayrakları yeniden hesaplanarak doğrulandı.
+
+### Ölçümler
+
+| Poz | Yerel kalibrasyon kapalı | Açık | Kapalı x/y (%) | Açık x/y (%) |
+|---|---:|---:|---:|---:|
+| Sabit | 13/16 | 13/16 | 4,79 / 6,84 | 4,79 / 6,84 |
+| Sola yaslan | 6/16 | 2/16 | 8,94 / 12,90 | 5,06 / 27,05 |
+| Yaklaş | 2/16 | 11/16 | 4,28 / 22,54 | 5,59 / 7,82 |
+| Uzaklaş | 5/16 | 1/16 | 3,61 / 20,26 | 56,31 / 46,02 |
+| Sağa çevir | 9/16 | 10/16 | 10,54 / 7,46 | 5,05 / 7,19 |
+| Hareketli toplam | 22/64 | 24/64 | 6,72 / 15,79 | 6,62 / 15,51 |
+
+- Hareketli karenin isabeti 994/2884 → 1008/2884. İlk kullanılabilir 200 ms medyanı 23/64 → 22/64. Ekran dışı hedef 20 → 25. Poz bayrağı 60/64 hareketli, 0/16 sabit. Kayıp 22 kare 112,738–113,437 s aralığında, üçüncü turun yönergesi içinde. Hiçbir test hedefi eksik değil.
+- Video çözmeden hücreye kadar ilk 10 kare hariç ortalama 26,11 ms, P95 27,99 ms, P99 29,50 ms, maksimum 77,17 ms. 10.955 karenin 56'sı 33,3 ms'yi geçti. İlk kare 215,58 ms. 30 Hz kuyruk simülasyonu P95 28,09 ms. Canlı görüşme ölçülmedi.
+- Dördüncü turda baş pitch değeri kalibrasyondaki dört noktanın medyanlarının ortalamasında −9,05°, son test hedefinde −3,9°. Tahmini göz mesafesi de değişti. Bu birlikte değişim tek başına hata sebebini kanıtlamıyor.
+
+### Sınırlamalar
+
+Tek kişi, tek oturum. [guard.py](../experiments/dec-115/guard.py) sonuçları gördükten sonra yazıldı. Baş yaw/pitch/roll değerlerinin dört kalibrasyon medyanından Öklid uzaklığı eşikten büyükse ilk 3B kontrollü yönteme döner. 2°, 3°, 4°, 5° eşiklerinde sırasıyla 32, 29, 28, 25 isabet. 3° için x/y %6,62 / %12,68 ve 1266/2884 kare. Bu ek hesabın süresi ana hız testine dahil değil. Yeni kayıt olmadan eşiklerin üstünlüğü doğrulanmış sayılamaz.
+
+### Todo
+
+- Yeni bağımsız oturumda 3° kuralını değiştirmeden ve kontrolü koruyarak sınamak. Birincil ölçütler aynı. Özellikle uzaklaşma ve sola yaslanmada iyileşmeyi kontrol etmek.
+- Tekrar için stream.py ve evaluate.py komutlarının ardından DEC-45 ortamında `python experiments/dec-115/guard.py experiments/dec-39/rec/pilot-2026-12-12T02-04-32.webm experiments/dec-115/rec/pilot-2026-12-12T02-04-32-mesh-10965.csv` çalıştırılır.
+
+### SRS için cümle
+
+> In one prospective replay, four-point recalibration improved target accuracy from 22/64 to 24/64 after head movement, below the six-target threshold. Processing time from decoding to cell assignment was 27.99 ms at the 95th percentile.
