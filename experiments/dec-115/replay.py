@@ -13,6 +13,7 @@ import jitter
 import numpy as np
 import offline
 import paired
+import stabilize
 import yaw
 
 FPS = 30
@@ -349,20 +350,25 @@ def panel(image, left, target, point, size, color):
     label(draw, left + 180, 717, status, 26, color, True)
 
 
-def jitter_frames(trace):
-    """Compare the original display and the short zero-phase filter in the paired test."""
+def jitter_frames(trace, crop):
+    """Compare the original display with a single intervention in the paired test."""
     from PIL import Image, ImageDraw
 
     data, _, events = yaw.load(trace)
     _, second, early, late, _ = paired.validate(events)
     size = viewport(trace)
-    _, baseline, _, short = jitter.arms(data, second)
+    _, baseline, _, alternative = jitter.arms(data, second)
+    heading = "Kısa filtre"
+    if crop:
+        stable = trace.with_name(trace.stem.rsplit("-", 2)[0] + "-stable.csv")
+        alternative = jitter.arms(stabilize.substitute(data, stable), second)[1]
+        heading = "Yüz kutusu yumuşatıldı"
     times = data[:, 0]
     base = Image.new("RGB", (1600, 900), "#091728")
     draw = ImageDraw.Draw(base)
     label(draw, 52, 65, "DECODE", 24, CYAN, True)
     label(draw, 216, 65, "Bakış tahmininde titreme", 34, WHITE, True)
-    for left, color, title in ((52, GOLD, "Önceki gösterim"), (828, CYAN, "Kısa filtre")):
+    for left, color, title in ((52, GOLD, "Önceki gösterim"), (828, CYAN, heading)):
         label(draw, left, 151, title, 26, color, True)
         draw.rectangle((left, 205, left + 720, 657), "#f6f9fc")
         for step in (1, 2):
@@ -370,7 +376,7 @@ def jitter_frames(trace):
             draw.line((x, 205, x, 657), "#bacbdc", 2)
             draw.line((left, y, left + 720, y), "#bacbdc", 2)
     label(draw, 52, 835, "Siyah nokta hedefi, çemberin merkezi tahmini gösterir.", 22, WHITE)
-    label(draw, 1548, 835, "Aynı kare   /   Aynı kalibrasyon   /   30 fps", 21, MUTED, anchor="rm")
+    label(draw, 1548, 835, "Aynı kare   /   Aynı hedefler   /   30 fps", 21, MUTED, anchor="rm")
     start = early[0]["onset_ms"]
     ends = [event["offset_ms"] for event in events[18:]]
     for frame in range(round((late[-1]["offset_ms"] - start) * FPS / 1000)):
@@ -382,23 +388,23 @@ def jitter_frames(trace):
         draw = ImageDraw.Draw(image)
         name = "Geri dönüş" if event["set"] == "return" else "Uzun hedef"
         label(draw, 1548, 65, f"{name}   /   {stamp / 1000:.1f} sn", 23, MUTED, anchor="rm")
-        for left, color, points in ((52, GOLD, baseline), (828, CYAN, short)):
+        for left, color, points in ((52, GOLD, baseline), (828, CYAN, alternative)):
             panel(image, left, target, points[index] if index is not None else None, size, color)
         yield image
 
 
-def playback(trace, compare_maps, show_jitter):
+def playback(trace, mode):
     """Choose one continuous comparison or the ordinary sequence of test sections."""
-    if show_jitter:
-        yield from jitter_frames(trace)
-    elif compare_maps:
+    if mode in ("jitter", "crop"):
+        yield from jitter_frames(trace, mode == "crop")
+    elif mode == "compare":
         yield from comparison(trace)
     else:
         for section in sections(trace):
             yield from frames(*section)
 
 
-def render(trace, output, compare_maps, show_jitter):
+def render(trace, output, mode):
     """Stream RGB frames to an H.264 file without reading or embedding webcam pixels."""
     command = [
         "ffmpeg",
@@ -428,7 +434,7 @@ def render(trace, output, compare_maps, show_jitter):
         str(output),
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-        for image in playback(trace, compare_maps, show_jitter):
+        for image in playback(trace, mode):
             encoder.stdin.write(image.tobytes())
         encoder.stdin.close()
         if encoder.wait():
@@ -440,8 +446,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--jitter", action="store_true", help="Compare display filters for the paired trial")
-    modes.add_argument("--compare", action="store_true", help="Overlay both maps on the second drift round")
+    modes.add_argument("--jitter", dest="mode", action="store_const", const="jitter", help="Compare display filters")
+    modes.add_argument("--crop", dest="mode", action="store_const", const="crop", help="Compare face boxes")
+    modes.add_argument(
+        "--compare",
+        dest="mode",
+        action="store_const",
+        const="compare",
+        help="Overlay both maps on the second drift round",
+    )
     parser.add_argument("trace", nargs="?", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     args = parser.parse_args()
@@ -449,7 +462,7 @@ def main():
         return self_test()
     if not args.trace or not args.output:
         parser.error("Provide a mesh CSV and a new MP4 output path")
-    render(args.trace, args.output, args.compare, args.jitter)
+    render(args.trace, args.output, args.mode)
 
 
 if __name__ == "__main__":

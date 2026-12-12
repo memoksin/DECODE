@@ -18,6 +18,9 @@ def self_test():
     log = [{"type": "recording start", "epoch": 10}, {"type": "recording stop", "epoch": 1510}]
     assert origin_ms(log, 1000, True) == 510
     assert origin_ms(log, 1000, False) == 10
+    windows = np.array([[0, 0, 0], [0, 0, 2990], [1, 0, 3000], [1, 0, 6000]])
+    stamps = np.array([0, 750, 2249, 2250, 3000, 4000, 5500])
+    np.testing.assert_equal(interiors(stamps, windows), [-1, 0, 0, -1, -1, 1, -1])
     assert not set(DEVELOPMENT) & set(TEST)
     samples = np.array([[10, 0, 0], [20, 50, 50], [40, 100, 100]])
     result = match(np.array([0, 19, 30, 65, 66]), samples)
@@ -139,7 +142,35 @@ def recording(events, action):
     return stamps[0]
 
 
-def evaluate(folder, person, end_aligned):
+def interiors(stamps, locations):
+    """Use only the interior of each fixed display, excluding both transitions."""
+    changes = np.any(np.diff(locations[:, :2], axis=0) != 0, axis=1)
+    edges = np.r_[locations[0, 2], locations[1:, 2][changes], locations[-1, 2]]
+    groups = np.full(len(stamps), -1)
+    for index, start in enumerate(edges[:-1]):
+        groups[(stamps >= start + 750) & (stamps < edges[index + 1] - 750)] = index
+    return groups
+
+
+def stationary(times, stamps, locations, arms, truth, size):
+    """Compare step P95 on identical camera-clock pairs and report cell agreement."""
+    groups = interiors(stamps, locations)
+    target = jitter.cells(truth)
+    active = (groups >= 0) & (target >= 0)
+    valid = active & np.isfinite(arms[0]).all(1)
+    pairs = valid[:-1] & valid[1:] & (groups[:-1] == groups[1:]) & (np.diff(times) <= 80)
+    if not pairs.any():
+        raise ValueError("No matching stationary samples")
+    steps = []
+    hits = []
+    for points in (truth, *arms):
+        delta = np.diff(points, axis=0)[pairs] * size / 100
+        steps.append(np.percentile(np.linalg.norm(delta, axis=1), 95))
+        hits.append(100 * np.mean(jitter.cells(points)[active] == target[active]))
+    return np.array([pairs.sum(), *steps, *hits[1:]])
+
+
+def evaluate(folder, person, end_aligned, fixed=False):
     """Fit only on initial clicks and evaluate both clock alignments on the final task."""
     size = (1440, 900) if person in LAPTOP else (1920, 1200)
     events = json.loads((folder / f"{person}-events.json").read_text())
@@ -154,9 +185,14 @@ def evaluate(folder, person, end_aligned):
     arms = [raw, *jitter.stabilize(times, angles, raw)]
     samples = reference(folder / f"{person}-tobii.txt", start, stop)
     results = []
+    if fixed:
+        locations = np.loadtxt(folder / f"{person}-locations.tsv", skiprows=1)
     for offset in (start, stop - times[-1]):
         truth = match(times + offset, samples)
-        results.append([score(times, points, truth, size) for points in arms])
+        if fixed:
+            results.append(stationary(times, times + offset, locations, arms, truth, size))
+        else:
+            results.append([score(times, points, truth, size) for points in arms])
     print(
         person, len(times), "clock delta ms", round(stop - start - times[-1]), np.round(results, 2).tolist(), flush=True
     )
@@ -170,6 +206,7 @@ def main():
     parser.add_argument("--held-out", action="store_true")
     parser.add_argument("folder", type=Path, nargs="?")
     parser.add_argument("--end-aligned", action="store_true", help="Anchor the calibration task to recording stop")
+    parser.add_argument("--fixed", action="store_true", help="Compare paired steps inside stationary target windows")
     args = parser.parse_args()
     if args.test:
         return self_test()
@@ -179,11 +216,15 @@ def main():
     results = []
     for person in people:
         try:
-            results.append(evaluate(args.folder, person, args.end_aligned))
+            results.append(evaluate(args.folder, person, args.end_aligned, args.fixed))
         except ValueError as error:
             print(person, "unscored", error)
     if not results:
         raise ValueError("No evaluable sessions")
+    if args.fixed:
+        print("pairs, step P95 (Tobii, raw, median, wide, short), webcam hit rates")
+        print(np.mean(results, axis=0).round(3))
+        return
     print(len(results), "of", len(people), "reference %, inside %, correct %, error px, step P95 px")
     print(np.mean(results, axis=0).round(3))
     primary = int(args.end_aligned)

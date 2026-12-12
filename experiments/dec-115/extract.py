@@ -22,7 +22,15 @@ def assign(rows, indices, horizontal, vertical):
         rows[index][1:] = [y, x]
 
 
-def process(video, pipe, landmarker):
+def crop_at(frame, landmarker, boxes, index):
+    """Use a supplied offline box or the original per-frame mesh."""
+    if boxes is None:
+        return stream.mesh_features(landmarker, frame)[0]
+    box = boxes[index]
+    return tuple(box.astype(int)) if np.isfinite(box).all() else None
+
+
+def process(video, pipe, landmarker, boxes=None):
     """Decode every frame and batch crops, checking the first against single-frame inference."""
     import cv2
 
@@ -34,7 +42,7 @@ def process(video, pipe, landmarker):
             ok, frame = capture.read()
             if ok:
                 rows.append([capture.get(cv2.CAP_PROP_POS_MSEC), np.nan, np.nan])
-                box, _ = stream.mesh_features(landmarker, frame)
+                box = crop_at(frame, landmarker, boxes, len(rows) - 1)
                 if box:
                     if reference is None:
                         reference = stream.face_search.gaze_from_box(pipe, frame, box)

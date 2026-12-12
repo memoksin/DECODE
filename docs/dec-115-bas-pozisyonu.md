@@ -1231,7 +1231,7 @@ Yakın ve uzak toplamı ham 2 ve 8, medyan 3 ve 8, filtre 2 ve 6. Yeni paired i�
 
 ### Sınırlamalar
 
-Tam dizi sayısı mutlak hücre yanlılığına duyarlı. Her ek kayıp gerçek sakkadın silindiğini kanıtlamaz. Aynı kişinin farklı protokolleri. EOTT'nin hareketli son nokta testi sabit hedef titremesi değildir.
+Tam dizi sayısı mutlak hücre yanlılığına duyarlı. Her ek kayıp gerçek sakkadın silindiğini kanıtlamaz. Aynı kişinin farklı protokolleri. EOTT son nokta testinin tüm zaman çizelgesi hedef değişimlerini de içerir.
 
 ### Todo · bağımsız veri sınaması
 
@@ -1315,7 +1315,7 @@ Kutu değişince kırpmanın konumu ile yeniden boyutlandırma birlikte değişi
 
 ### Sonuç
 
-İlk dış kişi testinde kısa filtre 3×3 isabeti artırmadı. 10 test kişisinden 8'i bitiş zamanıyla eşleşti. Eşit kişi ortalaması medyan 5 %42,810 → kısa %42,667. Geniş filtre %42,801. Üç puan eşiğini ikisi de geçmedi. Ölçülen değerler hareketli hedef görevinin zaman dizisindeki Tobii hücresi ile uyumdur. Kod okuma veya deneyim sınıflandırması değil.
+İlk dış kişi testinde kısa filtre 3×3 isabeti artırmadı. 10 test kişisinden 8'i bitiş zamanıyla eşleşti. Eşit kişi ortalaması medyan 5 %42,810 → kısa %42,667. Geniş filtre %42,801. Üç puan eşiğini ikisi de geçmedi. Ölçülen değerler dokuz sabit hedef ve aralarındaki geçişlerdeki Tobii hücresi ile uyumdur. Kod okuma veya deneyim sınıflandırması değil.
 
 ### Yöntem
 
@@ -1362,3 +1362,45 @@ Son video saati başlangıca göre laptopta 495–564 ms, PC'de 111–113 ms oyn
 - Papoutsaki, A., Gokaslan, A., Tompkin, J., He, Y., Huang, J. (2018). [The Eye of the Typer Dataset (EOTT)](https://webgazer.cs.brown.edu/data/). Brown HCI, ETRA 2018, Release20180420. Veri ve şema, erişim 12 Aralık 2026.
 - Park, S., Aksan, E., Zhang, X., Hilliges, O. (2020). [Towards End-to-end Video-based Eye-Tracking](https://ait.ethz.ch/eve). ECCV 2020. Eşzamanlı ekran, yüz kamerası ve gaze verisi, erişim başvurulu. Erişim 12 Aralık 2026.
 - Funes Mora, K. A., Monay, F., Odobez, J.-M. (2014). [EYEDIAP, a database for the development and evaluation of gaze estimation algorithms from RGB and RGB-D cameras](https://zenodo.org/records/4467455). ACM ETRA 2014, Idiap. Ticari olmayan araştırma ve lisans başvurusu. Erişim 12 Aralık 2026.
+
+### Ek tanı ön planı · EOTT sabit hedef aralıkları
+
+16 final_dot_test_locations.tsv dosyasının her birinde 9 farklı hedef ve 8 değişim var. Yukarıdaki tüm video raporu geçişleri de kapsar. İki saat eşlemesinin farkını azaltmak için her hedefin ilk ve son 750 ms'sini at. Kalan damgaları kamera ve Tobii için birlikte kullan. Ardışık iki damga aynı sabit aralıkta, ≤80 ms, ikisinde de geçerli ekran içi Tobii ve sonlu webcam ölçümü olmalı. Yöntem seçmeden, bitiş hizalamasıyla aynı sekiz kişide medyan 5 ve kısa filtre adım P95'lerini Tobii ile karşılaştır. Her kişide iki webcam P95'i de Tobii'den büyükse hareket farkını araştır. Bu tanı gerçek hedef etiketiyle konum düzeltmez. Saat duyarlılığı için başlangıç hizalamasındaki sabit pencere isabeti de verilecek.
+
+
+### Ek tanı sonucu
+
+[eott.py](../experiments/dec-115/eott.py) --held-out --end-aligned --fixed. Aynı 8 kişinin 1541 zaman çiftinde, bitiş hizalamasıyla, kişi eşit P95 adım ortalaması Tobii 84,59 px, webcam ham 158,28 px, medyan 5 69,46 px, geniş 28,95 px, kısa 46,57 px. Ham adım 8/8 kişide Tobii'den büyük, medyan 5 yalnız 2/8, kısa filtre 0/8. Medyan 5 / kısa hücre uyumu %43,367 / 43,378. Final başlangıçtan hizalanırsa %41,441 / 41,121. Filtreli tahmin, filtrelenmemiş Tobii akışından küçük adımlar atabilir ve aynı anda yanlış hücrede kalabilir. Bu ölçümde iki cihazın mutlak hassasiyeti sıralanamaz.
+
+## 12 Aralık 2026 · Merkezli beş kare yüz kutusu
+
+### Yöntem
+
+8efbab7 planı. Önce paired, ilk aşama geçildiği için aynı yöntem depth ve drift. Bu iki kayıtta ayrı ayrı her uzun test bloğunda (depth 27 hedef birlikte, drift her tur kendi haritasıyla) ham medyan ve P95 adımda ≥%20 düşüş, doğru süre en çok 1 puan kayıp, isabet, çift ve yakın/uzak ayrı tam dönüş sayılarında kayıp olmaması aranacak. Depth için doğru süre ve isabet 60 ve 45+80 ayrı, çift 45+80. Bu iki kayıt da geliştirme verisi.
+
+### Sonuç
+
+Paired ilk aşaması geçti. Depth ve drift ek koşulları geçmedi. Daha sakin kutu, doğru AOI garantisi vermiyor. Varsayılan yapılmadı.
+
+### Ölçümler
+
+Mehmet'in 12 Aralık kayıtları, Codex, aynı M4 Max MPS ortamı. [stabilize.py](../experiments/dec-115/stabilize.py) ile her video ayrı, yeniden puanlama --score-only. İki geçişte önce kutular, sonra extract.py ile en fazla 16 karelik grup çıkarımı. Orijinal tekil çıkarıma karşı ilk geçerli kare kontrolü. Tüm zaman damgaları ve yüz geçerliliği eşleşti. Toplam süreler paired 67,00 s, depth 84,93 s, drift 96,83 s. İş yükü stream.py ile farklı. [replay.py](../experiments/dec-115/replay.py) --crop ile paired, her iki tarafta beşli ekran medyanı ve aynı ikinci dokuzlu, iki farklı kutu. 2307 kare 76,90 s, tam video çözüldü.
+
+| Blok | Ham medyan adım px | Ham P95 px | Medyan hedef hatası px | I-DT doğru süre % | İsabet | Çift | Yakın / uzak |
+|---|---|---|---|---|---|---|---|
+| Paired | 35,34 → 24,04 | 116,76 → 84,24 | 162,63 → 159,92 | 74,89 → 76,32 | 14 → 15 | 10 → 12 | 2 / 3 → 2 / 3 |
+| Depth | 55,40 → 43,48 | 181,62 → 154,82 | 313,08 → 314,83 | 60 cm 41,81 → 37,85 ve 45+80 cm 21,26 → 21,15 | 5 → 4 ve 4 → 4 | 0 → 0 (45+80) | 0 / 0 → 0 / 0 |
+| Drift 1 | 37,75 → 32,23 | 110,95 → 87,60 | 243,61 → 243,02 | 68,82 → 68,25 | 7 → 6 | 5 → 3 | 0 / 3 → 0 / 3 |
+| Drift 2 | 30,37 → 21,53 | 90,01 → 65,20 | 152,70 → 152,88 | 90,66 → 88,66 | 8 → 8 | 6 → 6 | 0 / 1 → 0 / 0 |
+
+### Sınırlamalar
+
+Tek kişi. Ardışık çift örneğinde kutu tamamen sabitken gerçek dizide beşli kutu medyanı hareket edebilir. Ağ çıkarımının gruplanması küçük sayısal fark yaratabilir. Yüz kutusunun etkisi gözlük veya ışığın bağımsız etkisi olarak yorumlanamaz.
+
+### Todo
+
+- Yeni aday yöntemlerde sabit hedef titremesi ile bakış konumu hatasını ayrı tut. Kullanılmamış EOTT kişilerini karşılaştırma yöntemi sabitlenene kadar ayır. Kamera zaman eşlemesini doğrulamadan milisaniye düzeyinde sakkad sonuçları raporlama.
+
+### SRS için cümle
+
+> Stabilizing the input crop reduced median steps but lost one large return and failed to preserve target accuracy across sessions.
