@@ -1562,3 +1562,14 @@ Sadece final saati başlangıca göre eşlenince %44,625 → 51,624 (+6,999 puan
 ### SRS için cümle
 
 > Agreement with Tobii increased by 7.87 percentage points among 18 evaluable held-out participants. The study fell short of the prespecified minimum of 20 participants.
+
+## 12 Aralık 2026 · Baş pozuna göre göz görüntüsünü düzeltme
+
+### Yöntem
+
+Keşif ön planı. Önceki 1080p paired kaydının ikinci dokuzlu kalibrasyonu. Anlık Intel kontrolü ile iki yeni kolu karşılaştır. MediaPipe yüz dönüş matrisinin en yakın düzgün dönmesini al. Her gözde yerel teğet düzlemin görüntüye izdüşümünü, göz köşelerinin orta noktasındaki perspektif türeviyle yaklaşıkla. Düzlemdeki köşe mesafesinin 1,8 katı kareyi 60×60 BGR olarak örnekle. HFOV önceki 68° varsayımı. Bu yöntem gerçek göz küresini veya gözlük yansımasını modellemez. Her iki kolda da yeni kırpma ve kalibrasyon var.
+
+- Görüntü etkisi. Ağın baş açısı girdisi eskisi gibi Intel baş modeli, çıkış doğrudan.
+- Baş koordinatları. Ağda baş açısı sıfır, çıkış yönünü MediaPipe dönüşüyle kamera koordinatlarına geri al. İki dokuzluda da sola bakarken Intel x pozitif, aşağı bakarken y negatif, ön yönde z negatif. Kamera görüntüsü aynalanmamış. MediaPipe sağ, yukarı, kameraya doğru pozitif. Dönüşün iki yanında z işaretini ters çevir. Bu deneysel eksen varsayımıdır.
+
+Kontrolün eş hedeflerde mutlak kayma medyanını iki eksende de ≥%50 düşürme, Intel tekil doğru süresinde ≥3 puan artış ve tekil yakın/uzak tam dönüşlerde kayıp olmaması mekanizma ölçütü. Kullanım için ayrıca L2CS ile eşit ortalama L2CS'yi ≥3 puan geçmeli, isabet, çift ve yakın/uzak tam dönüşler düşmemeli. İkinci kol için referans pozda birim dönüş, bilinen yapay yaw ve ters dönüş sayısal kontrolü yapılacak. İlk kayıt kararı sonrası farklı protokoller ayrı. Tüm eski EOTT kişileri artık önceden görülmüş kabul edilir, yeni bağımsızlık iddiası yok.
