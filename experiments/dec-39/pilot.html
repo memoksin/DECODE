@@ -77,6 +77,10 @@
   <div id="camInfo"></div>
   <button id="startBtn" disabled>2. Kaydı başlat (tam ekran)</button>
   <div id="msg"></div>
+  <div id="downloads" hidden>
+    <button id="videoDownload">Videoyu indir</button>
+    <button id="jsonDownload">JSON indir</button>
+  </div>
 </div>
 <div id="stage"><div id="dot"></div><div id="count"></div>
   <div id="instr"><div id="head"><div class="eye l"></div><div class="eye r"></div><div class="nose"></div></div>
@@ -274,14 +278,27 @@ async function run() {
   });
 
   const stamp = wallStart.replace(/[:.]/g, "-").slice(0, 19);
-  save(new Blob(chunks, { type: recorder.mimeType || "video/webm" }), `pilot-${stamp}.webm`);
-  save(new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }), `pilot-${stamp}.json`);
+  const video = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+  const metadata = new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" });
+  prepareDownloads(stamp, video, metadata);
 
   $("stage").style.display = "none"; $("setup").style.display = "block"; $("startBtn").disabled = false;
   $("msg").textContent = (aborted ? `Yarıda kesildi (${aborted}). ` : "Bitti. ") +
-    `İndirilen: pilot-${stamp}.webm + .json\n${events.length} nokta, ${s.width}×${s.height}, ölçülen ~${fps ? fps.toFixed(1) : "?"} fps` +
+    (video.size ? "İndirmeleri kontrol et. Eksik dosya için aşağıdaki düğmeyi kullan.\n" : "Video boş, yalnızca JSON hazır.\n") +
+    `Dosyalar: pilot-${stamp}.webm + .json\n${events.length} nokta, ${s.width}×${s.height}, ölçülen ~${fps ? fps.toFixed(1) : "?"} fps` +
     (meta.screen.fullscreen_ok ? "" : "\nUyarı: sayfa tam ekran değildi, nokta konumları JSON'daki inner_w/inner_h'ye göre.") +
     `\nİki dosyayı experiments/dec-39/rec/ klasörüne taşı.`;
+}
+
+// Keep both blobs available even if the browser blocks consecutive downloads.
+function prepareDownloads(stamp, video, metadata) {
+  $("downloads").hidden = false;
+  $("videoDownload").disabled = !video.size;
+  $("videoDownload").textContent = video.size ? `Videoyu indir (${(video.size / 1e6).toFixed(1)} MB)` : "Video boş";
+  $("videoDownload").onclick = () => save(video, `pilot-${stamp}.webm`);
+  $("jsonDownload").onclick = () => save(metadata, `pilot-${stamp}.json`);
+  if (video.size) save(video, `pilot-${stamp}.webm`);
+  save(metadata, `pilot-${stamp}.json`);
 }
 
 function save(blob, name) {
