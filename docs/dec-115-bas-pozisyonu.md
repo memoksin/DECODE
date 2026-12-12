@@ -345,3 +345,45 @@ Aynı kişi, aynı cihaz ve tekrarlanan hedef dizisi. Sağa dönüşte Mehmet ya
 ### SRS için cümle
 
 > On a held-out recording of the same participant, personal regression improved displaced-pose accuracy by one target out of 64 and increased median vertical error. Replay P95 was 27.98 ms on the M4 Max.
+
+## 12 Aralık 2026 — Çevrimdışı analiz ve STA öncesi hücre geçişleri
+
+### Sonuç
+
+Kod okuma kayıttan işlenecek. Kare süresi yerine toplam analiz süresinin kayıt süresine oranını izleyeceğiz. Araştırmadaki öncelik doğru hücrede geçen süreyi artırırken kısa bakışları ve geçişleri korumak. DEC-84'ün merkezli beş karelik filtresi şimdilik korunuyor.
+
+### Yöntem
+
+Mehmet'in yukarıdaki beş MacBook Pro kaydı, analiz Codex. Aynı donanım ve aynı mesh özellikleri. [offline.py](../experiments/dec-115/offline.py) her oturumun sadece ilk dokuz hedefiyle açı ve ışın haritalarını kurar. Başka kişisel kayıt gerekmez. DEC-115 poz bayrağı haritayı seçer. Açı medyanı ardından [DEC-84 I-DT](dec-84-fixation.md) (100 ms, 3°) uygulanır. İz kaybında veya 80 ms üstü boşlukta kesilir. Her fixation için ham ekran tahminlerinin medyanı alınır. İlk 500 ms sonrası hedef penceresiyle kesişen süreler sayılır. Ekran dışı ve eksik süre paydada kalır. Hücreler tam ekran 3×3. En uzun toplam süreyi tek başına alan hücre doğruysa isabet sayılır. Geçiş, aynı hedef penceresinde art arda görülen farklı ekran içi hücrelerdir.
+
+```sh
+python experiments/dec-115/offline.py experiments/dec-115/rec/*-mesh-*.csv experiments/dec-115/rec/*39-09-personal-*.csv
+```
+
+### Ölçümler
+
+| Baş | Medyan | Ekran içi süre % | Doğru süre % | Geçiş | İsabet |
+|---|---|---:|---:|---:|---:|
+| Sabit | Geçmiş 5 | 92,23 | 75,72 | 24 | 64/80 |
+| Sabit | Merkezli 5 | 93,02 | 75,02 | 30 | 61/80 |
+| Sabit | Merkezli 9 | 93,60 | 76,32 | 19 | 66/80 |
+| Poz değişmiş | Geçmiş 5 | 68,41 | 32,27 | 72 | 74/192 |
+| Poz değişmiş | Merkezli 5 | 68,84 | 32,70 | 76 | 78/192 |
+| Poz değişmiş | Merkezli 9 | 70,01 | 32,42 | 77 | 79/192 |
+
+30 Hz sentetik örnekte 6° sapıp geri dönen dört karelik bakışta merkezli 5 kare E→F→E dizisini korudu. Merkezli 9 kare yalnız E verdi.
+
+Son kaydın 26,16 ms/kare ortalamasıyla tahmini oran 0,785. [DEC-87 süreleri](../experiments/dec-87/code_participants.csv) A için 37 kişide medyan 63 s, B için 36 kişide 25,15 s. 30 Hz varsayımıyla tekil analiz yaklaşık 49,4 ve 19,7 s sürer. Kalibrasyon videosu 30–60 s ise ek 23,5–47,1 s. Bu doğrusal tahmin model açılışı, aktarım, kuyruk, disk çıktısı, fixation, STA ve container yükünü içermez.
+
+### Sınırlamalar
+
+Tek kişi, uzun sabit hedefler, gerçek kod okuma yok. Gerçek bakış referansı olmadan her geçişin hata olduğu söylenemez. Dokuz karelik pencere gerçek kısa bakışları da silebilir. Testler sınıflandırma başarısı ölçmüyor. [DEC-87](dec-87-kod-secimi.md) görselleri 1920×1080 ekranda özgün boyutlarıyla gösterilirse bir hücre yüksekliği A'da 145, B'de 70 piksel. Tam ekran sonucu bu ölçekte geçerli sayılamaz.
+
+### Todo
+
+- İki kodu ayrı değerlendir. Bir kişinin bütün kayıtlarını dışarıda tutarak kalan kişilerden her grup için STA yolu çıkar. Test kişisinin iki benzerlik skorunu, farkını ve kararını kaydet. Eşitlik ve yetersiz veri kuralını ölçümden önce sabitle. Dengeli doğruluk, karışıklık matrisi ve karar verilenlerin oranını raporla.
+- Önce etiketli referans verisinde sınıflandırmayı, sonra aynı panel geometrisiyle webcam etkisini ölç. Parametre seçimine test kişisini katma. Pilot etiketleriyle deneyim sınıfı tahmini yapma.
+
+### SRS için cümle
+
+> The prototype processes recorded calibration and code-reading segments offline. Evaluation measures gaze coverage, AOI dwell accuracy, participant-held-out classification and total processing time per recorded minute.
