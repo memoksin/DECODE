@@ -115,6 +115,19 @@ def evaluate(trace, use_cache):
         yield scores
 
 
+def check_design(traces):
+    """Require one complete session per protocol without duplicate recordings."""
+    if len(traces) != 3 or len({path.stem.rsplit("-", 2)[0] for path in traces}) != 3:
+        raise ValueError("Provide one trace for each of the three protocols")
+    designs = []
+    for trace in traces:
+        _, _, events = yaw.load(trace)
+        groups = blocks(events)
+        designs.append([len(group[1]) for group in groups])
+    if sorted(designs) != [[9], [9, 9], [18]]:
+        raise ValueError("Expected depth, drift and paired once each")
+
+
 def main():
     """Require one depth, one drift and one paired recording for the decision."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -124,15 +137,7 @@ def main():
     args = parser.parse_args()
     if args.test:
         return self_test()
-    if len(args.traces) != 3 or len({path.stem.rsplit("-", 2)[0] for path in args.traces}) != 3:
-        parser.error("Provide one trace for each of the three protocols")
-    designs = []
-    for trace in args.traces:
-        _, _, events = yaw.load(trace)
-        groups = blocks(events)
-        designs.append([len(group[1]) for group in groups])
-    if sorted(designs) != [[9], [9, 9], [18]]:
-        parser.error("Expected depth, drift and paired once each")
+    check_design(args.traces)
     results = []
     for trace in args.traces:
         results.extend(evaluate(trace, args.score_only))

@@ -191,6 +191,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", nargs="?", type=Path)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--diag-in", type=float, help="Also print the DEC-84 angular error for a fixed distance")
     args = parser.parse_args()
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -199,7 +200,8 @@ def main():
     if not args.video:
         parser.error("video path required")
     video = args.video.resolve()
-    events = dec39.load_meta(video)["events"]
+    meta = dec39.load_meta(video)
+    events = meta["events"]
     frames = read_frames(video)
     gaze_rows = fx_mod.read_gaze_csv(video.with_name(video.stem + "-gaze.csv"))
     found = fx_mod.fixations(gaze_rows)
@@ -207,6 +209,19 @@ def main():
     mappings, calib_count = fit_methods(frames, events)
     results = {method: score_method(mappings[method], frames, kept, events) for method in METHODS}
     print_tables(video.name, results, calib_count, len(found) - len(kept))
+    if args.diag_in is not None:
+        distance = meta.get("distance_cm")
+        if not distance or distance <= 0 or not np.isfinite(args.diag_in) or args.diag_in <= 0:
+            parser.error("Expected positive distance_cm and screen diagonal")
+        print("Fixed-distance estimate using DEC-84 geometry")
+        print("| method | shown | with fixation | err x % | err y % | deg | right cell | time in right cell % |")
+        print("|---|---|---|---|---|---|---|---|")
+        # DEC-84 maps a smoothed fixation center; A maps the raw mean within those bounds.
+        original, _ = accuracy.fit_calibration(gaze_rows, events)
+        baseline = accuracy.score(fx_mod.fixations(gaze_rows, original), events)
+        for method, rows in {"DEC-84": baseline, **results}.items():
+            accuracy.add_degrees(rows, dec39.viewport(meta), args.diag_in, distance)
+            print(accuracy.summary(rows, method))
 
 
 if __name__ == "__main__":

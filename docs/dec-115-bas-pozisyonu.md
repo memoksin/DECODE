@@ -1648,3 +1648,77 @@ Aynı dört blokta L2CS, ham Intel, hizalı Intel ve L2CS ile her birinin eşit 
 
 - Evdokimov, A., Finegan-Dollak, C. ve Robbins, A. (2024). [WEyeDS: A Desktop Webcam Dataset for Gaze Estimation](https://robbinslab.github.io/weyeds/), ETRA '24, 52. DOI 10.1145/3649902.3655646. Yüz ve göz görüntüleri, hedef koordinatları, kurumsal e-posta ile talep. Eşzamanlı cihaz kaydı doğrulanmadı.
 - Kar, A. ve Corcoran, P. (2019). [NUIG_EyeGaze01](https://data.mendeley.com/datasets/cfm4d9y7bh/1), Mendeley Data, sürüm 1, DOI 10.17632/cfm4d9y7bh.1. Farklı mesafe ve pozlarda bakış CSV'leri, eşleşmiş yüz videosu doğrulanmadı. İki kaynağa erişim 12 Aralık 2026, sonuçlara katılmadılar.
+
+## 12 Aralık 2026 · Geri dönüş kazanımının bileşenleri
+
+### Sonuç
+
+4e1354e planı geçmedi. Geri dönüş kazanımının çoğu iki tahmini birleştirmeden geliyor. İlave hizalamanın katkısı dört blokta sırasıyla 0, 0, 0, +2 tam dönüş. İki karışımın da isabet ve çift sayısı L2CS'den düşük.
+
+### Yöntem
+
+[components.py](../experiments/dec-115/components.py) rec/*T1[45]-*mesh*.csv. Önceki aynı Mehmet videoları, M4 Max ortamı, Codex. L2CS I-DT sınırları tüm sütunlarda aynı. Her bileşen kendi dokuzlu haritasıyla. Dönüş hedeflerinde ilk 500 ms payda dışında. Süreler dört blok ortalaması, sayılar toplam.
+
+### Ölçümler
+
+| Harita | Uzun doğru % | İsabet /45 | Çift /40 | Dönüş doğru % | A / B / A isabeti (48'er) | Tam /48 | Dönüş içi değişim |
+|---|---:|---:|---:|---:|---|---:|---:|
+| L2CS | 69,045 | 34 | 22 | 47,820 | 27 / 22 / 22 | 9 | 17 |
+| Intel | 48,305 | 22 | 11 | 52,193 | 27 / 25 / 24 | 13 | 13 |
+| Hizalı Intel | 53,737 | 25 | 14 | 54,428 | 29 / 25 / 24 | 13 | 16 |
+| L2CS + Intel | 65,315 | 30 | 18 | 76,445 | 39 / 35 / 37 | 28 | 11 |
+| L2CS + hizalı Intel | 69,289 | 32 | 19 | 78,032 | 40 / 36 / 38 | 30 | 8 |
+
+### Sınırlamalar
+
+Dönüş dizileri uzun testle aynı mekânsal dağılıma sahip değil. Buradaki değişimler aynı hedef içinde. Daha kısa okuma bakışları henüz sınanmadı.
+
+### Todo
+
+- İki tahmini eşit birleştirmek yerine kalibrasyon karelerinin kendi değişkenliğini dikkate almayı dene.
+
+### SRS için cümle
+
+> The eye-plane adjustment added two complete returns in one of four blocks compared with averaging the unwarped estimates.
+
+## 12 Aralık 2026 · DEC-115 eski pilotların yüzde ve derece denetimi
+
+### Sonuç
+
+5 Aralık'taki iki sabit kayıtta baş pozisyonu düzeltmesi C, önceki DEC-84 isabetlerini değiştirmedi. Açısal hata ilkinde +0,1°, ikincisinde −0,4°. İlk karar ve 9 Aralık karşılaştırması değişmedi.
+
+### Yöntem
+
+[compare.py](../experiments/dec-115/compare.py) eski iki WebM için ayrı ayrı --diag-in 16.2. Arşivdeki gaze ve head CSV'leri. [DEC-84 accuracy.py](../experiments/dec-84/accuracy.py) ile aynı derece hesabı. DEC-84 sabitleme içinde filtreli açıların ortalamasını, A aynı sınırlardaki ham ortalamayı eşler. Bu tarihsel karşılaştırma iki kalibrasyon turunu birlikte kullanıyor.
+
+### Ölçümler
+
+Mehmet, 5 Aralık 2026 16-26-22 ve 18-12-48 UTC, 12 Aralık Codex tekrar hesabı. M4 Max, DEC-45 Python 3.12.14, NumPy 1.26.4. Kamera ve ağ geçmişi [DEC-84](dec-84-fixation.md). Kullanılan kalibrasyon karesi 812 ve 810. Her yöntemde 16/16 hedefte ölçüm var. Sıra x/y medyan hata (%), derece ve doğru hedef.
+
+| Eşleme | 16-26 | 18-12 |
+|---|---|---|
+| DEC-84 | 3,1 / 6,0 · 1,8° · 12/16 | 4,0 / 3,4 · 2,2° · 13/16 |
+| A | 3,2 / 5,5 · 1,7° · 12/16 | 3,9 / 3,3 · 2,2° · 13/16 |
+| B | 4,0 / 6,1 · 2,0° · 11/16 | 6,3 / 7,2 · 2,2° · 9/16 |
+| C0 | 3,2 / 5,2 · 1,8° · 12/16 | 3,9 / 3,5 · 2,2° · 13/16 |
+| C | 3,0 / 6,7 · 1,9° · 12/16 | 3,0 / 4,8 · 1,8° · 13/16 |
+
+### Sınırlamalar
+
+59 cm yaklaşık ölçüm. Görüntü alanları 1728×1084 ve 1728×1028, ekran köşegeni varsayımı 16,2 inç. Donmuş tarihsel C eski açı sırasını ve eski hücre kuralını koruyor. Hareketli başa sabit mesafeyi uygulama. Bu tablo yeni I-DT doğru süre sonuçlarıyla karıştırılmamalı.
+
+### Todo
+
+- Bu veri üzerinden varsayılan eşlemeyi değiştirme.
+
+### SRS için cümle
+
+> Head-position correction preserved 12/16 and 13/16 target hits in two stationary pilot sessions.
+
+## 12 Aralık 2026 · Kalibrasyondaki doğal değişkenlikle ortak harita ön planı
+
+### Yöntem
+
+Keşif. İki modelin ayrı ekran haritalarını eşit ortalamak yerine L2CS iki açısı ve Intel birim yönünün ilk iki bileşeniyle tek afin harita. Kalibrasyonda yalnız hedef medyanı yerine tüm geçerli eşleşmiş kareleri kullan. Her dokuz hedefin toplam ağırlığı bir, kare ağırlığı hedefteki kare sayısının tersi. Kareler bağımsız örnek sayılmaz. Sabit terim serbest, ek ceza veya katsayı taraması yok. Ayrı kontrol iki modelin kendi ağırlıklı kare haritalarının eşit ortalaması. Karşılaştırma önceki iki medyan haritasının eşit ortalaması.
+
+Dört 60 cm pilot blokta ham Intel ve aynı L2CS sabitleme sınırları. EOTT'nin artık tamamı geliştirme verisi olan 31 puanlanabilir kişisinde bitiş hizalaması, aynı 200 ms kalibrasyon, 5 kare medyanı. Yeni kolun ilerlemesi için pilotlarda ortalama ≥3 puan doğru süre kazancı, hiçbir blokta >3 puan kayıp yok, toplam isabet, çift, yakın ve uzak dönüş sayılarında düşüş yok. EOTT'de ≥3 puan hücre artışı, yarıdan fazla kişide artış, normalize medyan hata ve kapsamada kötüleşme yok. İki koşul da gerekli. Test kişi etiketleri ağırlıklara girmez. Yeni bağımsız doğrulama sayılmaz.
