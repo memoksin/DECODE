@@ -1997,3 +1997,35 @@ Yerel olay dosyalarında gözlük etiketi yok. Parlak piksel ölçütü gözlü�
 ### SRS için cümle
 
 > Large vertical discrepancies persisted even with continuous face detection and complete eye crops.
+
+## 13 Aralık 2026 · Adım 11, panel pilotu
+
+### Sonuç
+
+[DEC-39 pilotunda](../experiments/dec-39/pilot.html) kod paneli modu hazır. Gerçek kayıt henüz yok.
+
+### Yöntem
+
+60 cm, tarayıcı yakınlaştırması %100, tam ekran. [DEC-87](dec-87-kod-secimi.md) boyutları CSS pikseli olarak ortalandı. JSON her hedefte panelin sol üst köşesini ve boyutunu saklar. Video ve JSON aynı kökle dec-39/rec dizinine konur. dec-115 içinde PYTHONPATH=.venv/ort ile DEC-45 Python kullanarak önce kkgaze.py --threads 4 VIDEO, sonra panelpilot.py JSON çalıştırılır. Kare süresi medyan periyotla sınırlı.
+
+### Ölçümler
+
+1728×1117 sentetik tarayıcı boyutunda JS planı ve Python puanlayıcı birlikte denendi. 9 kalibrasyon ve 18/18 doğru merkez, A ve B %100. Kayıp, boşluk ve dışarı taşma birim testi geçti.
+
+### Sınırlamalar
+
+Merkez hedefleri sınırdaki okumaları temsil etmez. Kamera ve tam ekran uçtan uca denenmedi.
+
+### Todo
+
+- Tek panel kaydını iki panel için ayrı puanla.
+
+### SRS için cümle
+
+> The pilot records each code panel’s viewport bounds alongside the target timestamps.
+
+## 13 Aralık 2026 · Hız ön planı
+
+### Yöntem
+
+Aynı dört 60 cm blok, gaze-nc. Referans her bloğun kendi kalibrasyonu. Önce her videonun yalnız ilk dokuzlusunu kullan. Sonra aynı ilk dokuzlu ile sıfırdan başlayarak her ikinci kareyi işle. Yalnız atlanan komşu kareye son tahmini taşı (en çok 50 ms, kayıp yüzü doldurma). Kalibrasyon kareleri tam hızda. L2CS I-DT sınırları sabit. Kayıp ve ekran dışı süre paydada, ilk 500 ms hariç. Önbellek benzetiminde her kol için referansa göre ortalama doğru süre kaybı ≤2 puan, her blokta ≤5 puan ve ≥36/48 dönüş şart. İkinci kol için ayrıca drift videosunda ilk 120 kareyi iki bağlam tam hız ve bir bağlam yarı hız ile CPU 4 iş parçacığında birer kez ölç, çıkarım süresi en az iki kat kısalmalı. Bağlam kurulumu ve video çözme zaman dışında. Tarama yok.

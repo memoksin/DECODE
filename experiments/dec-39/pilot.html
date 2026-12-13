@@ -71,7 +71,8 @@
   </div>
   <label for="mode">Mod</label>
   <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
-    <option value="paired">Çift kalibrasyon (~2 dk) — 60 cm, baş düz</option>
+    <option value="panel">DEC-115 · Kod panelleri A ve B (~1 dk) — 60 cm</option>
+<option value="paired">Çift kalibrasyon (~2 dk) — 60 cm, baş düz</option>
     <option value="drift">Sabit mesafede kayma (~3 dk) — 60 cm, 2 tur, baş düz</option>
     <option value="depth">Mesafe ve geri dönüş (~2,5 dk) — 60 cm, 4 tur, baş düz</option>
     <option value="yaw">Kişisel dönüş testi (~2 dk) — sabit 60 cm, 3 kalibrasyon + 3 test</option>
@@ -308,8 +309,25 @@ function pairedSchedule(seed) {
   return events;
 }
 
+/** Record DEC-87 dimensions in CSS pixels and the actual origin of each centered panel. */
+function panelSchedule(seed) {
+  const pose = { move: "still", requested_cm: 60 };
+  const events = CALIB.map(([fx, fy], idx) => ({ ...pose, set: "calib", round: 1, idx, fx, fy }));
+  const panels = [["LengthOfLast", 747, 435], ["Palindrome", 791, 210]];
+  panels.forEach(([name, w, h], i) => {
+    const panel = { name, w, h, x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 };
+    for (const idx of shuffled(CALIB.map((_, j) => j), seed + i)) {
+      const fx = (panel.x + (idx % 3 + 0.5) * w / 3) / innerWidth;
+      const fy = (panel.y + (Math.floor(idx / 3) + 0.5) * h / 3) / innerHeight;
+      events.push({ ...pose, set: "eval", round: i + 1, panel, idx, fx, fy });
+    }
+  });
+  return events;
+}
+
 /** Freeze the selected mode and random seed at recording start. */
 function schedule(mode, seed) {
+  if (mode === "panel") return panelSchedule(seed);
   if (mode === "paired") return pairedSchedule(seed);
   if (mode === "drift") return driftSchedule(seed);
   if (mode === "depth") return depthSchedule(seed);
@@ -362,7 +380,7 @@ async function run() {
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
     params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
-  const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2, paired: 3 };
+  const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2, paired: 3, panel: 2 };
   if (Object.hasOwn(rounds, meta.mode)) {
     if (meta.distance_cm !== 60) {
       $("msg").textContent = "Bu test için 60 cm mesafede başla ve mesafe alanına 60 yaz.";
@@ -377,6 +395,15 @@ async function run() {
   $("startBtn").disabled = true;
   await document.documentElement.requestFullscreen().catch(() => {});
   await sleep(600);  // wait for fullscreen layout
+  if (meta.mode === "panel") {
+    meta.issue = "DEC-115";
+    if (!document.fullscreenElement || innerWidth < 791 || innerHeight < 435) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      $("msg").textContent = "Panel için en az 791 × 435 boyutunda tam ekran gerekli.";
+      $("startBtn").disabled = false;
+      return;
+    }
+  }
   $("setup").style.display = "none"; $("stage").style.display = "block";
   const view = { w: innerWidth, h: innerHeight };  // page size while dots are shown
 
@@ -416,15 +443,23 @@ async function run() {
       events.push({ ...p, onset_ms: +on.toFixed(1), offset_ms: +now().toFixed(1) });
       continue;
     }
+    $("dot").parentElement.style.background = p.panel
+      ? "linear-gradient(#e2e8f0, #e2e8f0) center / " + p.panel.w + "px " + p.panel.h + "px no-repeat var(--bg)"
+      : "";
     showDot(p.fx, p.fy);
     const on = now();
     await sleep(p.duration_ms ?? DOT_MS);
     const off = now();
+    if (meta.mode === "panel" && (view.w !== innerWidth || view.h !== innerHeight)) {
+      aborted = "resize";
+      break;
+    }
     events.push({ ...p, x_css: +(p.fx * innerWidth).toFixed(1), y_css: +(p.fy * innerHeight).toFixed(1),
       onset_ms: +on.toFixed(1), offset_ms: +off.toFixed(1),
       use_from_ms: +(on + DISCARD_MS).toFixed(1) });
   }
   $("dot").style.display = "none";
+  $("stage").style.background = "";
   running = false;
   const end_ms = now();
   const stopped = new Promise(r => recorder.onstop = r);
