@@ -1823,7 +1823,7 @@ Ek ölçümler: uzun hedeflerde medyan ve P95 konum hatası (ekran %), kare adı
 
 ### Sonuç
 
-İki model de önceden yazılan karar kuralını geçti. L2CS sınırlarıyla uzun doğru süre dört blok ortalamasında %69,0'dan gaze-nc ile %94,0'a, m91c ile %93,5'e çıktı; her blokta artış var. Tam dönüş 38/48 (gaze-nc) ve 31/48 (m91c), önceki en iyi birleşim 30/48. Konum hatası medyanı 38,7 mm'den 17,8 mm'ye (gaze-nc) indi. Tek kişi, geliştirme verisi; endüstriyel göz izleyici düzeyi iddiası yok, eşzamanlı referans yok.
+İki model de önceden yazılan karar kuralını geçti. L2CS sınırlarıyla uzun doğru süre dört blok ortalamasında %69,0'dan gaze-nc ile %94,0'a, m91c ile %93,5'e çıktı; her blokta artış var. Tam dönüş 38/48 (gaze-nc) ve 30/48 (m91c), önceki en iyi birleşim 30/48. Konum hatası medyanı 38,7 mm'den 17,8 mm'ye (gaze-nc) indi. Tek kişi, geliştirme verisi; endüstriyel göz izleyici düzeyi iddiası yok, eşzamanlı referans yok.
 
 ### Yöntem
 
@@ -1933,3 +1933,29 @@ EOTT gaze-nc bölümüyle aynı. m91c ile gaze-nc yalnız nokta sayısında değ
 ### SRS için cümle
 
 > With only four corner calibration points, the same model family reached 81% mean 3×3 agreement on EOTT, below the nine-point variant (89%).
+
+## 13 Aralık 2026 · Hata incelemesi ön planı
+
+### Sonuç
+
+Önbellekten doğrulamada m91c tam dönüş toplamı 13 + 17 = 30 olarak düzeltildi. Eşik dahil. İki EOTT kolu da 30/31 kişide daha iyi.
+
+### Yöntem
+
+p61, p16 ve p56 için başlangıç ve son videolarda MediaPipe göz penceresinin parlaklığı, parlak yansıma, dış köşe açıklığı, kesilme ve baş yönü değişimini yerelde ölç. İlk 500 ms hariç. Aynı bitiş hizalamasıyla iki modelde ekran yüzdesi cinsinden imzalı medyan hata ve hücre uyumunu çıkar. Kayıp ve ekran dışı tahmin uyumsuz. Önceki EOTT tabloları tüm eşleşmeleri içeriyor.
+
+### Ölçümler
+
+Başarı üç kişide de iki aşama ve iki kolun raporlanması. Bir eksende en az 10 yüzde puan medyan sapma yönlü kayma, en az %10 eksik veya kesik pencere kırpma sorunu işareti. Parlak piksel ≥245/255. Gözlük için bağımsız etiket ara. Yansıma tek başına gözlük kanıtı sayılmaz.
+
+### Sınırlamalar
+
+Seçilmiş uç örnekler, nedensellik testi yapılamaz. Yalnız toplu bulgular repoya girer.
+
+### Todo
+
+- Hata türünü model bazında ayır.
+
+### SRS için cümle
+
+> The failure analysis is descriptive and uses development recordings only.
