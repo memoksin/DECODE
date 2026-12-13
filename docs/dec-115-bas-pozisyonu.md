@@ -2076,3 +2076,31 @@ Gösterim anlık noktayı, pilot puanı I-DT sabitlemelerini kullanıyor. İki k
 ### SRS için cümle
 
 > The replay visualizes synchronized predictions and targets without including camera frames.
+
+## 13 Aralık 2026 · Aday model dosyaları
+
+### Sonuç
+
+İlk aday WebEyeTrack. Varsayılan JS çıktısı ekran dışı hataları gizliyor. FlexGaze-B için ekran eşlemesi, ST-Gaze için zaman dizisi ve kamera geometrisi ayrıca doğrulanmalı.
+
+### Yöntem
+
+Kaynak ve dosya incelemesi. Üçüncü taraf kodu çalıştırılmadı. Kayıtlar makinede kaldı.
+
+### Ölçümler
+
+- [WebEyeTrack](https://github.com/RedForestAI/WebEyeTrack/blob/64b8412ea7d9a174adb9d34ecd982462d15c5afe/js/src/WebEyeTrack.ts#L406-L440) MIT. TF.js manifestinde 128×512 RGB, üçlü baş vektörü ve üçlü yüz başlangıç noktası var. Beklenen ve gelen ağırlık uzunluğu 624072 bayt, SHA-256 c030a762a2d21ac0f3c59700a723b2d8790f2003b3f8e72fbe31129fcb234e58. Kalibrasyon afin dönüşüm ve gradyan adımları içeriyor. Kalman ve [−0,5, +0,5] kırpmasından önceki normPog gerekli. Kapalı gözde dönen sıfır çifti kayıp sayılmalı.
+- [FlexGaze-B](https://github.com/ihp-lab/FlexGaze/tree/main/minimal-inference) USC Research License. [Model deposunda](https://huggingface.co/ZongjianLi/FlexGaze/tree/67a9c8527e42c2de32be3f051953035d05df193d/onnx) base-8set-seed0 ONNX listeleniyor. Baş kırpması ve kamera iç parametrelerinden 3B yön üretiyor. Ekran eşlemesi yalnız kalibrasyondan öğrenilmeli.
+- [ST-Gaze](https://u0172623.pages.gitlab.kuleuven.be/ST-Gaze/) [MIT depo lisansı](https://gitlab.kuleuven.be/u0172623/ST-Gaze/-/blob/main/LICENSE). [best.pth](https://gitlab.kuleuven.be/u0172623/ST-Gaze/-/raw/main/weights/efficientnet_b3/best.pth) HTTP 200, 86803705 bayt bildiriyor. İlk 64 baytta ZIP ve best/data.pkl var. İçerik açılmadı.
+
+### Sınırlamalar
+
+Dosya erişimi doğruluk, çalışabilirlik veya ayrı ağırlık kullanım izni kanıtı sağlamaz. Adayların pilot puanı yok.
+
+### Todo
+
+- Önce WebEyeTrack için göz kesimi, baş vektörü, yüz başlangıcı ve kırpılmamış ekran dönüşümünü sentetik örnekte karşılaştır. Eşleşme sağlanmadan pilot puanı üretme.
+
+### SRS için cümle
+
+> Candidate models were screened for input requirements and unbounded output availability before pilot evaluation.
