@@ -1959,3 +1959,9 @@ Seçilmiş uç örnekler, nedensellik testi yapılamaz. Yalnız toplu bulgular r
 ### SRS için cümle
 
 > The failure analysis is descriptive and uses development recordings only.
+
+### Ek tanı ve panel pilotu ön planı
+
+p61'de iki modelin ortak dikey sapması görüldükten sonra ek kontrol. Üç kişide son görev tıklamasından 100 ms önce ±25 ms içinde Tobii ve iki tahminin tıklamaya göre medyan farkını ayrı hesapla. İlk 500 ms hariç. Tıklama yalnız tanı içindir. En az 9 eşleşme, bir kaynakta mutlak eksen sapması ≥10 puan ve diğerinde <10 ise uyuşmazlığı o kaynak yönünde raporla. Tıklama gerçek bakış garantisi vermez.
+
+Panel pilotunda tek tam ekran dokuzlu kalibrasyon, 60 cm, DEC-87 A ve B boyutlarında merkezli iki panel, her birinde dokuz hücre merkezi birer kez rastgele sırada. Başarı için sentetik testte 18 merkez doğru hücrede, kayıp ve dışarıdaki tahmin sıfır katkılı olmalı. Gerçek kayıtta ilk 500 ms hariç süre ağırlıklı doğru hücre ve iki eksende yarım hücre içinde süre her panelde ayrı ayrı ≥%50 olursa bir sonraki pilot aşamasına geç. Eksik süre paydada. Hedefler yalnız puanlamada.
