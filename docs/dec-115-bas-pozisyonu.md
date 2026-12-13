@@ -1900,9 +1900,36 @@ Uyum paydası Tobii'nin ekranda olduğu tüm karelerdir; kayıp veya ekran dış
 
 ### Todo
 
-- m91c EOTT (koşuyor).
 - p61 gibi düşük kişilerde hata nedeni (ışık, gözlük, baş pozu).
 
 ### SRS için cümle
 
 > On the EOTT development data (31 people), the calibration-conditioned model raised mean 3×3 cell agreement with the Tobii reference from 57% to 89% and improved 30 of 31 people.
+
+## 13 Aralık 2026 · kkrausse m91c (4 köşe) EOTT sonucu
+
+### Sonuç
+
+m91c de EOTT kuralını geçti ama gaze-nc'den zayıf. 3×3 uyum %57,1 (eşit ortalama) → %80,8; 31 kişinin 30'unda artış. Panel yarım hücre A %24,6, B %12,4: eşit ortalamaya göre küçük artış. Dört köşeli kalibrasyon dokuz noktalı gaze-nc'nin gerisinde (%89,4).
+
+### Yöntem
+
+Aynı ön plan ve kod, `--model gaze --provider mps`, yalnız dört köşe kalibrasyon karesi. Ayar yok.
+
+### Ölçümler
+
+| Kol | Kapsama % | 3×3 uyum % | Medyan hata / köşegen % | Yarım hücre: tam ekran / A / B % |
+|---|---|---|---|---|
+| Eşit ortalama | 75,5 | 57,1 | 10,4 | 65,4 / 20,5 / 10,4 |
+| m91c | 99,9 | 80,8 | 8,5 | 75,4 / 24,6 / 12,4 |
+| gaze-nc (karşılaştırma) | 99,9 | 89,4 | 5,9 | 85,6 / 44,1 / 24,5 |
+
+Kişi dağılımı: en düşük 23,1 (p16; eşit ortalama 15,7), medyan 90,5, en yüksek 99,3; artış medyanı 21,7 puan, en düşük 0. p61 her iki modelde de en kötülerden (m91c 24,2, gaze-nc 32,5).
+
+### Sınırlamalar
+
+EOTT gaze-nc bölümüyle aynı. m91c ile gaze-nc yalnız nokta sayısında değil eğitim verisinde de farklı; fark yalnız kalibrasyon noktası sayısına bağlanamaz.
+
+### SRS için cümle
+
+> With only four corner calibration points, the same model family reached 81% mean 3×3 agreement on EOTT, below the nine-point variant (89%).
