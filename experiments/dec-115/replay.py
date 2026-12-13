@@ -11,10 +11,13 @@ import compare
 import depth
 import drift
 import jitter
+import kkscore
+import maps as gaze_maps
 import numpy as np
 import offline
 import paired
 import stabilize
+import transfer
 import yaw
 
 FPS = 30
@@ -353,6 +356,20 @@ def panel(image, left, target, point, size, color):
 
 def comparison_arms(trace, mode, data, second):
     """Match the display medians to the selected experiment's calibration maps."""
+    if mode == "gaze-nc":
+        times = data[:, 0]
+        labels = np.array(drift.positions(second)) * 100
+        angles = data[:, 1:3]
+        raw = gaze_maps.affine(transfer.medians(times, angles, second), labels, angles)
+        table = kkscore.load_predictions(trace, mode, times)
+        candidate = table[:, 5:7]
+        if table.shape[1] != 9:
+            raise ValueError("Expected predictions from two calibrations")
+        return (
+            jitter.stabilize(times, raw, raw)[0],
+            jitter.stabilize(times, candidate, candidate)[0],
+            "gaze-nc · 9 nokta",
+        )
     if mode == "ensemble":
         maps, _ = binocular.pilot_maps(trace, data, second)
         combined = binocular.combine(*maps)
@@ -372,14 +389,19 @@ def jitter_frames(trace, mode):
     from PIL import Image, ImageDraw
 
     data, _, events = yaw.load(trace)
-    _, second, early, late, _ = paired.validate(events)
+    if mode == "gaze-nc" and len(events) == 108:
+        _, (second, _, _) = drift.validate(events)
+        tests = events[63:]
+    else:
+        _, second, _, _, _ = paired.validate(events)
+        tests = events[18:]
     size = viewport(trace)
     baseline, alternative, heading = comparison_arms(trace, mode, data, second)
     times = data[:, 0]
     base = Image.new("RGB", (1600, 900), "#091728")
     draw = ImageDraw.Draw(base)
     label(draw, 52, 65, "DECODE", 24, CYAN, True)
-    title = "Yüz ve göz modelleri" if mode == "ensemble" else "Bakış tahmininde titreme"
+    title = "Yüz ve göz modelleri" if mode in ("ensemble", "gaze-nc") else "Bakış tahmininde titreme"
     label(draw, 216, 65, title, 34, WHITE, True)
     for left, color, title in ((52, GOLD, "L2CS · yüz modeli"), (828, CYAN, heading)):
         label(draw, left, 151, title, 26, color, True)
@@ -390,16 +412,19 @@ def jitter_frames(trace, mode):
             draw.line((left, y, left + 720, y), "#bacbdc", 2)
     label(draw, 52, 835, "Siyah nokta hedefi, çemberin merkezi tahmini gösterir.", 22, WHITE)
     label(draw, 1548, 835, "Aynı kare   /   Aynı hedefler   /   30 fps", 21, MUTED, anchor="rm")
-    start = early[0]["onset_ms"]
-    ends = [event["offset_ms"] for event in events[18:]]
-    for frame in range(round((late[-1]["offset_ms"] - start) * FPS / 1000)):
+    start = tests[0]["onset_ms"]
+    ends = [event["offset_ms"] for event in tests]
+    for frame in range(round((ends[-1] - start) * FPS / 1000)):
         stamp = start + frame * 1000 / FPS
-        event = events[18 + np.searchsorted(ends, stamp, side="right")]
+        event = tests[np.searchsorted(ends, stamp, side="right")]
         index = nearest(times, stamp)
         target = np.array([event["fx"], event["fy"]]) * 100
         image = base.copy()
         draw = ImageDraw.Draw(image)
         name = "Geri dönüş" if event["set"] == "return" else "Uzun hedef"
+        if mode == "gaze-nc":
+            phase = "İlk 0,5 sn" if stamp < event["use_from_ms"] else "Ölçüm"
+            label(draw, 800, 766, phase + "   /   Tek kişi · 5 kare medyanı", 21, MUTED, anchor="mm")
         label(draw, 1548, 65, f"{name}   /   {stamp / 1000:.1f} sn", 23, MUTED, anchor="rm")
         for left, color, points in ((52, GOLD, baseline), (828, CYAN, alternative)):
             panel(image, left, target, points[index] if index is not None else None, size, color)
@@ -408,7 +433,7 @@ def jitter_frames(trace, mode):
 
 def playback(trace, mode):
     """Choose one continuous comparison or the ordinary sequence of test sections."""
-    if mode in ("jitter", "crop", "ensemble"):
+    if mode in ("jitter", "crop", "ensemble", "gaze-nc"):
         yield from jitter_frames(trace, mode)
     elif mode == "compare":
         yield from comparison(trace)
@@ -459,6 +484,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--gaze-nc", dest="mode", action="store_const", const="gaze-nc", help="Compare L2CS with gaze-nc"
+    )
     modes.add_argument("--jitter", dest="mode", action="store_const", const="jitter", help="Compare display filters")
     modes.add_argument("--ensemble", dest="mode", action="store_const", const="ensemble", help="Compare gaze models")
     modes.add_argument("--crop", dest="mode", action="store_const", const="crop", help="Compare face boxes")

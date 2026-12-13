@@ -2050,3 +2050,29 @@ Tek kişi. Zamanlama iki değişikliği birlikte ölçüyor. 30 fps kaydın 4 sa
 ### SRS için cümle
 
 > Halving the sampling rate and retaining one calibration reduced model inference time fourfold in a short two-context benchmark.
+
+## 13 Aralık 2026 · gaze-nc karşılaştırma videoları
+
+### Sonuç
+
+[replay.py](../experiments/dec-115/replay.py) --gaze-nc ile drift ikinci tur ve paired testleri yerel MP4 olarak üretildi.
+
+### Yöntem
+
+İkinci dokuzlu kalibrasyon, kkscore ile aynı L2CS afin haritası ve gaze-nc sütunları. İki tarafta aynı beş kare medyanı. Açılış yarım saniyesi etiketli. Görsellerde kamera veya ses yok.
+
+### Ölçümler
+
+ffprobe ile 1600×900 H.264, 30 fps, tek video akışı. rec/gaze-nc-drift.mp4 1766 ve rec/gaze-nc-paired.mp4 2307 kare. İki sayı da zaman damgalarından beklenenle aynı. İki klipten birer kare görsel kontrol edildi.
+
+### Sınırlamalar
+
+Gösterim anlık noktayı, pilot puanı I-DT sabitlemelerini kullanıyor. İki klip de tek kişilik geliştirme verisi.
+
+### Todo
+
+- Panel kaydı varsa panel sınırlarını da göster.
+
+### SRS için cümle
+
+> The replay visualizes synchronized predictions and targets without including camera frames.
