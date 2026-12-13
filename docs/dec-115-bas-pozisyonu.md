@@ -1965,3 +1965,35 @@ Seçilmiş uç örnekler, nedensellik testi yapılamaz. Yalnız toplu bulgular r
 p61'de iki modelin ortak dikey sapması görüldükten sonra ek kontrol. Üç kişide son görev tıklamasından 100 ms önce ±25 ms içinde Tobii ve iki tahminin tıklamaya göre medyan farkını ayrı hesapla. İlk 500 ms hariç. Tıklama yalnız tanı içindir. En az 9 eşleşme, bir kaynakta mutlak eksen sapması ≥10 puan ve diğerinde <10 ise uyuşmazlığı o kaynak yönünde raporla. Tıklama gerçek bakış garantisi vermez.
 
 Panel pilotunda tek tam ekran dokuzlu kalibrasyon, 60 cm, DEC-87 A ve B boyutlarında merkezli iki panel, her birinde dokuz hücre merkezi birer kez rastgele sırada. Başarı için sentetik testte 18 merkez doğru hücrede, kayıp ve dışarıdaki tahmin sıfır katkılı olmalı. Gerçek kayıtta ilk 500 ms hariç süre ağırlıklı doğru hücre ve iki eksende yarım hücre içinde süre her panelde ayrı ayrı ≥%50 olursa bir sonraki pilot aşamasına geç. Eksik süre paydada. Hedefler yalnız puanlamada.
+
+## 13 Aralık 2026 · Üç düşük sonucun tanısı
+
+### Sonuç
+
+p61'de iki modelle de yaklaşık bir satır yukarı kayma var. Tobii'nin ekrandaki 550 eşleşmesinin hiçbiri üst sırada değil. Hangi tarafta sapma olduğu belirlenemedi. p16 en karanlık ve en az göz pikseli içeren kayıt, iki modelde de aşağı kayıyor. p56'da yalnız m91c yukarı kayıyor. Üçünde de yüz kaybı veya görüntü kenarından kesilme açıklaması desteklenmedi.
+
+### Yöntem
+
+Yerel tekrar, kkgaze.windows_of içinde aynı yüz noktaları ve placement ters dönüşümüyle dört pencere köşesi denetlendi. Gri seviye ve dış göz köşeleri arası kaynak pikseli kare medyanı. Baş eğimi göz çizgisinin açısı. kkeott ile aynı beş kare medyanı ve bitiş hizası, ilk 500 ms hariç. Δy = tahmin eksi Tobii, ekran yüksekliğinin yüzdesi.
+
+### Ölçümler
+
+| Kayıt | Gri başlangıç → son | Açıklık px | Eğim ° | Uyum % gaze-nc / m91c | Δy gaze-nc / m91c |
+|---|---|---|---|---|---|
+| p61 | 74 → 81 | 119 → 126 | 1,6 → 1,3 | 33,1 / 24,7 | −31,5 / −31,7 |
+| p16 | 33 → 30 | 66 → 64 | 1,3 → −0,8 | 61,5 / 23,3 | +11,5 / +15,0 |
+| p56 | 38 → 37 | 88 → 86 | −2,3 → −1,2 | 98,2 / 54,6 | −2,3 / −11,9 |
+
+Altı videoda 4196 karenin tamamında yüz ve tam pencere var. Yatay medyan sapmaların mutlak değeri <8 puan. Her videoda parlak piksel oranı medyanı %0. Son görevlerde sıfır tıklama olduğundan ek tanı ölçütü karşılanmadı.
+
+### Sınırlamalar
+
+Yerel olay dosyalarında gözlük etiketi yok. Parlak piksel ölçütü gözlüğü veya yansımayı dışlamaz. Eğim tam üç boyutlu poz ölçümü sağlamaz. Işık ve çözünürlük karışıyor. Üç kişi seçilmiş geliştirme örneği.
+
+### Todo
+
+- p61 için bağımsız zaman damgalı hedef kaydı bulunursa referans kaymasını sınamak. Kişileri sonuçtan çıkarmamak.
+
+### SRS için cümle
+
+> Large vertical discrepancies persisted even with continuous face detection and complete eye crops.
