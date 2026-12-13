@@ -2029,3 +2029,24 @@ Merkez hedefleri sınırdaki okumaları temsil etmez. Kamera ve tam ekran uçtan
 ### Yöntem
 
 Aynı dört 60 cm blok, gaze-nc. Referans her bloğun kendi kalibrasyonu. Önce her videonun yalnız ilk dokuzlusunu kullan. Sonra aynı ilk dokuzlu ile sıfırdan başlayarak her ikinci kareyi işle. Yalnız atlanan komşu kareye son tahmini taşı (en çok 50 ms, kayıp yüzü doldurma). Kalibrasyon kareleri tam hızda. L2CS I-DT sınırları sabit. Kayıp ve ekran dışı süre paydada, ilk 500 ms hariç. Önbellek benzetiminde her kol için referansa göre ortalama doğru süre kaybı ≤2 puan, her blokta ≤5 puan ve ≥36/48 dönüş şart. İkinci kol için ayrıca drift videosunda ilk 120 kareyi iki bağlam tam hız ve bir bağlam yarı hız ile CPU 4 iş parçacığında birer kez ölç, çıkarım süresi en az iki kat kısalmalı. Bağlam kurulumu ve video çözme zaman dışında. Tarama yok.
+
+### Sonuç
+
+İki kol da kalite sınırlarını geçti. İki bağlam ve tam hızdan tek bağlam ve yarı hıza geçince yalnız model çağrıları 4,02 kat hızlandı.
+
+### Ölçümler
+
+[kkspeed.py](../experiments/dec-115/kkspeed.py) üç mesh iziyle önbellek tekrarını, --benchmark drift.webm ile zamanlama işlemini içerir. CPU fp32 4 iş parçacığı. İlk 120 karede 240 çağrı 47,82 s, 60 çağrı 11,91 s. Blok başına kalibrasyonda %94,04 ve 38/48. İlk kalibrasyonda hem tam hem yarı hızda %95,83 ve 38/48. Sırasıyla %87,82 / 97,03 / 99,94 / 98,53. Yalnız paired değişti (önce %91,36).
+
+### Sınırlamalar
+
+Tek kişi. Zamanlama iki değişikliği birlikte ölçüyor. 30 fps kaydın 4 saniyesi için yalnız çıkarım bile yaklaşık 12 saniye. Atlanan karelerdeki kalite benzetimdir, tam hızlı yüz takibi ve L2CS sınırları kullanıldı. İlk kalibrasyonun genelde daha iyi olduğu çıkarılamaz.
+
+### Todo
+
+- Yeni kayıtta tam hız kontrolünü koru. Yeni modelin ön koşulu yayınlanmış ağırlık, açık kullanım koşulları ve incelenmiş girdi dönüşümü. Aynı dört blokta L2CS yerine adaylık için 12 Aralık pilot kuralı, gaze-nc yerine geçiş için ayrıca %94,04 doğru süre ve 38/48 dönüşe en az eşit sonuç, daha düşük çıkarım süresi. Tek sabit yapılandırma.
+- Görsel kontrol için drift ve paired videolarını hedeflerle aynı saatten, L2CS ve gaze-nc için aynı beş kare medyanıyla üret. Başarı iki ayrı 1600×900, 30 fps, yalnız çizim içeren sessiz H.264 dosyası, süre farkı en çok bir kare. İlk 500 ms etiketi görünsün. Kliplerden yeni puan hesaplanmayacak.
+
+### SRS için cümle
+
+> Halving the sampling rate and retaining one calibration reduced model inference time fourfold in a short two-context benchmark.
