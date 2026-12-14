@@ -19,7 +19,7 @@ Durum: ilk sürüm hazır (14 Aralık 2026, İrem + agent). Bağımsız prototip
 - `?fake=1`: gerçek kamera yerine hareketli canvas kaydedilir (kamerasız makine, otomatik test).
 - Yerel sunucu: `.claude/launch.json` içinde `dec-90-consent` (port 8090).
 - Test (14 Aralık 2026, agent, Chromium 156 tabanlı tarayıcı, Windows 11, `?fake=1`): `getUserMedia` ve `MediaRecorder.start` sayaçla izlendi.
-- Elle test (14 Aralık 2026, İrem): HP ProBook 450 G10, dahili laptop kamerası (model not recorded), Windows 11 Pro 10.0.26300, Google Chrome 158.0.8127.108 (makinede yüklü sürüm), gerçek kamera (`?fake=1` yok). Gözle kontrol: izin istemi, `REC`, önizleme, kamera ışığı.
+- Elle test (14 Aralık 2026, İrem): HP ProBook 450 G10, dahili kamera HP HD Camera (SunplusIT, USB 30c9:006d; DEC-39 ile aynı kamera), Windows 11 Pro 10.0.26300, Google Chrome 158.0.8127.108 (makinede yüklü sürüm), gerçek kamera (`?fake=1` yok). Gözle kontrol: izin istemi, `REC`, önizleme, kamera ışığı.
 
 ## Ölçümler
 
@@ -33,7 +33,7 @@ Gerçek kamera, Chrome 158 (İrem):
 | Senaryo | Kamera izni soruldu mu | Kamera ışığı | `REC` ve önizleme | Panel |
 |---|---|---|---|---|
 | Decline | hayır | yanmadı | yok | gri sonuç metni, butonlar gizli |
-| İşaretle + Accept | evet | not recorded | var, görüntü geldi | "Recording has started" |
+| İşaretle + Accept | evet | yandı | var, görüntü geldi | "Recording has started" |
 
 - Kaydedilen dosya boyutu ve süresi ölçülmedi (sayfa kaydı yüklemiyor).
 
