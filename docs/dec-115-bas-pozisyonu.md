@@ -2156,3 +2156,13 @@ Mehmet’in 12 Aralık dört 60 cm bloğunda ek kontrol (Codex). [kkscore.py](..
 
 - Uzun hedef doğru süreleri blok sırasıyla %87,10 / 98,15 / 100 / 91,05 → %90,47 / 98,15 / 100 / 95,30. Hedef içi hücre değişimi 40 → 25, isabet 44 → 45 /45.
 - Yakın dönüş 17 → 17, uzak 20 → 20. Blok başına toplam 10/9/7/11 → 10/8/9/10. Toplam aynı kalsa da iki blokta kayıp var. Tek kişi, tam ekran. Panel için kanıt yok.
+
+## 14 Aralık 2026 · Referans STA ön planı
+
+### Yöntem
+
+Sınıflandırma sonuçlarına bakmadan sabitlendi. Amaç, webcam hatası eklenmeden önce DEC-87’de seçilmiş iki kodun grup ayrımını ölçmek. Her kod ayrı. Aynı kişinin iki kodu da eğitim ve seçim dışında kalacak. DEC-87’nin sabit >6 yıl etiketi kullanılacak. Grup sınırı ve kodlar tüm verinin özetinden geldiği için keşif değerlendirmesi.
+
+- Peitek [hazırlama kodu](https://github.com/brains-on-code/NoviceVsExpert/blob/4e99950cbb43d3f4a249dd6915b4800372c77b11/dataEvaluation/utils/preparers.py) ile aynı olay sırası, göz saati başlangıca göre. Kod süresi PsychoPy ile 100 ms içinde uyuşmalı. Belirsiz kayıtları say ve dışarıda bırak.
+- Geçerli gözlerin ortalaması, 1920×1080 piksel. DEC-84 I-DT, 100 ms, yatay ve dikey açıklık toplamı en fazla 75 px. 20 ms üstü veri boşluğunu aşma. Sabitleme merkezini medyanla bul. DEC-66 panel dışını at. Kod başına en az 3 panel içi sabitleme. 50 ve 100 px yalnız duyarlılık ölçümü.
+- Her grup için DEC-63 STA-DS, tolerans %50–99, en yüksek eğitim medyanı, eşitlikte yüksek tolerans. Boş grup yolu veya eşit test benzerliği kararsız. Her iki gruba normalize düzenleme uzaklığı. Kapsama, sınıf başına doğru, yanlış ve kararsız sayıları, karar verilenlerde dengeli doğruluk, ayrıca tüm uygun kişilerde kararsızları başarısız sayan dengeli oran. Test kişisinin sonucu ayar seçmeyecek.
