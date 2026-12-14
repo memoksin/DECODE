@@ -20,9 +20,25 @@ def self_test():
     assert not transitions(times, cells, 200)
     assert not transitions(times + [0, 0, 0, 0, 50, 50, 50, 50], cells)
     assert not transitions(times, np.where(cells == 2, 0, cells))
+    points = np.array([[30, 20], [34, 20], [36, 20], [32, 20], [30, 20], [34, 20], [np.nan, 0], [34, 20]])
+    np.testing.assert_equal(guarded_cells(times, points), [0, 0, 1, 1, 0, 0, -1, 1])
+    np.testing.assert_equal(guarded_cells(times * 2, points), jitter.cells(points))
     reference = [(200, 0, 2)]
     assert matches(reference, [(100, 0, 2), (300, 0, 2)], 100) == 1
     assert matches(reference, [(99, 0, 2), (200, 2, 0)], 100) == 0
+
+
+def guarded_cells(times, points):
+    """Keep the previous cell within a five-percent cell margin, resetting on gaps."""
+    cells = jitter.cells(points)
+    for index in range(1, len(times)):
+        previous = cells[index - 1]
+        if cells[index] < 0 or previous < 0 or times[index] - times[index - 1] > 80:
+            continue
+        center = np.array([previous % 3, previous // 3]) + 0.5
+        if np.all(np.abs(points[index] * 0.03 - center) <= 0.55):
+            cells[index] = previous
+    return cells
 
 
 def transitions(times, cells, dwell_ms=100):
@@ -73,13 +89,20 @@ def participant(path, sizes):
     np.testing.assert_allclose(clock, times, atol=0.01, rtol=0)
     model = jitter.stabilize(times, data[:, 1:], data[:, 1:])[0]
     rows = []
-    for dwell in (100, 200):
-        reference = transitions(times, truth, dwell)
-        for points in (ensemble, model):
-            cells = jitter.cells(points)
-            predicted = transitions(times, np.where(truth >= 0, cells, -1), dwell)
-            hits = [matches(reference, predicted, limit) for limit in (100, 200, 300)]
-            rows.append([len(reference), len(predicted), *hits])
+    baseline = jitter.cells(model)
+    variants = [
+        (100, 100, jitter.cells(ensemble)),
+        (100, 100, baseline),
+        (200, 200, jitter.cells(ensemble)),
+        (200, 200, baseline),
+        (100, 200, baseline),
+        (100, 100, guarded_cells(times, model)),
+    ]
+    for reference_ms, predicted_ms, cells in variants:
+        reference = transitions(times, truth, reference_ms)
+        predicted = transitions(times, np.where(truth >= 0, cells, -1), predicted_ms)
+        hits = [matches(reference, predicted, limit) for limit in (100, 200, 300)]
+        rows.append([len(reference), len(predicted), *hits])
     return np.array(rows, dtype=int)
 
 
@@ -109,6 +132,7 @@ def main():
         raise ValueError("Expected 31 scored participants")
     scores = np.array(rows)
     print("100 then 200 ms dwell, each ensemble / gaze-nc: reference, predicted, hits within 100 / 200 / 300 ms")
+    print("last two rows: fixed 100 ms reference vs gaze-nc with 200 ms dwell or 5% margin")
     print(scores.sum(0))
 
 

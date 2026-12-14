@@ -2139,3 +2139,20 @@ Keşif analizi. 200 ms kalışta referans sayısı da değişiyor. Eşik seçilm
 ### SRS için cümle
 
 > On a full-screen dot task, gaze-nc matched 151 of 189 reference transitions within 200 ms and produced 98 unmatched transitions.
+
+### Sabit referansla ek kontrol · 14 Aralık 2026
+
+Aynı makine, kişi kümesi ve [transitions.py](../experiments/dec-115/transitions.py). Tobii kalışı 100 ms ve geçiş sayısı 189 olarak sabit. İki ayrı müdahale yalnız gaze-nc üzerinde. Sınır payı önceki hücrenin her kenarını hücre boyunun %5’i kadar genişletiyor. Ekran dışı, kayıp veya 80 ms üstü boşluk belleği sıfırlıyor.
+
+| Tahmin | Geçiş | Eşleşen ±100 / 200 / 300 ms | ±200 ms eşleşmeyen tahmin / kaçan referans | Kişi ortalaması F1 |
+|---|---:|---:|---:|---:|
+| 100 ms | 249 | 104 / 151 / 153 | 98 / 38 | %69,73 |
+| 200 ms | 149 | 79 / 121 / 122 | 28 / 68 | %70,72 |
+| 100 ms + sınır payı | 228 | 100 / 148 / 149 | 80 / 41 | %71,88 |
+
+Sınır payıyla 30 kişinin 11’inde F1 arttı, 12’sinde aynı kaldı, 7’sinde düştü. Kazanç sınırlı. 200 ms ise 30 eşleşme kaybettirdi. Varsayılanı değiştirmedik.
+
+Mehmet’in 12 Aralık dört 60 cm bloğunda ek kontrol (Codex). [kkscore.py](../experiments/dec-115/kkscore.py) blok kalibrasyonu, beş kare medyanı, her kare bir sonraki zaman damgasına kadar geçerli (80 ms üstü boşluğu atla). [offline.measure](../experiments/dec-115/offline.py) ile ilk 500 ms hariç baskın hücre. I-DT kullanılmadığı için önceki 38/48 ile doğrudan karşılaştırılmaz. Sınır payı olmadan → payla:
+
+- Uzun hedef doğru süreleri blok sırasıyla %87,10 / 98,15 / 100 / 91,05 → %90,47 / 98,15 / 100 / 95,30. Hedef içi hücre değişimi 40 → 25, isabet 44 → 45 /45.
+- Yakın dönüş 17 → 17, uzak 20 → 20. Blok başına toplam 10/9/7/11 → 10/8/9/10. Toplam aynı kalsa da iki blokta kayıp var. Tek kişi, tam ekran. Panel için kanıt yok.
