@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Code View (DEC-83)</title>
+<!--
+  DEC-83: the code the Developer reads, shown at a fixed place on the Developer screen.
+
+  The code is the original snippet image from Peitek et al. (2022) (code/*.png), so the 3x3 grid on it
+  matches the lab data cell for cell. The image is scaled up with its aspect ratio kept, as large as the
+  code area allows: DEC-101 found the code panel must cover at least ~60% of the screen, or the webcam
+  gaze error crosses half a grid cell.
+
+  Cells A-I are equal thirds of the code image, row by row (A B C / D E F / G H I). Their bounds are
+  kept in percent of the code image (aoi-grid.json, resolution-free) and, for the current screen, in
+  CSS px in window.decodeCodeView (also logged to the console on every layout).
+
+  URL options:  ?code=A | B    which snippet (A = LengthOfLast, B = Palindrome); stands in for the
+                               Interviewer's choice, which is not built yet
+                ?grid=1        draw the 3x3 grid and cell names (the Developer never sees it)
+                ?debug=1       show panel size and cell bounds in a box
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Inter", system-ui, "Segoe UI", sans-serif; color: #111827; background: #1c1d21;
+    display: flex; flex-direction: column; overflow: hidden; }
+
+  /* MiroTalk shell (same look as SRS UI-2 and DEC-69) */
+  .topbar { height: 48px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+  .room { color: #fff; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .brand { background: #374151; color: #e5e7eb; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 4px; }
+  .meta { color: #9ca3af; font-size: 13px; }
+  .controls { height: 72px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .btn-round { width: 48px; height: 48px; border-radius: 50%; background: #3a3c42; display: flex; align-items: center; justify-content: center; }
+  .btn-round.end { background: #dc2626; }
+  .btn-round svg { width: 20px; height: 20px; }
+
+  /* code view */
+  .codeview { flex: 1; display: flex; flex-direction: column; background: #fff; min-height: 0; }
+  .codebar { height: 36px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px;
+    border-bottom: 1px solid #e5e7eb; font-size: 13px; color: #374151; }
+  .badge { background: #2563eb; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
+  .codebar .file { color: #6b7280; }
+  .stage { flex: 1; position: relative; min-height: 0; }
+  #panel { position: absolute; }
+  #panel img { display: block; width: 100%; height: 100%; }
+
+  /* grid overlay: only with ?grid=1 */
+  .cell { position: absolute; border: 1px dashed rgba(220, 38, 38, .7); pointer-events: none; }
+  .cell span { position: absolute; top: 4px; left: 6px; font-size: 14px; font-weight: 700; color: rgba(220, 38, 38, .85); }
+  #debug { position: absolute; right: 12px; bottom: 12px; background: rgba(17, 24, 39, .88); color: #f9fafb;
+    font: 12px/1.5 ui-monospace, Consolas, monospace; padding: 10px 12px; border-radius: 6px; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="room"><span class="brand">MiroTalk SFU</span>Room 7F3K</div>
+  <div class="meta">Developer view</div>
+</div>
+
+<div class="codeview">
+  <div class="codebar"><span class="badge">DECODE</span>Read the code below. <span class="file" id="file"></span></div>
+  <div class="stage" id="stage">
+    <div id="panel"><img id="code" alt="Java code to read"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
+  <div class="btn-round end"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 14c5-5 13-5 18 0l-2.5 2.5-3-1.5v-2.5c-2.3-.8-4.7-.8-7 0V15l-3 1.5z"/></svg></div>
+</div>
+
+<script>
+  // Snippets chosen in DEC-87 (docs/dec-87-kod-secimi.md); image sizes are the dataset's own pixels.
+  const SNIPPETS = {
+    A: { name: "LengthOfLast", file: "code/LengthOfLast.png", width: 747, height: 435 },
+    B: { name: "Palindrome", file: "code/Palindrome.png", width: 791, height: 210 },
+  };
+  const GRID_SIZE = 3;
+  const CELL_NAMES = "ABCDEFGHI";
+  const MARGIN_PX = 16;  // white space around the code inside the stage
+  const MIN_PANEL_SHARE = 0.6;  // DEC-101: below this share of the screen the gaze error crosses half a cell
+
+  const params = new URLSearchParams(location.search);
+  const snippet = SNIPPETS[(params.get("code") || "A").toUpperCase()] || SNIPPETS.A;
+  const showGrid = params.get("grid") === "1";
+  const showDebug = params.get("debug") === "1";
+
+  const stage = document.getElementById("stage");
+  const panel = document.getElementById("panel");
+  document.getElementById("code").src = snippet.file;
+  document.getElementById("file").textContent = "· " + snippet.name + ".java";
+
+  /** Biggest size that fits the stage with the image's aspect ratio kept, centred. */
+  function fitPanel() {
+    const box = stage.getBoundingClientRect();
+    const scale = Math.min((box.width - 2 * MARGIN_PX) / snippet.width, (box.height - 2 * MARGIN_PX) / snippet.height);
+    const width = snippet.width * scale;
+    const height = snippet.height * scale;
+    return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height, scale };
+  }
+
+  /** The 9 cells as equal thirds of the panel, row by row; bounds in viewport CSS px. */
+  function cellBounds(rect) {
+    const cells = [];
+    for (let row = 0; row < GRID_SIZE; row++) {
+      for (let col = 0; col < GRID_SIZE; col++) {
+        cells.push({
+          name: CELL_NAMES[row * GRID_SIZE + col],
+          x1: Math.round(rect.left + rect.width * col / GRID_SIZE),
+          y1: Math.round(rect.top + rect.height * row / GRID_SIZE),
+          x2: Math.round(rect.left + rect.width * (col + 1) / GRID_SIZE),
+          y2: Math.round(rect.top + rect.height * (row + 1) / GRID_SIZE),
+        });
+      }
+    }
+    return cells;
+  }
+
+  function drawGrid(cells, rect) {
+    panel.querySelectorAll(".cell").forEach((el) => el.remove());
+    for (const cell of cells) {
+      const el = document.createElement("div");
+      el.className = "cell";
+      el.style.left = (cell.x1 - rect.left) + "px";
+      el.style.top = (cell.y1 - rect.top) + "px";
+      el.style.width = (cell.x2 - cell.x1) + "px";
+      el.style.height = (cell.y2 - cell.y1) + "px";
+      el.innerHTML = "<span>" + cell.name + "</span>";
+      panel.appendChild(el);
+    }
+  }
+
+  function drawDebug(state) {
+    let box = document.getElementById("debug");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "debug";
+      document.body.appendChild(box);
+    }
+    const lines = [
+      `${state.snippet}  scale ${state.scale}x  dpr ${state.devicePixelRatio}`,
+      `viewport ${state.viewport.width}×${state.viewport.height} CSS px`,
+      `panel ${state.panel.width}×${state.panel.height} at (${state.panel.left}, ${state.panel.top})`,
+      `panel share of screen: ${state.panelShare.width}% × ${state.panelShare.height}%` +
+        (state.belowMinimum ? "  ⚠ below 60% (DEC-101)" : ""),
+      "",
+      ...state.cells.map((c) => `${c.name}  x ${c.x1}–${c.x2}  y ${c.y1}–${c.y2}`),
+    ];
+    box.textContent = lines.join("\n");
+  }
+
+  function layout() {
+    const rect = fitPanel();
+    Object.assign(panel.style, {
+      left: (rect.left - stage.getBoundingClientRect().left) + "px",
+      top: (rect.top - stage.getBoundingClientRect().top) + "px",
+      width: rect.width + "px",
+      height: rect.height + "px",
+    });
+    const cells = cellBounds(rect);
+    const panelShare = {
+      width: Math.round(100 * rect.width / window.innerWidth),
+      height: Math.round(100 * rect.height / window.innerHeight),
+    };
+    const state = {
+      snippet: snippet.name,
+      scale: Number(rect.scale.toFixed(3)),
+      devicePixelRatio: window.devicePixelRatio,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      panel: { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) },
+      panelShare,
+      belowMinimum: Math.min(panelShare.width, panelShare.height) < 100 * MIN_PANEL_SHARE,
+      cells,
+    };
+    window.decodeCodeView = state;  // read by the recorder / DEC-66 later; also handy in the console
+    console.log("DEC-83 code view", JSON.stringify(state));
+    if (showGrid) drawGrid(cells, rect);
+    if (showDebug) drawDebug(state);
+  }
+
+  window.addEventListener("resize", layout);
+  layout();
+</script>
+</body>
+</html>
