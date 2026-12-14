@@ -2258,3 +2258,50 @@ Kamera iç parametreleri ve saç çizgisi ölçülmedi. Model ve baş kutusu etk
 Aynı pilotta iki modelin ekran konumlarını eşit ortalayınca doğru süre %96,857 (bloklar %89,034 / 99,502 / 99,941 / 98,952), isabet 45/45, çift 40/40 ve hedef içi değişim 7. Tam dönüş 38/48 (16 yakın, 22 uzak), gaze-nc ile aynı toplam ama bir yakın kayıp. Blok başına medyan / P95 konum hatalarının ortalaması gaze-nc 17,84 / 37,60 mm, FlexGaze 15,08 / 32,06 mm, eşit ortalama 11,90 / 28,91 mm. [binocular.combine](../experiments/dec-115/binocular.py), [kkscore.position_error](../experiments/dec-115/kkscore.py) ve aynı yerel tahminler. Çift modelin hesap yükü daha yüksek.
 
 Dış veri puanından önce. Aynı 31 EOTT kişisinde son videonun 200 ms kutularındaki ilk kare, başlangıçta her son hücre tıklamasından 100 ms önceye en yakın kare (önceki 200 ms içinde). FlexGaze aynı baş kutusu ve kamera varsayımı, dokuz nokta afin. Model başına ham ekran konumu, aynı anlarda eşit ortalama. Yumuşatma yok. Kayıp tahmin doğru sayılmaz, kalibrasyon kurulamazsa kişi paydada kalır. Bitişe göre Tobii, aynı yarım hücre kontrolü. Kişi ortalamasında gaze-nc’ye göre iki panel oranı da artmalı, tam ekran uyumu ve kapsama bir puandan fazla düşmemeli. Bu kontrol durağan konum içindir, geçiş ve hız ölçümü değildir.
+
+## 14 Aralık 2026 · Peitek gerçek göz verisiyle kişi dışarıda STA
+
+### Sonuç
+
+Ana 75 px koşulunda LengthOfLast için 35/37 karar, 23 doğru ve %64,47 dengeli doğruluk. Palindrome için 25/36 karar, 11 doğru ve %44,23 dengeli doğruluk. Tek bir sabitleme eşiğinde iki kodda birden güvenilir ayrım gösterilemedi. Ölçüm webcam hatasından önceki referans aşaması.
+
+### Yöntem
+
+Codex, M4 Max macOS 27.2.1, DEC-45 Python 3.12.14, NumPy 1.26.4. Ön planlar 234c0b19 ve 33a73623. [DEC-87](dec-87-kod-secimi.md) etiketleri, Peitek ve ark. (2022), [makale](https://doi.org/10.1145/3540250.3549084), [OSF 4hjbd](https://osf.io/4hjbd/) erişim 14 Aralık 2026. Tobii uyumlu kayıt, yaklaşık 250 Hz, cihaz modeli not recorded. [STA-DS 8c3939e](https://github.com/SukruEraslan/sta/blob/8c3939e/sta-ds/sta-ds-custom-participantbased.py) ve [DEC-63](dec-63-sta-araci.md).
+
+1. [73 zaman aralığı ve kaynaklar](../experiments/dec-115/peitek-windows.csv). EEG’nin ilk 64 KiB’ında FIFF 201 örnekleme hızı, 601 üçlüsünün üçüncü değeri ≤100 ise sonraki iki olayın ilk değerleri başlangıç ve bitiş örnekleri. Yazarların [preparers.py](https://github.com/brains-on-code/NoviceVsExpert/blob/4e99950cbb43d3f4a249dd6915b4800372c77b11/dataEvaluation/utils/preparers.py) sırasıyla. Her okuma süresi PsychoPy ile 100 ms içinde uyuştu. 38’de ilk EEG 24 olay grubu içerdi, ikinci dosya 32 gösterimle eşleşti. DEC-87’deki 19 → klasör 18, 46 → 46.
+2. OSF experiment_data.csv başlıksız ve noktalı virgül ayrımlı. Sıfır tabanlı sütun 8’den ilk satırdaki zamanı çıkarıp 10⁶’ya böl. Başlangıç dahil, bitiş hariç satırları değiştirmeden rec/peitek/NNL.csv veya NNP.csv içine al (NN klasör numarası, L ve P kodun ilk harfi). HTTP aralıklarıyla alındı. 09 klasöründe göz dosyası yok, iki kodda da kararsız. Her kesitte zamanlar artıyor. Hedef süre ile ilk ve son örnek farkı arasındaki en büyük fark 7,695 ms.
+3. [reference.py](../experiments/dec-115/reference.py) için experiments/dec-115 içinde `../dec-45/.venv/bin/python reference.py rec/peitek --eott rec`. STA deposu local/dec-63/sta altında. Sütun 1/2 geçerlilik, 6/7 göz konumu. Eğitimde aynı tamsayı katılımcı eşiğini veren toleransların en büyüğü kullanıldı. İki küçük grupta tüm 50 toleransla aynı yol doğrulandı. Test kişisi eğitimde yok. Kodlar birbirinden bağımsız değerlendirildi.
+
+### Ölçümler
+
+71 kesit, 837.631 örnek. En az bir geçerli göz bulunan örnekler A 577.692/607.778, B 212.221/229.853. Kesit başına geçerlilik medyanı %95,94, en düşük %14,30. Ana koşulda üretilen / panel içindeki sabitleme sayısı A 7458/6910 ve B 2381/1851. B’de 05, 36, 41 ve 60 üç panel içi sabitlemenin altında kaldı.
+
+Her satırda **gerçek gruba göre tahminler** novice / experienced / kararsız sırasıyla. Dengeli doğruluk iki grubun ayrı doğru oranlarının ortalaması. Son sütunda kararsızlar başarısız sayılıyor.
+
+| Kod, px | Yeterli yol | Gerçek novice | Gerçek experienced | Karar / uygun | Dengeli, karar | Dengeli, tümü |
+|---|---:|---|---|---:|---:|---:|
+| A 75 | 36 | 8 / 8 / 2 | 4 / 15 / 0 | 35/37 (%94,59) | %64,47 | %61,70 |
+| B 75 | 31 | 5 / 8 / 5 | 6 / 6 / 6 | 25/36 (%69,44) | %44,23 | %30,56 |
+| A 50 | 30 | 3 / 10 / 5 | 10 / 4 / 5 | 27/37 | %25,82 | %18,86 |
+| B 50 | 26 | 6 / 4 / 8 | 9 / 3 / 6 | 22/36 | %42,50 | %25,00 |
+| A 100 | 36 | 8 / 8 / 2 | 4 / 15 / 0 | 35/37 | %64,47 | %61,70 |
+| B 100 | 34 | 13 / 3 / 2 | 9 / 8 / 1 | 33/36 | %64,15 | %58,33 |
+
+75 px ile aynı kararı koruyan / iki ayarda da karar verilen kişi sayıları 50 px için A 10/26, B 9/17. 100 px için A 29/34, B 7/24. A’da 75 ve 100 px toplamları aynı görünse de 34 ortak kararın 5’i farklı. B’de 100 px ile daha yüksek doğruluk elde edilmesine rağmen 24 ortak kararın 17’si değişiyor.
+
+Ana koşulda EOTT’nin 31 ayrı medyan sapması yalnız test kişisine uygulandı. A’da 35×31 = 1085 senaryoda 809 karar korundu, 212 tersine döndü, 64 kayboldu. B’de 25×31 = 775 senaryoda 341 korundu, 199 tersine döndü, 235 kayboldu. Korunan karar doğru olmak zorunda değil. Senaryolar tekrarlı, kişi sayısı artmadı.
+
+### Sınırlamalar
+
+- Sabitleme eşiği piksel cinsinden deney tercihi. 50/100 px duyarlılık sonuçlarına bakarak aynı kişilerde eşik seçilemez. Etiket öz bildirime, iki kodun seçimi tüm grubun özetine bağlı. Karar sayısı sınırlı. Kişi dışarıda değerlendirme yeni bir kohortta doğrulama sağlamaz.
+- Göz ve EEG başlangıçları için yazarların varsayımı kullanıldı. Görev süresi eşleşmesi sabit saat farkını dışlamaz. Tek göz geçerli olabiliyor. EOTT nokta görevindeki sabit sapmalar Peitek kişileriyle eşleştirilmedi. Zamanla değişen hata, kayıp ve sabitleme tespiti üzerindeki etki bu benzetimde yok.
+- Aynı girdilerde sayımların makineden bağımsız olması beklenir. Kamera, göz takipçisi, ekran çözünürlüğü ve panel boyutu değişince eşik ve sapma sonuçları değişebilir.
+
+### Todo
+
+- İki panelde aynı ölçekte gerçek webcam hatasını ayrı ölç. Yeni katılımcı grubuna geçmeden önce sabitleme kuralını bağımsız veride belirle.
+
+### SRS için cümle
+
+> With a fixed 75-pixel dispersion threshold, reference eye tracking yielded balanced accuracies of 64.5% and 44.2% among classified readers, at 94.6% and 69.4% coverage respectively.
