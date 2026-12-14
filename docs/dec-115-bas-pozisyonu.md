@@ -2305,3 +2305,37 @@ Ana koşulda EOTT’nin 31 ayrı medyan sapması yalnız test kişisine uyguland
 ### SRS için cümle
 
 > With a fixed 75-pixel dispersion threshold, reference eye tracking yielded balanced accuracies of 64.5% and 44.2% among classified readers, at 94.6% and 69.4% coverage respectively.
+
+## 14 Aralık 2026 · FlexGaze ve gaze-nc birleşimi, EOTT
+
+### Sonuç
+
+bf1bc24e kuralı geçilmedi. İki panelde yarım hücre payı yaklaşık yarım puan arttı ama kapsama 6,44 ve tam ekran uyumu 3,86 puan düştü. gaze-nc tek başına kalıyor.
+
+### Yöntem
+
+Codex, önceki FlexGaze-B ve gaze-nc sürümleri, aynı M4 Max ortamı. EOTT son görevde 31 kişi, 200 ms kutusunun ilk karesi. Başlangıç videosunda hücre başına son tıklamadan önceki 200 ms içinde −100 ms’ye en yakın kare. FlexGaze için MediaPipe VIDEO yalnız seçilen karelerde, gözlem başına ortalama 5 Hz. Sabit 70° yatay açı varsayımı. gaze-nc mevcut ham m68 çıktısı, iki model için aynı son video zamanları. [eott.py](../experiments/dec-115/eott.py) bitiş hizası son örneklenen kareye değil orijinal video sonuna göre. [panel.py](../experiments/dec-115/panel.py) hata aktarımı. Yerel izler rec/flexgaze/pNN.csv, puanlayıcı aynı dizinde score_external.py.
+
+### Ölçümler
+
+4096 seçilmiş kare, 4075 FlexGaze tahmini. 3508 ekrandaki Tobii eşleşmesi. Kişi ortalaması yüzdeleri:
+
+| Yöntem | Ekranda tahmin | Tam ekran 3×3 uyum | Yarım hücre ekran / A / B |
+|---|---:|---:|---:|
+| gaze-nc | 99,42 | 87,09 | 83,61 / 43,24 / 23,11 |
+| FlexGaze-B | 73,71 | 60,87 | 72,88 / 29,73 / 16,33 |
+| Eşit ortalama | 92,98 | 83,24 | 85,35 / 43,74 / 23,77 |
+
+Eşit ortalama ile gaze-nc’ye göre tam ekran uyumu 8 kişide, her panelin yarım hücre payı ayrı ayrı 20 kişide arttı. Ekran dışı tahminler kırpılmadı.
+
+### Sınırlamalar
+
+Önceki %89,4 tüm zamanlarda beş kare medyanıyla elde edildi. Buradaki %87,09 seyrek ve ham tahminlere ait. Panel oranları kod okuma isabeti değil. Baş kutuları, kalibrasyon ve kamera iç parametreleri olası hata kaynakları. EOTT geliştirme verisi.
+
+### Todo
+
+- Gerçek panel kaydında önce tek başına gaze-nc’yi puanla. Çift model için dış veri kuralını gevşetme.
+
+### SRS için cümle
+
+> Averaging two estimators reduced full-screen agreement from 87.1% to 83.2% on a time-matched sparse sample of 31 participants.
