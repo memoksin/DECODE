@@ -12,6 +12,12 @@
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8083", "--directory", "experiments/dec-83"],
       "port": 8083
+    },
+    {
+      "name": "dec-90-consent",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8090", "--directory", "experiments/dec-90"],
+      "port": 8090
     }
   ]
 }
