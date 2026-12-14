@@ -2104,3 +2104,38 @@ Dosya erişimi doğruluk, çalışabilirlik veya ayrı ağırlık kullanım izni
 ### SRS için cümle
 
 > Candidate models were screened for input requirements and unbounded output availability before pilot evaluation.
+
+## 14 Aralık 2026 · Tam ekran hücre geçişleri
+
+### Sonuç
+
+100 ms kalış ve ±200 ms zaman toleransında gaze-nc, Tobii geçişlerinin 151/189’unu (%79,9) yakaladı. Ürettiği 249 geçişin 98’i eşleşmedi (%60,6 kesinlik). Kare uyumu %89,4 olsa da yol üzerinde fazladan veya farklı zamanda görünen geçişler var.
+
+### Yöntem
+
+Codex, önceki EOTT son nokta görevi, aynı m68 önbelleği ve eşit ortalama. MacBook Pro M4 Max, macOS 27.2.1, Python 3.12.14, NumPy 1.26.4. Yeni çekim veya model çıkarımı yok. [transitions.py](../experiments/dec-115/transitions.py) için experiments/dec-115 içinde `../dec-45/.venv/bin/python transitions.py rec`. Önceki [kkeott.py](../experiments/dec-115/kkeott.py) bitiş hizası, ±25 ms Tobii eşlemesi ve tahminlerde beş kare medyanı. 33 önbellekten p33 ve p54 için Tobii eşleşmedi. Kalan 31 kişide kare uyumu yeniden %57,06 ve %89,39.
+
+Tam ekran 3×3 hücrede ilk ve son örnek arası en az 100 ms. Duyarlılık için iki tarafta da 200 ms tekrarlandı. Ardışık iki kalış arasında en çok 200 ms, kısa ara hücreler atlanabilir. Kayıp, ekran dışı örnek veya 80 ms üstü kare aralığı diziyi keser. Referans geçersizken tahmin de kesilir. Geçiş zamanı ikinci hücreye giriş. Aynı başlangıç ve bitiş hücreli ilk uygun tahmini kişi içinde tek kez eşleştir.
+
+### Ölçümler
+
+| Kalış | Yöntem | Tobii | Tahmin | Eşleşen ±100 / 200 / 300 ms | ±200 ms kesinlik / duyarlılık |
+|---|---|---:|---:|---:|---:|
+| 100 ms | Eşit ortalama | 189 | 196 | 53 / 75 / 80 | %38,3 / 39,7 |
+| 100 ms | gaze-nc | 189 | 249 | 104 / 151 / 153 | %60,6 / 79,9 |
+| 200 ms | Eşit ortalama | 145 | 113 | 28 / 44 / 49 | %38,9 / 30,3 |
+| 200 ms | gaze-nc | 145 | 149 | 74 / 113 / 114 | %75,8 / 77,9 |
+
+±200 ms kişi başına F1 = 2 × eşleşen / (Tobii + tahmin). En az bir referans geçişi olanlarda 100 ms kalışta ortalama %42,9 → %69,7 (24 artış, 1 eşit, 5 düşüş). 200 ms kalışta %36,0 → %77,5 (26 artış, 2 eşit, 1 düşüş).
+
+### Sınırlamalar
+
+Keşif analizi. 200 ms kalışta referans sayısı da değişiyor. Eşik seçilmedi. Tobii boşlukları geçişleri bölebilir. Sayılar örnekleme hızına ve saat hizasına bağlı. Bu görevdeki hücre kalışları I-DT sabitlemelerini, kod okumayı veya STA sınıflandırmasını doğrulamaz.
+
+### Todo
+
+- Gerçek panel pilotunda A ve B için ayrı ayrı hedef sırasını ve doğru hücrede geçen süreyi ölç. Hedef sırası tek başına göz hareketi referansı sağlamaz.
+
+### SRS için cümle
+
+> On a full-screen dot task, gaze-nc matched 151 of 189 reference transitions within 200 ms and produced 98 unmatched transitions.
