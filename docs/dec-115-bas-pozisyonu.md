@@ -2339,3 +2339,41 @@ Eşit ortalama ile gaze-nc’ye göre tam ekran uyumu 8 kişide, her panelin yar
 ### SRS için cümle
 
 > Averaging two estimators reduced full-screen agreement from 87.1% to 83.2% on a time-matched sparse sample of 31 participants.
+
+## 14 Aralık 2026 · İlk gerçek panel kaydı
+
+### Sonuç
+
+gaze-nc tek başına iki panel koşulunu geçemedi. A sınırın hemen üzerinde, B’de tahminler sistematik olarak yukarıda. FlexGaze-B aynı kayıtta iki eşiği de geçti. Bu ek karşılaştırma tek kişiyle sınırlı, ana model seçimi değişmedi.
+
+### Yöntem
+
+14 Aralık 2026, Mehmet, `pilot-2026-12-14T17-04-55`, analiz Codex. MacBook Pro M4 Max dahili kamera, macOS 27.2.1, Chrome 159 kullanıcı aracısı, gözlük, normal oda ışığı, beyan edilen 60 cm. Python 3.12.14, NumPy 1.26.4, MediaPipe 0.10.21, OpenCV 4.11.0, ONNX Runtime 1.32.0 CPU dört iş parçacığı. [pilot.html](../experiments/dec-39/pilot.html) panel modu, tek dokuzlu kalibrasyon, 18 merkez hedefi. [kkgaze.py](../experiments/dec-115/kkgaze.py) gaze-nc m68 ve [panelpilot.py](../experiments/dec-115/panelpilot.py). 13 Aralık ön planı uygulandı. Her hedefte ilk 500 ms dışarıda. İki ölçüt de her panelde ≥%50 olmalı. Ek keşif için aynı kayıtta yukarıdaki FlexGaze-B kutusu ve dokuz hedefli afin eşleme, ayrıca kırpılmamış ekran tahminlerinin eşit ortalaması. Test noktaları eğitimde yok.
+
+### Ölçümler
+
+- WebM yalnız video, 1920×1080, 1712 kare, 29,994 fps, son damga 57.044 ms, JSON 57.043,6 ms. En uzun kare aralığı 51 ms. 1712/1712 yüz. Tam ekran API kontrolü geçildi. `fullscreen_ok=false` çünkü ekran 1728×1117, kayıt alanı 1728×1084 CSS pikseli. Puanlama kaydedilen görünüm alanını kullanıyor. İptal veya boyut değişimi yok.
+- Panel A 747×435, B 791×210. Hedefler merkezde olduğundan doğru hücre ve iki eksende yarım hücre koşulları sınırdaki eşitlik dışında aynı. Dikey tolerans A’da 72,5, B’de 35 CSS pikseli.
+
+| Yöntem | A doğru süre | B doğru süre | En az %50 doğru hedef A / B (9’ar) | Medyan dikey hata A / B (CSS px, aşağı +) |
+|---|---:|---:|---:|---:|
+| gaze-nc | %50,42 | %3,43 | 5 / 0 | −59,98 / −84,24 |
+| FlexGaze-B | %57,02 | %76,55 | 5 / 9 | +57,16 / −13,21 |
+| Eşit ortalama | %83,98 | %19,81 | 9 / 0 | −0,06 / −49,16 |
+
+- gaze-nc’de kullanılabilir pencere A 405, B 406 kare. Yatay / dikey yarım hücre içinde kalan kare oranı A %98,3 / %54,1 ve B %97,5 / %3,4. B’de dokuz hedefin dokuzunda da medyan dikey hata negatif. Karelerin %97,04’ünde tahmin yukarıda.
+- Aynı merkez (864, 542) hedefinde A ve B başlangıcı 23,017 ve 43,033 s. Tahminin medyan y değeri 516,23 → 450,32. İki gösterim arasında 65,92 CSS px yukarı kayma var. Bu sırada MediaPipe baş kutusu merkezi kamera görüntüsünde yaklaşık 13 px aşağı kaydı. İlk kalibrasyon hedefinden son panel hedefine kadar toplam hareket yaklaşık 43 kamera pikseli.
+- Gözlükte yeşilimsi yansıma özellikle üst sıradaki kalibrasyon karelerinde görüldü. Göz penceresinde gri ≥245 piksel yok. MediaPipe iris merkezinin çevresinde tahmini yarıçapın %70’lik iç diskinde görüntünün solundaki gözün medyan yeşil kanalı ilk üç kalibrasyon örneğinde 82 / 80 / 62, panel hedeflerinin kullanılabilir aralık orta karelerinde 40–45 (8 bit). Bu tanı renk farkını betimler, yansıma miktarını doğrudan ölçmez.
+- gaze-nc yüz takibi ve kesim 14,5 s, model 348,2 s (203,4 ms/kare), kaydedilen dakika başına 381,4 s, model yükleme ve dosyaya yazma hariç. FlexGaze-B önceden hesaplanan kutularla video okuma, kesim ve çıkarım 77,50 s. Kısmen eşzamanlı çalıştılar. Süreler donanıma ve yüke bağlı.
+
+### Sınırlamalar
+
+Kayıt sırası hep A ardından B. Panel yüksekliği, zaman, poz ve ışık etkileri ayrılamaz. Tekrarlanan merkezde hedef aynı olsa da gerçek bakışı ölçen eşzamanlı referans yok. Hatanın nedeni olarak yansıma doğrulanmadı. Kod okuma veya STA sınıflandırması bu pilotta ölçülmedi.
+
+### Todo
+
+- Aynı protokolü başka kişilerde değişiklik yapmadan puanla. Mehmet’te gözlük ve mesafeyi koruyup önizlemede üst sıraya bakarken parlamayı azaltarak tekrar et. Yeni kayıtta baş konumu da değişebileceği için sonucu tek başına nedensel kanıt sayma.
+
+### SRS için cümle
+
+> In one participant’s first panel pilot, gaze-nc assigned 50.4% and 3.4% of usable target time to the intended cells, while FlexGaze-B assigned 57.0% and 76.6%.
