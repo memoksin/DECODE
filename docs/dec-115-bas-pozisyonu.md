@@ -2377,3 +2377,44 @@ Kayıt sırası hep A ardından B. Panel yüksekliği, zaman, poz ve ışık etk
 ### SRS için cümle
 
 > In one participant’s first panel pilot, gaze-nc assigned 50.4% and 3.4% of usable target time to the intended cells, while FlexGaze-B assigned 57.0% and 76.6%.
+
+## 14 Aralık 2026 · Aynı hedeflerle koyu zemin tekrarı
+
+### Sonuç
+
+Koyu kayıtta gaze-nc her iki panel için önceden belirlenen %50 doğru süre ve yarım hücre eşiğini geçti. B yalnızca 1,07 puan üzerinde. Beyaz kayda göre gaze-nc A’da 7/9, B’de 9/9 hedefte iyileşti. Üst kalibrasyon noktalarındaki yansıma azaldı. Tekrar sırası ve kadraj farkı nedeniyle doğruluk artışını yalnızca renk değişimine bağlayamıyoruz.
+
+### Yöntem
+
+14 Aralık 2026, Mehmet, `pilot-2026-12-14T20-36-17`, analiz Codex. Önceki beyaz kayıtla aynı MacBook Pro M4 Max, dahili 1920×1080 kamera, Chrome 159, macOS 27.2.1, gözlük, beyan edilen 60 cm ve normal oda ışığı. Önceki bölümdeki yazılım, modeller, tek dokuzlu kalibrasyon ve puanlama kuralı korundu. Her hedefte ilk 500 ms hariç. Panel başına doğru hücre ve yarım hücre sürelerinin ikisi de ≥%50 olmalı.
+
+[pilot.html](../experiments/dec-39/pilot.html) dosyasının yerel koyu kopyası. Zemin #181818, panel #353535, hedef halkası #eee, kırmızı merkez aynı. Önceki seed 1937892573. İki JSON’da 27 hedefin sırası, konumu ve panel sınırları aynı. Her iki kayıtta görünüm 1728×1084 CSS pikseli, ekran 1728×1117. Tam ekran API kontrolü geçildi, boyut karşılaştırması nedeniyle fullscreen_ok false. WebM ve JSON yalnız yerelde.
+
+### Ölçümler
+
+- WebM yalnız video, 1712 kare, 29,988 fps, en uzun kare aralığı 48 ms. Son damga 57.057 ms, JSON 57.037,6 ms. İptal yok.
+- İlk üç kalibrasyon örneğinde gözlükteki yeşilimsi yansıma görsel olarak azaldı. Önceki iris ölçümüyle görüntünün solundaki gözde medyan yeşil kanal 82/80/62 → 48/49/51. Panel hedeflerinin orta örneklerinde aralık 40–45 → 47–52. Renk değerleri yansımanın doğrudan ölçüsü değil.
+- MediaPipe baş kutusu merkezi ilk kalibrasyondan son hedefe beyazda 42,8, koyuda 52,4 kamera pikseli aşağı kaydı. İlk hedefte kutu genişliği 408,7 → 435,5 kamera pikseli. Kadraj birebir aynı değil.
+
+Kişi başına tek beyaz ve tek koyu oturum. Doğru hücre ve iki eksende yarım hücre içinde geçen süre oranları aynı çıktı. Son sütunda koyu kayıtta tek başına %50’yi geçen hedef sayıları var.
+
+| Yöntem | A beyaz → koyu | B beyaz → koyu | A / B hedef (9’ar) |
+|---|---:|---:|---:|
+| gaze-nc | %50,42 → %78,72 | %3,43 → %51,07 | 9 / 5 |
+| FlexGaze-B | %57,02 → %70,90 | %76,55 → %49,20 | 7 / 5 |
+| Eşit ortalama | %83,98 → %80,17 | %19,81 → %58,83 | 9 / 8 |
+
+- gaze-nc’de medyan mutlak dikey hata A’da 64,86 → 36,10 ve B’de 86,07 → 29,22 CSS px. B’de imzalı medyan hata −84,24 → +13,75 px (aşağı +). Aynı merkez hedefinin A ve B gösterimleri arasında medyan y farkı −65,92 → −32,17 px. Koyu B’de en zayıf hedef sağ alt (%7,9).
+- gaze-nc 1712/1712 yüz. Takip ve kesim 14,2 s, model 344,4 s, kayıt dakikası başına 377,1 s. FlexGaze-B hazır baş kutularıyla 75,08 s. Öncekiyle aynı kapsam, kısmen eşzamanlı, donanım ve yüke bağlı.
+
+### Sınırlamalar
+
+Ekran parlaklığı ve kameranın otomatik pozlaması kaydedilmedi. Gözlük yansıması dışındaki ışık ve poz değişiklikleri ayrıştırılamaz. FlexGaze-B’de B sonucu ters yönde değişti. Eşit ortalamanın bu kayıtta daha yüksek sonuç vermesi önceki 31 kişilik dış veri kararını değiştirmiyor. Bu test hücre merkezlerini ölçüyor. Kod okuma ve deneyim sınıflandırması doğrulanmadı.
+
+### Todo
+
+- Başka kişilerde tema etkisini ölçmek için aynı kişide iki zemini eşleştir, ilk zemini kişiler arasında değiştir. Tek temalı kayıtları ayrı raporla.
+
+### SRS için cümle
+
+> In one paired pilot, gaze-nc met the 50% target dwell threshold on both dark panels, but session order and framing varied.
