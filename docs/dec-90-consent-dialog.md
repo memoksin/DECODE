@@ -9,7 +9,7 @@ Durum: ilk sürüm hazır (14 Aralık 2026, İrem + agent). Bağımsız prototip
   - *Accept*, "I have read and agree" işaretlenmeden etkin değil.
   - *Accept* → kamera açılır, MediaRecorder 4 sn'lik parçalarla başlar (DEC-82 ile aynı), üst barda `REC` görünür.
   - *Decline* → kamera hiç istenmez, kayıt başlamaz; "analysis is cancelled and nothing is recorded" mesajı (SRS Run Analysis Session, alternatif akış).
-  - Kamera açılamazsa (izin yok / kamera yok) onay kaydedilir ama kayıt yok; mesaj bunu söyler.
+  - Kamera açılamazsa (izin yok / kamera yok / başka uygulama kullanıyor) onay kaydedilir ama kayıt yok. Developer tarayıcı hata adını (ör. `NotAllowedError`) değil, ne yapacağını söyleyen düz bir cümle görür; hata adı yalnız konsola yazılır (İrem isteği, 14 Aralık).
 - Cevaptan sonra panel kilitlenir (onay oturumda bir kez sorulur). Durum `window.decodeConsent` içinde: `answer`, `cameraRequested`, `recording`, `answeredAt`. Kalibrasyon ve Code View bunu okuyabilir.
 
 ## Yöntem

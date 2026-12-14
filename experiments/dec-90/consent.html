@@ -180,9 +180,25 @@
       finishPanel("accepted", "Thank you. Recording has started. Next: calibration.", "ok");
     } catch (error) {
       // Camera refused or missing: consent was given, but nothing is recorded.
+      // The Developer sees a plain sentence; the browser's error name goes to the console only.
+      console.warn("DEC-90 camera error", error.name, error.message);
       window.decodeConsent.recording = false;
-      finishPanel("accepted", "The camera could not be opened (" + error.name + "). Nothing is recorded.", "no");
+      finishPanel("accepted", cameraErrorMessage(error.name), "no");
     }
+  }
+
+  /** Plain-language message for a getUserMedia error, shown to the Developer. */
+  function cameraErrorMessage(errorName) {
+    if (errorName === "NotAllowedError") {
+      return "Camera access was not allowed, so nothing is recorded. To take part, allow the camera in your browser and reload the page.";
+    }
+    if (errorName === "NotFoundError") {
+      return "No camera was found, so nothing is recorded. Connect a camera and reload the page.";
+    }
+    if (errorName === "NotReadableError") {
+      return "The camera is in use by another app, so nothing is recorded. Close that app and reload the page.";
+    }
+    return "The camera could not be opened, so nothing is recorded. Reload the page to try again.";
   }
 
   function declineConsent() {
