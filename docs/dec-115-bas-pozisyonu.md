@@ -2170,3 +2170,91 @@ Sınıflandırma sonuçlarına bakmadan sabitlendi. Amaç, webcam hatası eklenm
 ### Konum sapması için ek ön plan
 
 Peitek sınıflandırmasını görmeden önce. Yalnız ana 75 px koşulunda, EOTT’deki 31 kişinin her birinin gaze-nc eksi Tobii imzalı medyan (x, y) hatasını [panel.py](../experiments/dec-115/panel.py) ile 1920×1080’e taşı. Her hata vektörünü ayrı ayrı, yalnız test kişisinin tüm sabitleme merkezlerine ekle. Panel dışındakileri kaydırma sonrasında ele. Süreler, eğitim yolları ve toleranslar aynı. Başlangıçta üç panel içi sabitlemesi olmayanları sınıflandırma. Aynı kişinin iki kodunu birleştirme. Aynı sınıfı koruma, ters sınıfa geçme ve karar kaybını başlangıçta karar verilenler üzerinde say. 31 senaryo bağımsız yeni katılımcılar sayılmayacak. Bu benzetim sadece sabit ötelemeye duyarlılığı ölçer.
+
+## 14 Aralık 2026 · WebEyeTrack ve ST-Gaze
+
+### Sonuç
+
+WebEyeTrack’in yalnız afin dönüşüm kullanan kolu L2CS’ye göre +6,20 puan kazandı ancak önceki pilot kuralını geçemedi. gaze-nc’yi değiştirmek için kanıt yok. ST-Gaze için kalibre kamera geometrisi bulunmadığından ekran puanı üretmedik.
+
+### Yöntem
+
+Mehmet’in 12 Aralık üç videosu, dört 60 cm bloğu. 1920×1080, 30 fps MacBook Pro kamerası. Codex, Apple M4 Max, macOS 27.2.1, Python 3.12.14, OpenCV 4.11.0, MediaPipe 0.10.21 IMAGE, Node 24.19.0, TF.js 4.22.0 WASM iki iş parçacığı, ml-matrix 6.12.1. Önceki WebEyeTrack ağırlığı, [özgün geometri](https://github.com/RedForestAI/WebEyeTrack/blob/64b8412ea7d9a174adb9d34ecd982462d15c5afe/js/src/utils/mathUtils.ts) ve [girdi sırası](https://github.com/RedForestAI/WebEyeTrack/blob/64b8412ea7d9a174adb9d34ecd982462d15c5afe/js/src/WebEyeTrack.ts). MediaPipe Python dönüşümünün transpozu ile [JS paket sırası](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/web/vision/face_landmarker/face_landmarker.ts) taklit edildi. Göz açıklığı oranı iki gözden birinde 0,2 altındaysa kayıp. RGB /255, ham model çıkışı, Kalman ve kırpma yok. Her blokta kendi dokuz kalibrasyon hedefinin medyanlarından [maps.affine](../experiments/dec-115/maps.py), sonra L2CS I-DT sınırları ve [drift.score](../experiments/dec-115/drift.py). Yerel tahminler rec/webeye altında.
+
+### Ölçümler
+
+- Sentetik 640×480 simetrik yüz, 200 px yüz ve 12 px iris genişliği. Kesim 512×128, merkez RGB (79,119,101), baş vektörü (0,0,−1), yüz başlangıcı (0,0,60) cm. Öteleme testi (0,2, 0,1) → (1,2, −0,9), kırpma yok.
+- Video sırasıyla 4550 / 5096 / 3692 kare. Yüz kaybı yok, kapalı göz 89 / 30 / 7 kare. İlk kareden başlayan işlem 60,54 / 68,96 / 49,06 s (Python video okuma, MediaPipe, süreçler arası aktarım, JS tahmini, son tampon boşaltma hariç).
+- Uzun hedef doğru süreleri %79,87 / 85,00 / 70,09 / 66,04, blok ortalaması %75,25. Kapsama %93,00. İsabet 34/45, çift 23/40, yakın 4/24, uzak 7/24. L2CS %69,04, 9/48 dönüş. gaze-nc %94,04, 38/48 dönüş.
+
+### Sınırlamalar
+
+Tek kişi. JS tarayıcı çalışmasıyla birebir eşdeğerlik doğrulanmadı. WebEyeTrack’in gradyanla uyarlaması denenmedi. Süreler donanıma bağlı. [Personnic ve ark., ST-Gaze, WACV 2026](https://openaccess.thecvf.com/content/WACV2026/papers/Personnic_Learning_Spatio-temporal_Feature_Representations_for_Video-based_Gaze_Estimation_WACV_2026_paper.pdf) için [evaluation.py](https://gitlab.kuleuven.be/u0172623/ST-Gaze/-/raw/main/evaluation.py) ve [ayarlar](https://gitlab.kuleuven.be/u0172623/ST-Gaze/-/raw/main/config/config_default.py) 10 Hz × 30 kare, göz başına durum, göz başlangıcı ve dönüşü, ters kamera dönüşümü ve piksel/mm kullanıyor. Bu protokolü 30 fps kamerada doğrudan çalıştırmak aynı koşulu sağlamaz.
+
+### Todo
+
+- Öncelik aynı kalibrasyonla gerçek panel kaydı. ST-Gaze için kamera ve ekran dönüşümü ayrıca ölçülmeli.
+
+### SRS için cümle
+
+> The affine-only WebEyeTrack pilot recovered 11 of 48 return sequences on a single participant.
+
+## 14 Aralık 2026 · Panel kayıt hattı
+
+### Sonuç
+
+Sahte kamerayla tarayıcıdan WebM ve JSON alındı. Gerçek bakış doğruluğu açık.
+
+### Yöntem
+
+Codex, M4 Max macOS 27.2.1, Chromium headless shell 153.0.8010.12, Playwright, Node 24.19.0. [pilot.html](../experiments/dec-39/pilot.html) dosyası değişmeden panel modu, 1728×1117 tam ekran. Gerçek kamera yerine Chromium fake_device_0.
+
+### Ölçümler
+
+9 kalibrasyon, 18 panel hedefi, 57.053,6 ms. OpenCV 4.11.0 ile WebM 1920×1080, 1142 kare, medyan aralık 50 ms, son damga 57.050 ms. Ekran görüntülerinde A (491,341) 747×435 ve B (469,454) 791×210. JSON sol üstleri (490,5; 341) ve (468,5; 453,5). 18 hedefin sınırları ve merkezleri [panelpilot.py](../experiments/dec-115/panelpilot.py) doğrulamasını geçti. Kayıp tahminlerle iki panelde doğru süre sıfır.
+
+### Sınırlamalar
+
+Sahte kamera 20 fps. Gizli önizlemede fps alanı boş, video damgaları esas. Gerçek kamera, 30 fps ve kullanıcı davranışı bu testte ölçülmedi.
+
+### Todo
+
+- 60 cm, %100 tarayıcı yakınlaştırması, tek tam kayıt. Dosyadaki kare aralıklarını kontrol et.
+
+### SRS için cümle
+
+> The browser pilot exported synchronized target metadata and a video in a synthetic camera test.
+
+## 14 Aralık 2026 · FlexGaze-B
+
+### Sonuç
+
+L2CS’ye karşı önceki dört blok kuralını geçti. gaze-nc’nin doğru süresini ve tam dönüş sayısını geçmedi. Tek başına değişiklik yok.
+
+### Yöntem
+
+Aynı üç Mehmet videosu ve makine, Codex. [FlexGaze minimal-inference 0407af6](https://github.com/ihp-lab/FlexGaze/tree/0407af6e19ad856b3663eacbb5a83f761dd19c74/minimal-inference). [FlexGaze-B 8set seed0](https://huggingface.co/ZongjianLi/FlexGaze/tree/67a9c8527e42c2de32be3f051953035d05df193d/onnx), SHA-256 b9296fe93d02c41e2b0e3b33337515d8812e21c2a4bd79b0d8a693f0592103ba, yayınlanan özetle aynı. ONNX Runtime 1.32.0 CPU dört iş parçacığı. DEIM-n arşivi TLS bağlantısı kurulamadığı için alınamadı. MediaPipe 0.10.21 VIDEO yüz noktalarının kutusuna her iki yanda %15, üstte %30, altta %4 pay eklendi. [head.py](../experiments/dec-115/head.py) varsayımıyla yatay 70° ve merkezde ana nokta. Paketle 224×224 RGB pencere ve kamera eksenine geri dönüş. Yaw ve pitch üzerinden blok başına dokuz hedefle afin harita. L2CS I-DT sınırları. Yerel koordinatlar rec/flexgaze altında.
+
+### Ölçümler
+
+- Merkezde kare kutunun dönüşümü birim matris, siyah görüntü kesimi sıfır. Üç videoda da tüm 13.338 karede baş kutusu ve birim bakış vektörü var. Zamanlar orijinal izlerle 0,1 ms içinde eşleşti.
+- Doğru süre %88,726 / 83,633 / 99,941 / 98,952, ortalama %92,813. Kapsama %98,432, 44/45 isabet, 39/40 çift, 10 hedef içi değişim. 18 yakın ve 19 uzak dönüş, toplam 37/48.
+- Video çözme, kesim ve çıkarım dahil, önceden hesaplanan kutular ve model yükü hariç. Drift 5096 kare 189,31 s, paired 3692 kare 137,09 s. İlk videonun tam süresi not recorded.
+
+### Sınırlamalar
+
+Kamera iç parametreleri ve saç çizgisi ölçülmedi. Model ve baş kutusu etkileri ayrıştırılamaz. Tek kişi, geliştirme verisi. Süre donanıma bağlı. Ağırlıkların USC Research ve DINOv3 lisansları gözetilmeli.
+
+### Todo
+
+- Tek keşif kontrolü olarak iki modelin ekran konumlarını eşit ortala. Aynı dört blok ve aynı I-DT ile doğru süre, konum hatası ve dönüşleri ayrı incele. Ağırlık arama. Varsayılanı yalnız bu kayıtlarla değiştirme.
+
+### SRS için cümle
+
+> FlexGaze-B recovered 37 of 48 return sequences with approximate head boxes and estimated camera intrinsics.
+
+### Eşit ortalama ve dış veri ön planı
+
+Aynı pilotta iki modelin ekran konumlarını eşit ortalayınca doğru süre %96,857 (bloklar %89,034 / 99,502 / 99,941 / 98,952), isabet 45/45, çift 40/40 ve hedef içi değişim 7. Tam dönüş 38/48 (16 yakın, 22 uzak), gaze-nc ile aynı toplam ama bir yakın kayıp. Blok başına medyan / P95 konum hatalarının ortalaması gaze-nc 17,84 / 37,60 mm, FlexGaze 15,08 / 32,06 mm, eşit ortalama 11,90 / 28,91 mm. [binocular.combine](../experiments/dec-115/binocular.py), [kkscore.position_error](../experiments/dec-115/kkscore.py) ve aynı yerel tahminler. Çift modelin hesap yükü daha yüksek.
+
+Dış veri puanından önce. Aynı 31 EOTT kişisinde son videonun 200 ms kutularındaki ilk kare, başlangıçta her son hücre tıklamasından 100 ms önceye en yakın kare (önceki 200 ms içinde). FlexGaze aynı baş kutusu ve kamera varsayımı, dokuz nokta afin. Model başına ham ekran konumu, aynı anlarda eşit ortalama. Yumuşatma yok. Kayıp tahmin doğru sayılmaz, kalibrasyon kurulamazsa kişi paydada kalır. Bitişe göre Tobii, aynı yarım hücre kontrolü. Kişi ortalamasında gaze-nc’ye göre iki panel oranı da artmalı, tam ekran uyumu ve kapsama bir puandan fazla düşmemeli. Bu kontrol durağan konum içindir, geçiş ve hız ölçümü değildir.
