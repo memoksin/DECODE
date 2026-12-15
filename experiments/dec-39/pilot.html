@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DEC-39 Gaze Pilot</title>
 <style>
   :root { --bg: #fff; --fg: #111; --muted: #666; --accent: #d00; }
+  html.dark { color-scheme: dark; --bg: #181818; --fg: #eee; --muted: #bfbfbf; }
+  html.dark #dot { background: #eee; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font: 15px/1.5 system-ui, sans-serif; }
@@ -26,13 +28,40 @@
     border-radius: 50%; background: var(--accent); }
   #count { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     font-size: 64px; font-weight: 700; display: none; }
+  #instr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%;
+    text-align: center; display: none; }
+  #instrText { font-size: 36px; font-weight: 700; white-space: pre-line; margin-top: 24px; }
+  #instrKey { font-size: 20px; color: var(--muted); margin-top: 20px; }
+  /* Small head figure that acts out the requested move; seen from the front, as in a mirror */
+  #head { position: relative; width: 90px; height: 110px; margin: 0 auto; border: 4px solid #111;
+    border-radius: 45% 45% 40% 40%; }
+  #head .eye { position: absolute; top: 40px; width: 12px; height: 12px; border-radius: 50%; background: #111; }
+  #head .eye.l { left: 20px; } #head .eye.r { right: 20px; }
+  #head .nose { position: absolute; top: 58px; left: 40px; width: 6px; height: 18px; background: #111; }
+  #head.still { animation: none; }
+  #head.lean-left { animation: leanLeft 2s ease-in-out infinite alternate; }
+  #head.closer { animation: closer 2s ease-in-out infinite alternate; }
+  #head.farther { animation: farther 2s ease-in-out infinite alternate; }
+  #head.turn-right .eye, #head.turn-right .nose { animation: turnRight 2s ease-in-out infinite alternate; }
+  #head.away-left .eye, #head.away-left .nose { animation: awayLeft 2s ease-in-out infinite alternate; }
+  #head.away-right .eye, #head.away-right .nose { animation: awayRight 2s ease-in-out infinite alternate; }
+  @keyframes leanLeft { to { transform: translateX(-70px) rotate(-8deg); } }
+  @keyframes closer { to { transform: scale(1.4); } }
+  @keyframes farther { to { transform: scale(0.65); } }
+  #head.turn-left .eye, #head.turn-left .nose { animation: turnLeft 2s ease-in-out infinite alternate; }
+  @keyframes turnLeft { to { transform: translateX(-12px); } }
+  @keyframes turnRight { to { transform: translateX(12px); } }
+  @keyframes awayLeft { to { transform: translateX(-26px); } }
+  @keyframes awayRight { to { transform: translateX(26px); } }
 </style>
 </head>
 <body>
 <div id="setup">
   <h1>DEC-39 gaze pilot kaydı</h1>
-  <p>Ekranda sırayla noktalar çıkacak. Her noktanın ortasındaki kırmızıya bak, başını sabit tut.
-     Yaklaşık 80 sn sürer. Çıkmak için <b>Esc</b>.</p>
+  <p>Ekranda sırayla noktalar çıkacak. Her noktanın ortasındaki kırmızıya bak.
+     Koyu panelde başını sabit tut. Bittiğinde <b>Kaydı indir</b> düğmesine bas ve ZIP dosyasını gönder.
+     Standart mod: başını sabit tut (~80 sn). Baş hareketi modu: her turdan önce ekrandaki yönergeyi oku,
+     hazır olunca <b>Boşluk</b> tuşuna bas. Çıkmak için <b>Esc</b>.</p>
   <div class="row">
     <div><label for="who">Kayıt yapan</label><input id="who" placeholder="ör. İrem"></div>
     <div><label for="dist">Göz–ekran mesafesi (cm)</label><input id="dist" type="number" min="20" max="150" placeholder="60"></div>
@@ -43,18 +72,48 @@
     <div><label for="light">Işık</label>
       <select id="light"><option value="">seç</option><option>normal oda ışığı</option><option>loş</option><option>gün ışığı</option></select></div>
   </div>
+  <label for="mode">Mod</label>
+  <select id="mode">
+    <option value="dark" selected>DEC-115 · Koyu panel A ve B (57 sn) — 60 cm</option>
+    <option value="standard">Standart: baş sabit (~80 sn)</option>
+    <option value="panel">DEC-115 · Kod panelleri A ve B (~1 dk) — 60 cm</option>
+<option value="paired">Çift kalibrasyon (~2 dk) — 60 cm, baş düz</option>
+    <option value="drift">Sabit mesafede kayma (~3 dk) — 60 cm, 2 tur, baş düz</option>
+    <option value="depth">Mesafe ve geri dönüş (~2,5 dk) — 60 cm, 4 tur, baş düz</option>
+    <option value="yaw">Kişisel dönüş testi (~2 dk) — sabit 60 cm, 3 kalibrasyon + 3 test</option>
+    <option value="head">Baş hareketi: 1. tur sabit, sonra ekrandaki yönergeye göre hareket (~4 dk), DEC-115</option>
+    <option value="crossed">Mesafe ve dönüş testi (~4 dk) — başlangıç 60 cm, 9 tur</option>
+    <option value="anchors">Dört nokta testi (~5 dk) — her yönergeden sonra pozunu koru ve noktaları izle</option></select>
   <label for="note">Not (kamera konumu, ekran ölçeği vb.)</label><input id="note">
   <button id="camBtn">1. Kamerayı aç</button>
   <video id="preview" autoplay muted playsinline></video>
   <div id="camInfo"></div>
   <button id="startBtn" disabled>2. Kaydı başlat (tam ekran)</button>
-  <div id="msg"></div>
+  <div id="msg" role="status"></div>
+  <button id="zipDownload" hidden>Kaydı indir</button>
 </div>
-<div id="stage"><div id="dot"></div><div id="count"></div></div>
+<div id="stage"><div id="dot"></div><div id="count"></div>
+  <div id="instr"><div id="head"><div class="eye l"></div><div class="eye r"></div><div class="nose"></div></div>
+    <div id="instrText"></div><div id="instrKey">Hazır olunca Boşluk tuşuna bas</div></div></div>
 
 <script>
 "use strict";
 const DOT_MS = 2000, DISCARD_MS = 500, COUNTDOWN = 3, SEED = 39, ROUNDS = 2;
+// DEC-115 head-movement mode: calibration only in round 1 (head still); later rounds are eval only.
+// Each round starts with an instruction that waits for Space, then a short countdown (INSTR_MS) to settle.
+const INSTR_MS = 3000, AWAY_MS = 8000;
+const HEAD_ROUNDS = [
+  { move: "still", text: "Başını sabit tut, hiç oynatma.\nGözünle noktaları takip et." },
+  { move: "lean-left", text: "Sola yaslan ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "closer", text: "Ekrana yaklaş ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "farther", text: "Ekrandan uzaklaş ve öyle kal.\nGözünle noktaları takip et." },
+  { move: "turn-right", text: "Başını hafifçe sağa çevir ve öyle kal.\nGözünle noktaları takip et." },
+];
+// Off-screen check: no dot, the person looks away from the screen; tests "outside the panel" detection
+const AWAY = [
+  { move: "away-left", text: "Başını sola çevir, ekranın dışına bak.\nSes gelince geri dön." },
+  { move: "away-right", text: "Başını sağa çevir, ekranın dışına bak.\nSes gelince geri dön." },
+];
 const CALIB = [];
 for (const y of [0.1, 0.5, 0.9]) for (const x of [0.1, 0.5, 0.9]) CALIB.push([x, y]);
 const EVAL = [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7],
@@ -71,9 +130,213 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 function shuffled(arr, seed) { const r = mulberry32(seed), a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let onSpace = null;
+// Resolves on Space, or on abort so Esc still ends the run while an instruction waits
+function waitSpace() { return new Promise(r => { onSpace = r; }); }
 const now = () => performance.now() - t0;
 
-function schedule() {
+function headSchedule(withAnchors = false) {
+  const s = [];
+  HEAD_ROUNDS.forEach((step, index) => {
+    const r = index + 1;
+    if (step.text) s.push({ round: r, set: "instr", move: step.move, text: step.text });
+    if (r === 1) CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1], move: step.move }));
+    // Separate calibration from evaluation in both time and screen position.
+    if (withAnchors && r > 1) {
+      const corners = [[0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9]];
+      corners.forEach(([fx, fy], idx) => s.push({ round: r, set: "anchor", idx, fx, fy, move: step.move }));
+    }
+    shuffled(EVAL.map((p, i) => ({ p, i })), SEED + r)
+      .forEach(({ p, i }) => s.push({ round: r, set: "eval", idx: i, fx: p[0], fy: p[1], move: step.move }));
+  });
+  AWAY.forEach(step => s.push({ round: HEAD_ROUNDS.length + 1, set: "away", move: step.move, text: step.text }));
+  return s;
+}
+
+function beep() {
+  const audio = new AudioContext(), osc = audio.createOscillator();
+  osc.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + 0.2);
+}
+
+/** Draw a new test target per cell away from the calibration grid. */
+function targetGrid(seed) {
+  const random = mulberry32(seed);
+  const targets = [];
+  for (let idx = 0; idx < 9; idx++) {
+    // Stay inside each cell and avoid repeating any calibration coordinate pair.
+    let fx, fy;
+    do {
+      fx = (idx % 3 + 0.15 + 0.7 * random()) / 3;
+      fy = (Math.floor(idx / 3) + 0.15 + 0.7 * random()) / 3;
+    } while (CALIB.some(([x, y]) => Math.hypot(fx - x, fy - y) < 0.05));
+    targets.push({ idx, fx, fy });
+  }
+  return targets;
+}
+
+/** Keep the same target grid at all nine distance and pose combinations. */
+function crossedSchedule(seed) {
+  const targets = targetGrid(seed);
+  const poses = [];
+  for (const distance of [60, 45, 80]) {
+    for (const direction of ["still", "turn-left", "turn-right"]) {
+      const move = distance === 60 && direction === "still" ? "still" : distance + "-" + direction;
+      poses.push({ move, direction, requested_cm: distance });
+    }
+  }
+  const steps = [poses[0], ...shuffled(poses.slice(1), seed + 1)];
+  const instructions = {
+    still: "Başın düz, yüzün ekranın ortasına dönük olsun.",
+    "turn-left": "Başını hafifçe sola çevir, gövdeni yana kaydırma.",
+    "turn-right": "Başını hafifçe sağa çevir, gövdeni yana kaydırma.",
+  };
+  const events = [];
+  steps.forEach((pose, index) => {
+    const round = index + 1;
+    const text = `Tur ${round}/9 · Göz–ekran mesafesi yaklaşık ${pose.requested_cm} cm\n` +
+      instructions[pose.direction] + "\nBu pozda kal ve noktaları gözlerinle takip et.";
+    events.push({ ...pose, round, set: "instr", text });
+    if (round === 1) CALIB.forEach(([fx, fy], idx) => events.push({ ...pose, round, set: "calib", idx, fx, fy }));
+    for (const target of shuffled(targets, seed + round + 1)) {
+      events.push({ ...pose, round, set: "eval", ...target });
+    }
+  });
+  return events;
+}
+
+/** Calibrate at the center for both turns before any evaluation targets appear. */
+function yawSchedule(seed) {
+  const events = [];
+  const targets = targetGrid(seed);
+  const turns = ["turn-left", "turn-right"];
+  const poses = ["still", ...turns, "still", ...shuffled(turns, seed + 1)];
+  const instructions = {
+    still: "Başını düz tut.",
+    "turn-left": "Başını hafifçe sola çevir.",
+    "turn-right": "Başını hafifçe sağa çevir.",
+  };
+  poses.forEach((move, index) => {
+    const round = index + 1;
+    const phase = index < 3 ? "Kalibrasyon" : "Test";
+    const action = index === 1 || index === 2 ? "4 saniye merkezdeki noktaya bak." : "Noktaları gözlerinle takip et.";
+    const text = `${phase} · ${round}/6 · 60 cm mesafeyi koru.\n${instructions[move]} Gövden sabit kalsın.\n${action}`;
+    events.push({ round, move, set: "instr", text });
+    if (index === 0) {
+      CALIB.forEach(([fx, fy], idx) => events.push({ round, move, set: "calib", idx, fx, fy }));
+    } else if (index < 3) {
+      for (const idx of [0, 1]) events.push({ round, move, set: "yaw-anchor", idx, fx: 0.5, fy: 0.5 });
+    } else {
+      for (const target of shuffled(targets, seed + round)) events.push({ round, move, set: "eval", ...target });
+    }
+  });
+  return events;
+}
+
+/** Alternate horizontal and vertical returns across nearby and distant cells. */
+function returnTargets(seed) {
+  const random = mulberry32(seed);
+  const sequences = [];
+  for (const kind of ["near", "far"]) {
+    for (let index = 0; index < 6; index++) {
+      const fixed = (Math.floor(index / 2) + 0.5) / 3;
+      const boundary = random() < 0.5 ? 1 / 3 : 2 / 3;
+      const pair = kind === "near" ? [boundary - 0.065, boundary + 0.065] : [0.18, 0.82];
+      if (random() < 0.5) pair.reverse();
+      sequences.push([pair[0], pair[1], pair[0]].map((value, idx) => {
+        const [fx, fy] = index % 2 ? [fixed, value] : [value, fixed];
+        return { kind, fx, fy, idx, duration_ms: idx === 1 ? 800 : 1300 };
+      }));
+    }
+  }
+  return shuffled(sequences, seed + 2).flat();
+}
+
+/** Hold the head straight, testing real return movements separately from depth transfer. */
+function depthSchedule(seed) {
+  const targets = targetGrid(seed);
+  const events = [];
+  const distances = [60, 60, ...shuffled([45, 80], seed + 1)];
+  distances.forEach((distance, index) => {
+    const round = index + 1;
+    const move = distance === 60 ? "still" : distance === 45 ? "closer" : "farther";
+    const pose = { round, move, requested_cm: distance };
+    const action = round === 2 ? "Nokta kısa süreliğine yer değiştirip geri dönecek. Her hareketi gözlerinle takip et."
+      : "Başın düz ve sabit kalsın. Noktaları gözlerinle takip et.";
+    const text = `Tur ${round}/4 · Göz–ekran mesafesi yaklaşık ${distance} cm\n${action}`;
+    events.push({ ...pose, set: "instr", text });
+    if (round === 1) CALIB.forEach(([fx, fy], idx) => events.push({ ...pose, set: "calib", idx, fx, fy }));
+    const points = round === 2 ? returnTargets(seed + 10) : shuffled(targets, seed + 2 + round);
+    for (const point of points) events.push({ ...pose, set: round === 2 ? "return" : "eval", ...point });
+  });
+  return events;
+}
+
+/** Repeat a fixed-distance block, reversing calibration and shuffling complete probes. */
+function driftSchedule(seed) {
+  const tests = targetGrid(seed);
+  const probes = returnTargets(seed + 10);
+  const triples = [];
+  for (let i = 0; i < probes.length; i += 3) triples.push(probes.slice(i, i + 3));
+  const events = [];
+  for (const round of [1, 2]) {
+    const pose = { round, move: "still", requested_cm: 60 };
+    const text = `Tur ${round}/2 · 60 cm\nBaşını düz ve sabit tut. Kısa geri dönüşler dahil her noktayı gözlerinle takip et.`;
+    events.push({ ...pose, set: "instr", text });
+    const grid = round === 1 ? CALIB : CALIB.slice().reverse();
+    grid.forEach(([fx, fy], idx) => events.push({ ...pose, set: "calib", idx, fx, fy }));
+    for (const point of shuffled(tests, seed + round + 2)) events.push({ ...pose, set: "eval", ...point });
+    for (const triple of shuffled(triples, seed + round + 5)) {
+      for (const point of triple) events.push({ ...pose, set: "return", ...point });
+    }
+  }
+  return events;
+}
+
+/** Compare consecutive calibrations without using an evaluation point between them. */
+function pairedSchedule(seed) {
+  const pose = { move: "still", requested_cm: 60 };
+  const text = "60 cm · Başını düz ve sabit tut. Kısa geri dönüşler dahil her noktayı gözlerinle takip et.";
+  const events = [{ ...pose, set: "instr", round: 1, text }];
+  for (const round of [1, 2]) {
+    const grid = round === 1 ? CALIB : CALIB.slice().reverse();
+    grid.forEach(([fx, fy], idx) => events.push({ ...pose, set: "calib", round, idx, fx, fy }));
+  }
+  const tests = targetGrid(seed);
+  for (const round of [2, 3]) {
+    for (const point of shuffled(tests, seed + round)) events.push({ ...pose, set: "eval", round, ...point });
+    if (round === 2) {
+      for (const point of returnTargets(seed + 10)) events.push({ ...pose, set: "return", round, ...point });
+    }
+  }
+  return events;
+}
+
+/** Record DEC-87 dimensions in CSS pixels and the actual origin of each centered panel. */
+function panelSchedule(seed) {
+  const pose = { move: "still", requested_cm: 60 };
+  const events = CALIB.map(([fx, fy], idx) => ({ ...pose, set: "calib", round: 1, idx, fx, fy }));
+  const panels = [["LengthOfLast", 747, 435], ["Palindrome", 791, 210]];
+  panels.forEach(([name, w, h], i) => {
+    const panel = { name, w, h, x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 };
+    for (const idx of shuffled(CALIB.map((_, j) => j), seed + i)) {
+      const fx = (panel.x + (idx % 3 + 0.5) * w / 3) / innerWidth;
+      const fy = (panel.y + (Math.floor(idx / 3) + 0.5) * h / 3) / innerHeight;
+      events.push({ ...pose, set: "eval", round: i + 1, panel, idx, fx, fy });
+    }
+  });
+  return events;
+}
+
+/** Freeze the selected mode and random seed at recording start. */
+function schedule(mode, seed) {
+  if (mode === "panel") return panelSchedule(seed);
+  if (mode === "paired") return pairedSchedule(seed);
+  if (mode === "drift") return driftSchedule(seed);
+  if (mode === "depth") return depthSchedule(seed);
+  if (mode === "yaw") return yawSchedule(seed);
+  if (mode === "crossed") return crossedSchedule(seed);
+  if (mode === "anchors") return headSchedule(true);
+  if (mode === "head") return headSchedule();
   const s = [];
   for (let r = 1; r <= ROUNDS; r++) {
     CALIB.forEach((p, i) => s.push({ round: r, set: "calib", idx: i, fx: p[0], fy: p[1] }));
@@ -83,18 +346,27 @@ function schedule() {
   return s;
 }
 
+$("mode").onchange = () => document.documentElement.classList.toggle("dark", $("mode").value === "dark");
 $("camBtn").onclick = async () => {
+  $("camBtn").disabled = true;
+  $("startBtn").disabled = true;
   try {
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     track = stream.getVideoTracks()[0];
+    track.onended = () => {
+      $("startBtn").disabled = true;
+      $("camInfo").textContent = "Kamera bağlantısı kesildi. Kamerayı yeniden aç.";
+      interrupt("camera");
+    };
     $("preview").srcObject = stream;
     const s = track.getSettings();
     $("camInfo").textContent = `Kamera: ${track.label}\nVerilen: ${s.width}×${s.height} @ ${s.frameRate} fps` +
       `\nYüzün önizlemenin ortasında ve tam görünür olsun.`;
     $("startBtn").disabled = false;
   } catch (e) { $("camInfo").textContent = "Kamera açılamadı: " + e.name + " — " + e.message; }
+  finally { $("camBtn").disabled = false; }
 };
 
 function pickMime() {
@@ -114,54 +386,123 @@ function showDot(fx, fy) { const d = $("dot");
 
 async function run() {
   const meta = {
-    issue: "DEC-39", version: 1, created: new Date().toISOString(),
+    issue: "DEC-39", version: 2, mode: $("mode").value, created: new Date().toISOString(),
     who: $("who").value, distance_cm: +$("dist").value || null,
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
-    params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS },
+    params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
+  if (meta.mode === "dark") {
+    meta.mode = "panel";
+    meta.theme = "dark";
+  }
+  const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2, paired: 3, panel: 2 };
+  if (Object.hasOwn(rounds, meta.mode)) {
+    if (meta.distance_cm !== 60) {
+      $("msg").textContent = "Bu test için 60 cm mesafede başla ve mesafe alanına 60 yaz.";
+      return;
+    }
+    meta.params.SEED = meta.theme === "dark" ? 1937892573 : crypto.getRandomValues(new Uint32Array(1))[0];
+    meta.params.ROUNDS = rounds[meta.mode];
+  }
   const missing = ["who", "dist", "glasses", "light"].filter(k => !$(k).value);
   if (missing.length && !confirm("Boş alanlar var: " + missing.join(", ") + ". Yine de başlansın mı?")) return;
 
+  if (!$("zipDownload").hidden && !confirm("Yeni kayıt önceki ZIP bağlantısını kaldıracak. Devam edilsin mi?")) return;
+  const mime = window.MediaRecorder && pickMime();
+  if (!mime) throw new Error("WebM kaydı için güncel Chrome veya Edge kullan.");
   $("startBtn").disabled = true;
-  await document.documentElement.requestFullscreen().catch(() => {});
+  $("camBtn").disabled = true;
+  $("mode").disabled = true;
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch {
+    throw new Error("Tam ekran açılamadı. HTML dosyasını ZIP’ten çıkar ve Chrome veya Edge ile aç.");
+  }
   await sleep(600);  // wait for fullscreen layout
+  if (meta.mode === "panel") {
+    meta.issue = "DEC-115";
+    if (!document.fullscreenElement || innerWidth < 791 || innerHeight < 435) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      $("msg").textContent = "Panel için en az 791 × 435 boyutunda tam ekran gerekli.";
+      $("startBtn").disabled = false;
+      return;
+    }
+  }
+  $("zipDownload").hidden = true;
+  $("zipDownload").onclick = null;
+  $("msg").textContent = "";
   $("setup").style.display = "none"; $("stage").style.display = "block";
-  const view = { w: innerWidth, h: innerHeight };  // page size while dots are shown
+  const view = { w: innerWidth, h: innerHeight, fullscreen: !!document.fullscreenElement };  // page size while dots are shown
 
-  const mime = pickMime();
   chunks = []; frames = []; aborted = null;
-  recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000 });
+  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
   recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  const started = new Promise(r => recorder.onstart = r);
+  const stopped = new Promise(resolve => recorder.onstop = resolve);
+  const started = new Promise((resolve, reject) => {
+    recorder.onstart = resolve;
+    recorder.onerror = () => { interrupt("camera"); reject(new Error("Kamera kaydı başlatılamadı.")); };
+    stopped.then(() => { if (running) interrupt("camera"); reject(new Error("Kamera durdu.")); });
+  });
   recorder.start(1000);
   await started;
   t0 = performance.now();
   const wallStart = new Date().toISOString();
   running = true;
+  if (!document.fullscreenElement || document.hidden) interrupt("fullscreen-exit");
   countFrames($("preview"));
 
+  const plan = schedule(meta.mode, meta.params.SEED);
   const events = [];
   const c = $("count"); c.style.display = "block";
   for (let i = COUNTDOWN; i > 0 && !aborted; i--) { c.textContent = i; await sleep(1000); }
   c.style.display = "none";
 
-  for (const p of schedule()) {
+  for (const p of plan) {
     if (aborted) break;
+    if (p.set === "instr" || p.set === "away") {
+      // instruction text alone on screen; recorded as an event so analysis can skip these windows
+      // the whole window (reading, waiting for Space, countdown) is one event
+      $("dot").style.display = "none";
+      const instr = $("instr");
+      $("head").className = p.direction || p.move; $("instrText").textContent = p.text; instr.style.display = "block";
+      const on = now();
+      await waitSpace();
+      if (aborted) break;
+      instr.style.display = "none";
+      if (p.set === "away") { await sleep(AWAY_MS); beep(); }
+      else for (let i = INSTR_MS / 1000; i > 0 && !aborted; i--) {
+        c.style.display = "block"; c.textContent = i; await sleep(1000);
+      }
+      c.style.display = "none";
+      events.push({ ...p, onset_ms: +on.toFixed(1), offset_ms: +now().toFixed(1) });
+      continue;
+    }
+    const color = meta.theme === "dark" ? "#353535" : "#e2e8f0";
+    $("dot").parentElement.style.background = p.panel
+      ? `linear-gradient(${color}, ${color}) center / ` + p.panel.w + "px " + p.panel.h + "px no-repeat var(--bg)"
+      : "";
     showDot(p.fx, p.fy);
     const on = now();
-    await sleep(DOT_MS);
+    await sleep(p.duration_ms ?? DOT_MS);
     const off = now();
+    if (meta.mode === "panel" && (view.w !== innerWidth || view.h !== innerHeight)) {
+      aborted = "resize";
+      break;
+    }
     events.push({ ...p, x_css: +(p.fx * innerWidth).toFixed(1), y_css: +(p.fy * innerHeight).toFixed(1),
       onset_ms: +on.toFixed(1), offset_ms: +off.toFixed(1),
       use_from_ms: +(on + DISCARD_MS).toFixed(1) });
   }
   $("dot").style.display = "none";
+  $("stage").style.background = "";
   running = false;
   const end_ms = now();
-  const stopped = new Promise(r => recorder.onstop = r);
-  recorder.stop();
+  if (recorder.state !== "inactive") recorder.stop();
   await stopped;
-  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  if (aborted === "camera" || track.readyState !== "live") throw new Error("Kamera kesildi. Kamerayı yeniden aç ve tekrar kaydet.");
+  if (document.fullscreenElement) await document.exitFullscreen();
+  $("stage").style.display = "none";
+  $("setup").style.display = "block";
 
   const s = track.getSettings();
   const fps = frames.length > 1 ? (frames.length - 1) / ((frames.at(-1) - frames[0]) / 1000) : null;
@@ -175,7 +516,7 @@ async function run() {
       fps_note: "preview_fps counts frames shown in the page, not the file; take real fps from the webm (ffprobe)" },
     screen: { width: screen.width, height: screen.height, avail_w: screen.availWidth, avail_h: screen.availHeight,
       inner_w: innerWidth, inner_h: innerHeight, view_w: view.w, view_h: view.h, device_pixel_ratio: devicePixelRatio,
-      fullscreen_ok: view.w === screen.width && view.h === screen.height },
+      fullscreen_ok: view.fullscreen },
     browser: { user_agent: navigator.userAgent,
       brands: navigator.userAgentData ? navigator.userAgentData.brands : null,
       platform: navigator.userAgentData ? navigator.userAgentData.platform : navigator.platform,
@@ -184,14 +525,78 @@ async function run() {
   });
 
   const stamp = wallStart.replace(/[:.]/g, "-").slice(0, 19);
-  save(new Blob(chunks, { type: recorder.mimeType || "video/webm" }), `pilot-${stamp}.webm`);
-  save(new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }), `pilot-${stamp}.json`);
+  const video = new Blob(chunks, { type: recorder.mimeType });
+  validateRecording(meta, video, plan.length);
+  const name = "pilot-" + stamp;
+  $("msg").textContent = "ZIP hazırlanıyor…";
+  const zip = await recordingZip(name, video, meta);
+  const button = $("zipDownload");
+  button.onclick = () => save(zip, name + ".zip");
+  button.textContent = `Kaydı indir (ZIP, ${(zip.size / 1e6).toFixed(1)} MB)`;
+  button.hidden = false;
+  $("msg").textContent = `Kayıt tamamlandı. ${events.length} adım, ${s.width}×${s.height}.\n` +
+    "ZIP dosyasını indir ve açmadan gönder. İndirme başlamazsa aynı düğmeye tekrar bas.";
+  button.focus();
+  track.stop();
+  $("preview").srcObject = null;
+  $("camInfo").textContent = "Kamera kapatıldı.";
+}
 
-  $("stage").style.display = "none"; $("setup").style.display = "block"; $("startBtn").disabled = false;
-  $("msg").textContent = (aborted ? `Yarıda kesildi (${aborted}). ` : "Bitti. ") +
-    `İndirilen: pilot-${stamp}.webm + .json\n${events.length} nokta, ${s.width}×${s.height}, ölçülen ~${fps ? fps.toFixed(1) : "?"} fps` +
-    (meta.screen.fullscreen_ok ? "" : "\nUyarı: sayfa tam ekran değildi, nokta konumları JSON'daki inner_w/inner_h'ye göre.") +
-    `\nİki dosyayı experiments/dec-39/rec/ klasörüne taşı.`;
+/** Never offer a partial session as a valid recording. */
+function validateRecording(meta, video, expected) {
+  if (meta.aborted || meta.events.length !== expected || (meta.mode === "panel" && expected !== 27))
+    throw new Error("Kayıt yarıda kaldı. Tam ekranda kal ve kaydı tekrarla.");
+  if (!video.size) throw new Error("Video boş. Kamerayı kontrol edip tekrar dene.");
+}
+
+/** Read the video in chunks so a long recording needs no second full-size buffer. */
+async function crc32(blob) {
+  const table = Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    return value;
+  });
+  let crc = 0xffffffff;
+  const reader = blob.stream().getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return (crc ^ 0xffffffff) >>> 0;
+    for (const byte of value) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8);
+  }
+}
+
+/** ZIP STORE, two ASCII names. WebM is already compressed. */
+async function recordingZip(name, video, meta) {
+  const files = [], directory = [];
+  let offset = 0, directorySize = 0;
+  for (const [ext, blob] of [["webm", video], ["json", new Blob([JSON.stringify(meta, null, 2)])]]) {
+    const filename = new TextEncoder().encode(name + "." + ext);
+    const header = new DataView(new ArrayBuffer(30));
+    header.setUint32(0, 0x04034b50, true);
+    header.setUint16(4, 20, true);
+    header.setUint16(12, 33, true); // Earliest DOS date, 1980-01-01.
+    header.setUint32(14, await crc32(blob), true);
+    header.setUint32(18, blob.size, true);
+    header.setUint32(22, blob.size, true);
+    header.setUint16(26, filename.length, true);
+    files.push(header, filename, blob);
+
+    const entry = new DataView(new ArrayBuffer(46));
+    entry.setUint32(0, 0x02014b50, true);
+    entry.setUint16(4, 20, true);
+    new Uint8Array(entry.buffer, 6).set(new Uint8Array(header.buffer, 4));
+    entry.setUint32(42, offset, true);
+    directory.push(entry, filename);
+    directorySize += entry.byteLength + filename.length;
+    offset += header.byteLength + filename.length + blob.size;
+    if (offset + directorySize + 22 >= 2 ** 32) throw new Error("Kayıt ZIP için fazla büyük.");
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, 2, true);
+  end.setUint16(10, 2, true);
+  end.setUint32(12, directorySize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...files, ...directory, end], { type: "application/zip" });
 }
 
 function save(blob, name) {
@@ -199,9 +604,42 @@ function save(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-$("startBtn").onclick = () => run().catch(e => { running = false; $("msg").textContent = "Hata: " + e.message; });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && running) aborted = "esc"; });
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && running) aborted = "fullscreen-exit"; });
+$("startBtn").onclick = async () => {
+  try {
+    await run();
+  } catch (error) {
+    $("msg").textContent = "Kayıt başarısız. " + error.message;
+  } finally {
+    running = false;
+    if (recorder?.state === "recording") recorder.stop();
+    if (document.fullscreenElement) await document.exitFullscreen().catch(error => $("msg").textContent += error.message);
+    for (const id of ["stage", "dot", "instr", "count"]) $(id).style.display = "none";
+    $("stage").style.background = "";
+    $("setup").style.display = "block";
+    $("camBtn").disabled = $("mode").disabled = false;
+    $("startBtn").disabled = track?.readyState !== "live";
+    chunks = [];
+  }
+};
+
+function interrupt(reason) {
+  if (!running) return;
+  aborted = reason;
+  if (onSpace) { onSpace(); onSpace = null; }
+}
+document.addEventListener("keydown", e => {
+  if (!running) return;
+  if (e.key === "Escape") interrupt("esc");
+  if (e.key !== " " && e.key !== "Escape") return;
+  e.preventDefault();
+  if (onSpace) { onSpace(); onSpace = null; }
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) interrupt("fullscreen-exit");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) interrupt("hidden");
+});
 </script>
 </body>
 </html>
