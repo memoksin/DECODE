@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DEC-39 Gaze Pilot</title>
 <style>
   :root { --bg: #fff; --fg: #111; --muted: #666; --accent: #d00; }
+  html.dark { color-scheme: dark; --bg: #181818; --fg: #eee; --muted: #bfbfbf; }
+  html.dark #dot { background: #eee; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font: 15px/1.5 system-ui, sans-serif; }
@@ -57,6 +59,7 @@
 <div id="setup">
   <h1>DEC-39 gaze pilot kaydı</h1>
   <p>Ekranda sırayla noktalar çıkacak. Her noktanın ortasındaki kırmızıya bak.
+     Koyu panelde başını sabit tut. Bittiğinde <b>Kaydı indir</b> düğmesine bas ve ZIP dosyasını gönder.
      Standart mod: başını sabit tut (~80 sn). Baş hareketi modu: her turdan önce ekrandaki yönergeyi oku,
      hazır olunca <b>Boşluk</b> tuşuna bas. Çıkmak için <b>Esc</b>.</p>
   <div class="row">
@@ -70,7 +73,9 @@
       <select id="light"><option value="">seç</option><option>normal oda ışığı</option><option>loş</option><option>gün ışığı</option></select></div>
   </div>
   <label for="mode">Mod</label>
-  <select id="mode"><option value="standard">Standart: baş sabit (~80 sn)</option>
+  <select id="mode">
+    <option value="dark" selected>DEC-115 · Koyu panel A ve B (57 sn) — 60 cm</option>
+    <option value="standard">Standart: baş sabit (~80 sn)</option>
     <option value="panel">DEC-115 · Kod panelleri A ve B (~1 dk) — 60 cm</option>
 <option value="paired">Çift kalibrasyon (~2 dk) — 60 cm, baş düz</option>
     <option value="drift">Sabit mesafede kayma (~3 dk) — 60 cm, 2 tur, baş düz</option>
@@ -84,11 +89,8 @@
   <video id="preview" autoplay muted playsinline></video>
   <div id="camInfo"></div>
   <button id="startBtn" disabled>2. Kaydı başlat (tam ekran)</button>
-  <div id="msg"></div>
-  <div id="downloads" hidden>
-    <button id="videoDownload">Videoyu indir</button>
-    <button id="jsonDownload">JSON indir</button>
-  </div>
+  <div id="msg" role="status"></div>
+  <button id="zipDownload" hidden>Kaydı indir</button>
 </div>
 <div id="stage"><div id="dot"></div><div id="count"></div>
   <div id="instr"><div id="head"><div class="eye l"></div><div class="eye r"></div><div class="nose"></div></div>
@@ -344,18 +346,27 @@ function schedule(mode, seed) {
   return s;
 }
 
+$("mode").onchange = () => document.documentElement.classList.toggle("dark", $("mode").value === "dark");
 $("camBtn").onclick = async () => {
+  $("camBtn").disabled = true;
+  $("startBtn").disabled = true;
   try {
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     track = stream.getVideoTracks()[0];
+    track.onended = () => {
+      $("startBtn").disabled = true;
+      $("camInfo").textContent = "Kamera bağlantısı kesildi. Kamerayı yeniden aç.";
+      interrupt("camera");
+    };
     $("preview").srcObject = stream;
     const s = track.getSettings();
     $("camInfo").textContent = `Kamera: ${track.label}\nVerilen: ${s.width}×${s.height} @ ${s.frameRate} fps` +
       `\nYüzün önizlemenin ortasında ve tam görünür olsun.`;
     $("startBtn").disabled = false;
   } catch (e) { $("camInfo").textContent = "Kamera açılamadı: " + e.name + " — " + e.message; }
+  finally { $("camBtn").disabled = false; }
 };
 
 function pickMime() {
@@ -380,20 +391,33 @@ async function run() {
     glasses: $("glasses").value, light: $("light").value, note: $("note").value,
     params: { DOT_MS, DISCARD_MS, COUNTDOWN, SEED, ROUNDS, INSTR_MS, AWAY_MS },
   };
+  if (meta.mode === "dark") {
+    meta.mode = "panel";
+    meta.theme = "dark";
+  }
   const rounds = { crossed: 9, yaw: 6, depth: 4, drift: 2, paired: 3, panel: 2 };
   if (Object.hasOwn(rounds, meta.mode)) {
     if (meta.distance_cm !== 60) {
       $("msg").textContent = "Bu test için 60 cm mesafede başla ve mesafe alanına 60 yaz.";
       return;
     }
-    meta.params.SEED = crypto.getRandomValues(new Uint32Array(1))[0];
+    meta.params.SEED = meta.theme === "dark" ? 1937892573 : crypto.getRandomValues(new Uint32Array(1))[0];
     meta.params.ROUNDS = rounds[meta.mode];
   }
   const missing = ["who", "dist", "glasses", "light"].filter(k => !$(k).value);
   if (missing.length && !confirm("Boş alanlar var: " + missing.join(", ") + ". Yine de başlansın mı?")) return;
 
+  if (!$("zipDownload").hidden && !confirm("Yeni kayıt önceki ZIP bağlantısını kaldıracak. Devam edilsin mi?")) return;
+  const mime = window.MediaRecorder && pickMime();
+  if (!mime) throw new Error("WebM kaydı için güncel Chrome veya Edge kullan.");
   $("startBtn").disabled = true;
-  await document.documentElement.requestFullscreen().catch(() => {});
+  $("camBtn").disabled = true;
+  $("mode").disabled = true;
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch {
+    throw new Error("Tam ekran açılamadı. HTML dosyasını ZIP’ten çıkar ve Chrome veya Edge ile aç.");
+  }
   await sleep(600);  // wait for fullscreen layout
   if (meta.mode === "panel") {
     meta.issue = "DEC-115";
@@ -404,27 +428,36 @@ async function run() {
       return;
     }
   }
+  $("zipDownload").hidden = true;
+  $("zipDownload").onclick = null;
+  $("msg").textContent = "";
   $("setup").style.display = "none"; $("stage").style.display = "block";
-  const view = { w: innerWidth, h: innerHeight };  // page size while dots are shown
+  const view = { w: innerWidth, h: innerHeight, fullscreen: !!document.fullscreenElement };  // page size while dots are shown
 
-  const mime = pickMime();
   chunks = []; frames = []; aborted = null;
-  recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000 });
+  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
   recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  const started = new Promise(r => recorder.onstart = r);
+  const stopped = new Promise(resolve => recorder.onstop = resolve);
+  const started = new Promise((resolve, reject) => {
+    recorder.onstart = resolve;
+    recorder.onerror = () => { interrupt("camera"); reject(new Error("Kamera kaydı başlatılamadı.")); };
+    stopped.then(() => { if (running) interrupt("camera"); reject(new Error("Kamera durdu.")); });
+  });
   recorder.start(1000);
   await started;
   t0 = performance.now();
   const wallStart = new Date().toISOString();
   running = true;
+  if (!document.fullscreenElement || document.hidden) interrupt("fullscreen-exit");
   countFrames($("preview"));
 
+  const plan = schedule(meta.mode, meta.params.SEED);
   const events = [];
   const c = $("count"); c.style.display = "block";
   for (let i = COUNTDOWN; i > 0 && !aborted; i--) { c.textContent = i; await sleep(1000); }
   c.style.display = "none";
 
-  for (const p of schedule(meta.mode, meta.params.SEED)) {
+  for (const p of plan) {
     if (aborted) break;
     if (p.set === "instr" || p.set === "away") {
       // instruction text alone on screen; recorded as an event so analysis can skip these windows
@@ -434,6 +467,7 @@ async function run() {
       $("head").className = p.direction || p.move; $("instrText").textContent = p.text; instr.style.display = "block";
       const on = now();
       await waitSpace();
+      if (aborted) break;
       instr.style.display = "none";
       if (p.set === "away") { await sleep(AWAY_MS); beep(); }
       else for (let i = INSTR_MS / 1000; i > 0 && !aborted; i--) {
@@ -443,8 +477,9 @@ async function run() {
       events.push({ ...p, onset_ms: +on.toFixed(1), offset_ms: +now().toFixed(1) });
       continue;
     }
+    const color = meta.theme === "dark" ? "#353535" : "#e2e8f0";
     $("dot").parentElement.style.background = p.panel
-      ? "linear-gradient(#e2e8f0, #e2e8f0) center / " + p.panel.w + "px " + p.panel.h + "px no-repeat var(--bg)"
+      ? `linear-gradient(${color}, ${color}) center / ` + p.panel.w + "px " + p.panel.h + "px no-repeat var(--bg)"
       : "";
     showDot(p.fx, p.fy);
     const on = now();
@@ -462,10 +497,12 @@ async function run() {
   $("stage").style.background = "";
   running = false;
   const end_ms = now();
-  const stopped = new Promise(r => recorder.onstop = r);
-  recorder.stop();
+  if (recorder.state !== "inactive") recorder.stop();
   await stopped;
-  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  if (aborted === "camera" || track.readyState !== "live") throw new Error("Kamera kesildi. Kamerayı yeniden aç ve tekrar kaydet.");
+  if (document.fullscreenElement) await document.exitFullscreen();
+  $("stage").style.display = "none";
+  $("setup").style.display = "block";
 
   const s = track.getSettings();
   const fps = frames.length > 1 ? (frames.length - 1) / ((frames.at(-1) - frames[0]) / 1000) : null;
@@ -479,7 +516,7 @@ async function run() {
       fps_note: "preview_fps counts frames shown in the page, not the file; take real fps from the webm (ffprobe)" },
     screen: { width: screen.width, height: screen.height, avail_w: screen.availWidth, avail_h: screen.availHeight,
       inner_w: innerWidth, inner_h: innerHeight, view_w: view.w, view_h: view.h, device_pixel_ratio: devicePixelRatio,
-      fullscreen_ok: view.w === screen.width && view.h === screen.height },
+      fullscreen_ok: view.fullscreen },
     browser: { user_agent: navigator.userAgent,
       brands: navigator.userAgentData ? navigator.userAgentData.brands : null,
       platform: navigator.userAgentData ? navigator.userAgentData.platform : navigator.platform,
@@ -488,27 +525,78 @@ async function run() {
   });
 
   const stamp = wallStart.replace(/[:.]/g, "-").slice(0, 19);
-  const video = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-  const metadata = new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" });
-  prepareDownloads(stamp, video, metadata);
-
-  $("stage").style.display = "none"; $("setup").style.display = "block"; $("startBtn").disabled = false;
-  $("msg").textContent = (aborted ? `Yarıda kesildi (${aborted}). ` : "Bitti. ") +
-    (video.size ? "İndirmeleri kontrol et. Eksik dosya için aşağıdaki düğmeyi kullan.\n" : "Video boş, yalnızca JSON hazır.\n") +
-    `Dosyalar: pilot-${stamp}.webm + .json\n${events.length} nokta, ${s.width}×${s.height}, ölçülen ~${fps ? fps.toFixed(1) : "?"} fps` +
-    (meta.screen.fullscreen_ok ? "" : "\nUyarı: sayfa tam ekran değildi, nokta konumları JSON'daki inner_w/inner_h'ye göre.") +
-    `\nİki dosyayı experiments/dec-39/rec/ klasörüne taşı.`;
+  const video = new Blob(chunks, { type: recorder.mimeType });
+  validateRecording(meta, video, plan.length);
+  const name = "pilot-" + stamp;
+  $("msg").textContent = "ZIP hazırlanıyor…";
+  const zip = await recordingZip(name, video, meta);
+  const button = $("zipDownload");
+  button.onclick = () => save(zip, name + ".zip");
+  button.textContent = `Kaydı indir (ZIP, ${(zip.size / 1e6).toFixed(1)} MB)`;
+  button.hidden = false;
+  $("msg").textContent = `Kayıt tamamlandı. ${events.length} adım, ${s.width}×${s.height}.\n` +
+    "ZIP dosyasını indir ve açmadan gönder. İndirme başlamazsa aynı düğmeye tekrar bas.";
+  button.focus();
+  track.stop();
+  $("preview").srcObject = null;
+  $("camInfo").textContent = "Kamera kapatıldı.";
 }
 
-// Keep both blobs available even if the browser blocks consecutive downloads.
-function prepareDownloads(stamp, video, metadata) {
-  $("downloads").hidden = false;
-  $("videoDownload").disabled = !video.size;
-  $("videoDownload").textContent = video.size ? `Videoyu indir (${(video.size / 1e6).toFixed(1)} MB)` : "Video boş";
-  $("videoDownload").onclick = () => save(video, `pilot-${stamp}.webm`);
-  $("jsonDownload").onclick = () => save(metadata, `pilot-${stamp}.json`);
-  if (video.size) save(video, `pilot-${stamp}.webm`);
-  save(metadata, `pilot-${stamp}.json`);
+/** Never offer a partial session as a valid recording. */
+function validateRecording(meta, video, expected) {
+  if (meta.aborted || meta.events.length !== expected || (meta.mode === "panel" && expected !== 27))
+    throw new Error("Kayıt yarıda kaldı. Tam ekranda kal ve kaydı tekrarla.");
+  if (!video.size) throw new Error("Video boş. Kamerayı kontrol edip tekrar dene.");
+}
+
+/** Read the video in chunks so a long recording needs no second full-size buffer. */
+async function crc32(blob) {
+  const table = Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    return value;
+  });
+  let crc = 0xffffffff;
+  const reader = blob.stream().getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return (crc ^ 0xffffffff) >>> 0;
+    for (const byte of value) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8);
+  }
+}
+
+/** ZIP STORE, two ASCII names. WebM is already compressed. */
+async function recordingZip(name, video, meta) {
+  const files = [], directory = [];
+  let offset = 0, directorySize = 0;
+  for (const [ext, blob] of [["webm", video], ["json", new Blob([JSON.stringify(meta, null, 2)])]]) {
+    const filename = new TextEncoder().encode(name + "." + ext);
+    const header = new DataView(new ArrayBuffer(30));
+    header.setUint32(0, 0x04034b50, true);
+    header.setUint16(4, 20, true);
+    header.setUint16(12, 33, true); // Earliest DOS date, 1980-01-01.
+    header.setUint32(14, await crc32(blob), true);
+    header.setUint32(18, blob.size, true);
+    header.setUint32(22, blob.size, true);
+    header.setUint16(26, filename.length, true);
+    files.push(header, filename, blob);
+
+    const entry = new DataView(new ArrayBuffer(46));
+    entry.setUint32(0, 0x02014b50, true);
+    entry.setUint16(4, 20, true);
+    new Uint8Array(entry.buffer, 6).set(new Uint8Array(header.buffer, 4));
+    entry.setUint32(42, offset, true);
+    directory.push(entry, filename);
+    directorySize += entry.byteLength + filename.length;
+    offset += header.byteLength + filename.length + blob.size;
+    if (offset + directorySize + 22 >= 2 ** 32) throw new Error("Kayıt ZIP için fazla büyük.");
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, 2, true);
+  end.setUint16(10, 2, true);
+  end.setUint32(12, directorySize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...files, ...directory, end], { type: "application/zip" });
 }
 
 function save(blob, name) {
@@ -516,18 +604,41 @@ function save(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-$("startBtn").onclick = () => run().catch(e => { running = false; $("msg").textContent = "Hata: " + e.message; });
+$("startBtn").onclick = async () => {
+  try {
+    await run();
+  } catch (error) {
+    $("msg").textContent = "Kayıt başarısız. " + error.message;
+  } finally {
+    running = false;
+    if (recorder?.state === "recording") recorder.stop();
+    if (document.fullscreenElement) await document.exitFullscreen().catch(error => $("msg").textContent += error.message);
+    for (const id of ["stage", "dot", "instr", "count"]) $(id).style.display = "none";
+    $("stage").style.background = "";
+    $("setup").style.display = "block";
+    $("camBtn").disabled = $("mode").disabled = false;
+    $("startBtn").disabled = track?.readyState !== "live";
+    chunks = [];
+  }
+};
+
+function interrupt(reason) {
+  if (!running) return;
+  aborted = reason;
+  if (onSpace) { onSpace(); onSpace = null; }
+}
 document.addEventListener("keydown", e => {
   if (!running) return;
-  if (e.key === "Escape") aborted = "esc";
+  if (e.key === "Escape") interrupt("esc");
   if (e.key !== " " && e.key !== "Escape") return;
   e.preventDefault();
   if (onSpace) { onSpace(); onSpace = null; }
 });
 document.addEventListener("fullscreenchange", () => {
-  if (document.fullscreenElement || !running) return;
-  aborted = "fullscreen-exit";
-  if (onSpace) { onSpace(); onSpace = null; }
+  if (!document.fullscreenElement) interrupt("fullscreen-exit");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) interrupt("hidden");
 });
 </script>
 </body>

@@ -154,3 +154,38 @@ function checkPaired(seed) {
   assert.deepEqual(points.slice(18, 27).map(position).sort(), points.slice(63).map(position).sort());
 }
 for (let seed = 0; seed < 100; seed++) checkPaired(seed);
+
+/** Reject partial runs and check stored ZIP records against Node's independent CRC. */
+async function checkExport() {
+  Object.assign(context, { Blob, TextEncoder, innerWidth: 1280, innerHeight: 720 });
+  const events = context.schedule("panel", 1937892573);
+  assert.equal(events.length, 27);
+  const meta = { mode: "panel", events, who: "İrem" };
+  const video = new Blob(["123456789"]);
+  assert.throws(() => context.validateRecording(meta, new Blob(), 27));
+  assert.throws(() => context.validateRecording({ ...meta, aborted: "esc" }, video, 27));
+  assert.throws(() => context.validateRecording({ ...meta, events: events.slice(0, 5) }, video, 5));
+  context.validateRecording(meta, video, 27);
+  const zip = await context.recordingZip("pilot-test", video, meta);
+  const bytes = Buffer.from(await zip.arrayBuffer());
+  let offset = 0;
+  let directory = bytes.readUInt32LE(bytes.length - 6);
+  for (const ext of ["webm", "json"]) {
+    assert.equal(bytes.readUInt32LE(offset), 0x04034b50);
+    assert.equal(bytes.readUInt32LE(directory), 0x02014b50);
+    assert.equal(bytes.readUInt32LE(directory + 42), offset);
+    const start = offset + 30 + bytes.readUInt16LE(offset + 26);
+    assert.equal(bytes.toString("utf8", offset + 30, start), "pilot-test." + ext);
+    const end = start + bytes.readUInt32LE(offset + 18);
+    const data = bytes.subarray(start, end);
+    const crc = require("node:zlib").crc32(data);
+    assert.equal(bytes.readUInt32LE(offset + 14), crc);
+    assert.equal(bytes.readUInt32LE(directory + 16), crc);
+    if (ext === "webm") assert.equal(data.toString(), "123456789");
+    else assert.equal(JSON.stringify(JSON.parse(data)), JSON.stringify(meta));
+    directory += 46 + start - offset - 30;
+    offset = end;
+  }
+  assert.equal(directory, bytes.length - 22);
+}
+checkExport().catch(error => { console.error(error); process.exitCode = 1; });
