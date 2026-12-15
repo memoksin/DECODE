@@ -7,6 +7,7 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 - **Code A: `LengthOfLast`** — 747×435 px, 27 dolu satır. Atlamadan okuyan: 19 experienced / 18 novice.
 - **Code B: `InsertSort`** — 615×385 px, 29 dolu satır. Atlamadan okuyan: 18 experienced / 17 novice.
 - Code B önce `Palindrome` idi (791×210 px, 18/18). 15 Aralık'ta sıralamadaki bir sonraki koda geçildi: Palindrome çok yatık; ekranda bir hücre ~2,9° yüksek, yarısı (1,4°) webcam fixation hatasından (1,8–2,2°) küçük, bakışlar dikeyde komşu hücreye kayabilir (İrem, DEC-83; DEC-101). InsertSort'ta hücre ~7,7° × 4,8°, yarım yükseklik 2,4° (LengthOfLast ile aynı).
+- Ek kodlar (DEC-106, 15 Aralık): Code C `ArrayAverage`, Code D `DumpSorting`; bkz. `docs/dec-106-ek-kodlar.md`. `code_participants.csv` artık A–D kodlarını içerir.
 - Gruplar: `yearsOfProgramming` medyanı **6,0 yıl**. 6'dan fazla → experienced (**19 kişi**), diğerleri → novice (**20 kişi**). Toplam 39 katılımcı.
 - Dataset'te hazır experienced/novice klasörü **yok** (DEC-87 açıklamasındaki "iki klasör, 19+19" veride bulunmadı). Gruplar `ProgrammingExperience.csv` anketinden kuruldu.
 - Herkes 32 kodun hepsini okumadı: 39 kişinin 22'si 16–30 kod okudu (oturum süresi bitti). Bu yüzden kodlar arasında gerçek bir sayı farkı var.
