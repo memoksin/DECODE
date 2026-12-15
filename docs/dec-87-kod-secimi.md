@@ -1,11 +1,12 @@
 # DEC-87 — Kod seçimi ve gruplar (Peitek 2022)
 
-Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code A/B): Sude, 7 Aralık 2026.
+Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code A/B): Sude, 7 Aralık 2026. Güncelleme 15 Aralık 2026: Code B Palindrome → InsertSort (Sude).
 
 ## Sonuç
 
 - **Code A: `LengthOfLast`** — 747×435 px, 27 dolu satır. Atlamadan okuyan: 19 experienced / 18 novice.
-- **Code B: `Palindrome`** — 791×210 px, 13 dolu satır. Atlamadan okuyan: 18 experienced / 18 novice.
+- **Code B: `InsertSort`** — 615×385 px, 29 dolu satır. Atlamadan okuyan: 18 experienced / 17 novice.
+- Code B önce `Palindrome` idi (791×210 px, 18/18). 15 Aralık'ta sıralamadaki bir sonraki koda geçildi: Palindrome çok yatık; ekranda bir hücre ~2,9° yüksek, yarısı (1,4°) webcam fixation hatasından (1,8–2,2°) küçük, bakışlar dikeyde komşu hücreye kayabilir (İrem, DEC-83; DEC-101). InsertSort'ta hücre ~7,7° × 4,8°, yarım yükseklik 2,4° (LengthOfLast ile aynı).
 - Gruplar: `yearsOfProgramming` medyanı **6,0 yıl**. 6'dan fazla → experienced (**19 kişi**), diğerleri → novice (**20 kişi**). Toplam 39 katılımcı.
 - Dataset'te hazır experienced/novice klasörü **yok** (DEC-87 açıklamasındaki "iki klasör, 19+19" veride bulunmadı). Gruplar `ProgrammingExperience.csv` anketinden kuruldu.
 - Herkes 32 kodun hepsini okumadı: 39 kişinin 22'si 16–30 kod okudu (oturum süresi bitti). Bu yüzden kodlar arasında gerçek bir sayı farkı var.
@@ -34,8 +35,8 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 | Kod | Gördü (E/N) | Atlamadı (E/N) | Puan | Medyan okuma (sn) |
 |---|---|---|---|---|
 | **LengthOfLast** | 19/19 | 19/18 | **18** | 63,0 |
-| **Palindrome** | 18/18 | 18/18 | **18** | 25,1 |
-| InsertSort | 18/18 | 18/17 | 17 | 60,4 |
+| Palindrome (çıkarıldı, bkz. Sonuç) | 18/18 | 18/18 | 18 | 25,1 |
+| **InsertSort** | 18/18 | 18/17 | **17** | 60,4 |
 | ArrayAverage | 19/18 | 17/17 | 17 | 25,3 |
 | Power | 16/19 | 16/19 | 16 | 32,5 |
 | DumpSorting | 18/17 | 18/16 | 16 | 56,6 |
@@ -46,7 +47,8 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 | RabbitTortoise | 18/17 | 9/7 | 7 | 89,2 |
 | Ackerman | 19/17 | 6/14 | 6 | 88,4 |
 
-- Duyarlılık: grup ölçütü `yearsOfJava` medyanı (3 yıl, 19/20) alınınca da ilk iki kod aynı (LengthOfLast 18/19, Palindrome 18/18).
+- Duyarlılık: grup ölçütü `yearsOfJava` medyanı (3 yıl, 19/20) alınınca da ilk iki kod aynı (LengthOfLast 18/19, Palindrome 18/18); InsertSort 17 puanla yine üst sıralarda (Power, CheckIfLettersOnly ve ArrayAverage da 17).
+- Ekran uygunluğu (DEC-83 ile aynı hesap: en büyük panel 1504×676 CSS px, 1536×864 görüntü alanı, 15.6" ekran): LengthOfLast hücre 8,3° × 4,8°; Palindrome 10,8° × 2,9°; InsertSort 7,7° × 4,8°. Yarım hücre yüksekliği: 2,4° / 1,4° / 2,4°.
 - Participant01 göz verisi: 1.018.345 örnek, 4.073,5 sn, örnek arası 4 ms (~250 Hz). En az bir göz geçerli %98,1, iki göz %96,6.
 - PsychoPy 2021.1.4, ekran yenileme ~60 Hz (PsychoPy kaydından).
 
@@ -58,7 +60,7 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 - Kimlik tutarsızlığı: `Participant46` klasöründeki kayıt `048_test_...`, ankette 46 var, 48 yok → 46 kabul edildi. `Participant18` klasöründeki kayıt `019_test_...` ve ankette 19 var → 19 kabul edildi.
 - 15 katılımcının son denemesinde PsychoPy `participant` alanını boş bırakmış (oturum süre dolunca kapanmış). Bu denemeler tam (okundu + cevaplandı); kimlik dosyanın diğer satırlarından alındı.
 - Göz takipçisi modeli doğrulanmadı (veri biçimi Tobii Pro SDK'sı ile uyumlu; model "not recorded").
-- Palindrome kısa ve geniş (210 px yükseklik): 3×3 grid'de her satır bandına 4–5 kod satırı düşer.
+- Kod seçimi iki ölçüte dayanıyor: (1) iki grupta en çok katılımcı (dataset), (2) webcam gaze hatasına göre hücre boyutu (ekran). (2) makineye bağlı: hücre açısı ekran boyutu ve oturma mesafesine göre değişir; hesap DEC-83'teki HP 15.6" ekran içindir.
 
 ## Todo
 
@@ -66,12 +68,12 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 - [ ] Göz verisini koda bölme: `.fif` olay zamanları (sonra bakılacak, Sude 8 Aralık).
 - [ ] Fixation tespiti kimde? Mehmet'e soruldu (8 Aralık).
 - [ ] Seçilen iki kod için göz verisi kalitesi: `.fif` olay zamanları + geçerli örnek oranı (DEC-87 / DEC-104).
-- [ ] 3×3 grid koordinatları (DEC-64): LengthOfLast 747×435, Palindrome 791×210.
+- [ ] 3×3 grid koordinatları (DEC-64, DEC-83): LengthOfLast 747×435, InsertSort 615×385 (Palindrome yerine).
 - [ ] Final rapor dataset ve grup yöntemi metni (DEC-100) bu dosyadan alınır.
 
 ## SRS için cümle
 
-> We used the eye-tracking data of Peitek et al. (2022), in which 39 programmers read up to 32 Java snippets. We split participants at the median of their self-reported years of programming (6 years; 19 experienced, 20 novice) and chose the two snippets read without skipping by the most participants in both groups, LengthOfLast (19/18) and Palindrome (18/18), because each snippet needs a novice and an experienced trending path and the smaller group limits both.
+> We used the eye-tracking data of Peitek et al. (2022), in which 39 programmers read up to 32 Java snippets. We split participants at the median of their self-reported years of programming (6 years; 19 experienced, 20 novice) and chose the two snippets read without skipping by the most participants in both groups, LengthOfLast (19/18) and InsertSort (18/17), because each snippet needs a novice and an experienced trending path and the smaller group limits both. The second-ranked snippet, Palindrome, was skipped because its wide layout makes a 3×3 cell only about 2.9° high on the Developer's screen, too small for webcam gaze error (1.8–2.2°).
 
 ## Kaynaklar
 

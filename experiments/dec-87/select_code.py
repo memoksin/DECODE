@@ -100,7 +100,9 @@ def self_test():
     print("ok")
 
 
-CHOSEN = ("LengthOfLast", "Palindrome")  # Code A, Code B (Sude, 7 Dec 2026)
+# Code A, Code B. Sude, 15 Dec 2026: Palindrome (791x210) replaced by the next snippet in the
+# ranking, InsertSort, because its 3x3 cells are too flat for webcam gaze error (DEC-83, DEC-101).
+CHOSEN = ("LengthOfLast", "InsertSort")
 
 
 def participant_rows(trials, experience, experienced, snippets=CHOSEN):
