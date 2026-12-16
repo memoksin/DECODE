@@ -6,18 +6,18 @@ Durum: önceki ölçümler toplandı, iki makinede karşılaştırıldı (7 Aral
 
 - **PR-01 (kamera ≥ 720p, 30 fps): bağımlı, olmalı.** İki makinede de 720p @ ~30 fps sağlandı (Mac dahili kamera 30,0 fps; HP dahili kamera 29,83 fps). DEC-45'te bir Windows kaydı (Windows Kamera uygulaması) ~16 fps'e düştü. Gereksinim zaten cihaz sınıfı olarak yazılı (≥ 720p / 30 fps kamera).
 - **PR-02 (ağ gecikmesi < 200 ms): makineye değil ağa ve sunucuya bağlı olmalı; ölçülmedi.** DEC-41 tek katılımcı ve yerel ağdı.
-- **PR-03 (analiz süresi): bağımlı, ölçülen hızla gereksinim karşılanmıyor.** L2CS-Net kare başına 232 ms (Apple M4 Max, CPU) ve 745 ms (Intel i7-1355U, CPU) sürdü: 3,2 kat fark. 30 dk'lık bir kaydın (54 000 kare, 30 fps) gaze çıkarımı bu hızla ~3,5 saat (M4 Max) ve ~11,2 saat (i7-1355U) sürer. Hesap, ölçülen ms/kare × kare sayısı; tam 30 dk'lık kayıt denenmedi.
-- **PR-03, GPU ile (10 Aralık):** Aynı Mac'te L2CS MPS'de (Apple GPU) kare başına 73–78 ms sürdü, CPU'da 229–270 ms: ~3 kat hızlı. Açılar CPU ile aynı (en büyük fark 0,00005°). 30 dk'lık kayıt MPS ile ~70 dk sürer; gaze çıkarımı yine 60 sn'ye sığmaz. Sürenin çoğu yüz bulmada (RetinaFace): CPU'da %87, MPS'de %69.
+- **Bakış çıkarımı donanıma bağlı. PR-03 bu işlemden sonra başlar.** L2CS-Net kare başına 232 ms (Apple M4 Max, CPU) ve 745 ms (Intel i7-1355U, CPU) sürdü: 3,2 kat fark. 30 dk'lık bir kaydın (54 000 kare, 30 fps) gaze çıkarımı bu hızla ~3,5 saat (M4 Max) ve ~11,2 saat (i7-1355U) sürer. Hesap, ölçülen ms/kare × kare sayısı; tam 30 dk'lık kayıt denenmedi.
+- **Bakış çıkarımı, GPU ile (10 Aralık):** Aynı Mac'te L2CS MPS'de (Apple GPU) kare başına 73–78 ms sürdü, CPU'da 229–270 ms: ~3 kat hızlı. Açılar CPU ile aynı (en büyük fark 0,00005°). 30 dk'lık kayıt MPS ile ~70 dk sürer; gaze çıkarımı yine 60 sn'ye sığmaz. Sürenin çoğu yüz bulmada (RetinaFace): CPU'da %87, MPS'de %69.
 - **Yüz aramayı ucuzlatmak (10 Aralık, Mehmet'in fikri) — ön sonuç, tek kişinin iki kaydı:** Üç yol denendi. En iyisi **yeniden kullanma**: yüz 10 karede bir aranıyor, arada son kutu kullanılıyor. Bu kayıtlarda doğruluk tam aramaya yakın (sabit baş: 13/16 ve 13/16 doğru hücre; baş hareketli: 44/80 ve 47/80; bu fark tesadüf olabilir, test edilmedi). Sakin makinede kare başına süre (yüz arama + gaze): MPS 70,5 → 22,9 ms (~3,1 kat), CPU 221,8 → 47,6 ms (~4,7 kat). 30 dk'lık kayıt: MPS ~21 dk, CPU ~43 dk (hesap). Küçültüp arama ve pencerede arama da 3 kat hızlı ama doğruluğu düşürüyor (sabit başta 8/16 ve 10/16). Sebep: bu iki yol kutuyu biraz farklı çiziyor, L2CS de yüz kesitine duyarlı.
 - **Arama aralığı ve "değişince ara" (10 Aralık, aynı iki kayıt — ön sonuç):** 5, 10, 20 ve 30 karede bir arama, bu kayıtlarda tam aramaya yakın sonuç veriyor (sabit baş: hepsi 13/16; baş hareketli: 44–45/80, tam arama 47/80). "Değişince ara" (yüz bölgesi değişince yeniden ara) daha iyi çıkmadı (41–43/80; fark tesadüf olabilir). Yüz bölgesi göz hareketi ve kırpmayla da değişiyor, bu yüzden eşik baş hareketini ayırt edemiyor. Seçim: **10 karede bir**. Arama maliyeti artık kare başına ~6 ms; sürenin çoğu gaze modelinde (~19 ms boş makinede). 20 veya 30 kare ancak ~%5–10 daha hızlı.
-- **PR-03, STA kısmı (10 Aralık):** Developer'ın yolunu novice ve experienced trending path ile karşılaştırmak 40 ms'nin altında (500 AOI'lik yolda bile). "5 sn" sürümü bu adım için karşılanıyor. Trending path'i kurmak ise uzun: 20 katılımcı × 200 AOI'de 21 sn, 40 × 500'de 253 sn. Bu adım oturumdan önce, veri setinden bir kez yapılır.
+- **PR-03, STA kısmı (10 Aralık):** Developer'ın yolunu novice ve experienced trending path ile karşılaştırmak 40 ms'nin altında (500 AOI'lik yolda bile). Rapor üretimi dahil süre ölçülmedi. Trending path'i kurmak ise uzun: 20 katılımcı × 200 AOI'de 21 sn, 40 × 500'de 253 sn. Bu adım oturumdan önce, veri setinden bir kez yapılır.
 - **Kalibrasyon süresi: kullanıcıya bağlı, donanıma bağlı olmamalı; ölçülmedi.** Akış sabit süreli: 9 nokta × 2 sn (DEC-69, DEC-39 pilotu) + geçişler.
-- **Açık soru (Mehmet):** PR-03 ve UR-02'nin son SRS metni repoda farklı iki sürümde geçiyor (aşağıda). Hangisinin geçerli olduğuna bakılmalı.
+- **Teslim edilen SRS:** PR-03 hazır bakış verisinden rapora 60 saniye, UR-02 doğrulama dahil 45 saniyeden kısa kalibrasyon.
 
 ## Yöntem
 
 1. DEC-22, DEC-39, DEC-41, DEC-45, DEC-84 bulgu dosyalarından donanım ve süre bilgisi toplandı (Haiku scout + elle kontrol, 7 Aralık 2026). Yazılmamış olan "not recorded" bırakıldı.
-2. Aynı ölçümün iki makinede olduğu yerler karşılaştırıldı: kamera çözünürlüğü/fps (PR-01) ve L2CS kare süresi (PR-03).
+2. Aynı ölçümün iki makinede olduğu yerler karşılaştırıldı: kamera çözünürlüğü/fps (PR-01) ve L2CS kare süresi (PR-03 öncesi).
 4. L2CS ve STA süreleri `experiments/dec-62/timing.py` ile ölçüldü (Claude, Mehmet'in Mac'i, 10 Aralık 2026):
    - `gaze`: ilk 5 kare ısınma, sonraki 100 kare. Tam adım (`Pipeline.step`) ve yalnız yüz bulucu ayrı ölçüldü. MPS için L2CS modeli ve RetinaFace ağırlıkları elle `mps` cihazına taşındı (RetinaFace yalnız CPU/CUDA biliyor).
    - CPU/MPS doğruluk kontrolü: aynı videonun 20 karesinde iki cihazın pitch/yaw farkı.
@@ -47,10 +47,10 @@ Yazılım (Makine A, `experiments/dec-45` ortamı, 7 Aralık 2026): Python 3.12 
 | Gereksinim | Ölçüm | Makine A | Makine B | Kaynak |
 |---|---|---|---|---|
 | PR-01 | Tarayıcı kaydı çözünürlük / fps | 1280×720, 30,0 fps (1920×1080 da 30,0 fps), 24 Kas, Mehmet | 1280×720, 29,83 fps (1080p istendi, kamera 720p verdi), 1 Ara, İrem | DEC-41, DEC-39 |
-| PR-03 | L2CS-Net kare başına süre (CPU) | 232 ms (pilot, 720p) ve 344 ms (DEC-41 kaydı, 1080p), 5 Ara, Mehmet | 745 ms, 2 Ara, İrem | DEC-84, DEC-39 |
-| PR-03 | L2CS-Net kare başına süre, MPS (GPU) | 77,6 ms (pilot 18-12-48, 1080p) ve 73,1 ms (DEC-41, 1080p), 10 Ara, Claude | Apple GPU yok | Bu dosya |
-| PR-03 | L2CS-Net kare başına süre, CPU, aynı oturumda | 228,9 ms (pilot 18-12-48) ve 269,7 ms (DEC-41), 10 Ara, Claude | — | Bu dosya |
-| PR-03 | MediaPipe kare başına süre (CPU) | not recorded | 42 ms | DEC-39 |
+| Bakış çıkarımı | L2CS-Net kare başına süre (CPU) | 232 ms (pilot, 720p) ve 344 ms (DEC-41 kaydı, 1080p), 5 Ara, Mehmet | 745 ms, 2 Ara, İrem | DEC-84, DEC-39 |
+| Bakış çıkarımı | L2CS-Net kare başına süre, MPS (GPU) | 77,6 ms (pilot 18-12-48, 1080p) ve 73,1 ms (DEC-41, 1080p), 10 Ara, Claude | Apple GPU yok | Bu dosya |
+| Bakış çıkarımı | L2CS-Net kare başına süre, CPU, aynı oturumda | 228,9 ms (pilot 18-12-48) ve 269,7 ms (DEC-41), 10 Ara, Claude | — | Bu dosya |
+| Bakış çıkarımı | MediaPipe kare başına süre (CPU) | not recorded | 42 ms | DEC-39 |
 | PR-02 | Ağ gecikmesi | ölçülmedi | ölçülmedi | DEC-41 |
 | Kalibrasyon | Süre | ölçülmedi | ölçülmedi | — |
 
@@ -161,7 +161,7 @@ Trending path süresi katılımcı sayısıyla doğrusal, yol uzunluğuyla yakla
 - DEC-62 issue (SRS sunum slaytı, 9 Kasım): PR-03 "≤ 60 sn (30 dk gaze verisi)", UR-02 "kalibrasyon < 45 sn".
 - `docs/dec-25-srs-usability-performance.md`: PR-03 "STA processing and classification … within 5 seconds of task completion", UR-02 "SUS ≥ 75".
 
-İki PR-03 sürümünde de gaze çıkarımı (L2CS) sayılırsa süre karşılanmaz. Yalnız STA + sınıflandırma sayılırsa "5 sn" sürümü karşılanır: oturum anında çalışan sınıflandırma 40 ms'nin altında. Trending path veri setinden önceden kurulur.
+16 Aralık 2026, Codex. ODTÜClass’a 27 Ekim’de teslim edilen DECODE, `CNG491-SRS-DECODE.pdf`, §2.3–2.4, s. 26–27 esas alındı. UR-02 dokuz nokta ve doğrulama dahil 45 saniyenin altı. SUS ≥75 hedefi UR-03. PR-03, en fazla 30 dakikalık oturumun bakış verisi hazırken Interviewer analizi tetikledikten sonra 60 saniye içinde rapor üretilmesini ister. Kamera videosundan açı çıkarımı ayrı ölçülmeli. Tek başına 40 ms altındaki karşılaştırma, rapor üretimi dahil süreyi doğrulamaz.
 
 ## Sınırlamalar
 
@@ -176,7 +176,7 @@ Trending path süresi katılımcı sayısıyla doğrusal, yol uzunluğuyla yakla
 
 ## Todo
 
-- [ ] Mehmet: son SRS'teki PR-03 ve UR-02 metnini kontrol et; hangisi geçerli?
+- [x] Teslim edilmiş SRS’te PR-03 ve UR-02 kapsamını doğrula.
 - [ ] Aynı videoyu (ör. `pilot-2026-12-05T18-12-48.webm`) iki makinede çalıştır: adil L2CS süre karşılaştırması.
 - [x] Mac'te L2CS'yi MPS ile dene, ms/kare ölç (10 Aralık).
 - [x] STA + string matching süresini ölç (10 Aralık, rastgele dizilerle).
