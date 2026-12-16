@@ -40,6 +40,17 @@ python experiments/dec-63/run_sta.py local/dec-63/sta/sta-ds/sta-ds-custom-parti
 - Tüm ekran dizisinde kalibrasyon turu açıkça görünür: A, B, C, … I sırayla (9 nokta, satır satır).
 - STA-DS (tek katılımcı): path `DBDEABCDEFGHIDBGEFEBEIHDADAEFHABCDAEFGHIBABCBHEGDFEFD`, ardışık tekrarlar birleşmiş. Tek kişiyle trending path bireysel path'in aynısı; bu yalnız biçimin doğru olduğunu gösterir.
 
+### İki oturumla tekrar — 16 Aralık 2026
+
+Codex, Mehmet’in 5 Aralık [DEC-84](dec-84-fixation.md) kayıtlarında saklanan açıları ve hedef zamanlarını kullandı. M4 Max, macOS 27.2.1, Python 3.12.14, NumPy 1.26.4. `accuracy.fit_calibration` ve `fixations.fixations` ile üretilen iki CSV arşivle bayt düzeyinde aynı. Video çıkarımı tekrarlanmadı. Python 3.15.2 ile her oturum ayrı ayrı tam ekran 3×3 dönüştürücüden ve [STA-DS](dec-63-sta-araci.md) üzerinden geçti.
+
+| UTC | Kalibrasyon karesi | Fiksasyon | İçeride / dışarıda | STA-DS yol başlangıcı |
+|---|---:|---:|---:|---|
+| 16-26-22 | 812 | 192 | 188 / 4 | `DBDEABCDEFGHI` |
+| 18-12-48 | 810 | 219 | 205 / 14 | `CFCBABCDEFIFI` |
+
+İki oturum aynı kişiye ait. Kalibrasyon dahil tüm kayıt kullanıldığı için yalnız dosya uyumu sınandı.
+
 ## Sınırlamalar
 
 - **Grid eşit hücreli.** DEC-64 (Burcu) ortak Java kodunun hücre koordinatlarını verince hücre sınırları değişecek. Kod şu an yalnız eşit bölme yapıyor.
