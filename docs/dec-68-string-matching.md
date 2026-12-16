@@ -60,3 +60,12 @@ python experiments/dec-68/compare.py --test
 1. Eraslan, S. (2025). *STA: Scanpath trend analysis* [Computer software]. GitHub. https://github.com/SukruEraslan/sta (commit 8c3939e, 21 Oct 2025)
 2. Eraslan, S., Yesilada, Y., & Harper, S. (2016). Scanpath trend analysis on web pages: Clustering eye tracking data. *ACM Transactions on the Web, 10*(4), Article 20. https://doi.org/10.1145/2970818
 3. Levenshtein, V. I. (1966). Binary codes capable of correcting deletions, insertions, and reversals. *Soviet Physics Doklady, 10*(8), 707–710.
+
+## İlgili çalışma: STA ile otizm tespiti (16 Aralık 2026, Burcu Baran'ın verdiği PDF, agent okudu)
+
+Eraslan, S., Yesilada, Y., Yaneva, V., & Harper, S. (2020). Autism detection based on eye movement sequences on the web: A scanpath trend analysis approach. *W4A '20*. https://doi.org/10.1145/3371300.3383340. Veri ve kod: https://zenodo.org/records/3668740 (CC BY 4.0; indirilmedi).
+
+- Aynı düzen: grup başına STA trending path, sonra Levenshtein benzerliği `100 × (1 − D / uzun yolun boyu)`; `compare.py` ile aynı formül.
+- Fark: eşitlikte onlar "autism" sınıfını veriyor, biz `undecided` diyoruz.
+- Değerlendirme: 15 + 15 kişi, 6 web sayfası; grup başına 10 eğitim, 5 test, 100 tekrar. Tolerance, en yüksek F1'e göre seçilmiş (bizim DEC-102'de yalnız eğitim verisinde seçiliyor).
+- Sonuç: ortalama doğruluk %60,0 (gezinme) ve %58,2 (arama); lojistik regresyon %54,7 ve %56,0.
