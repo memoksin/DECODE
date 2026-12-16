@@ -2,6 +2,8 @@
 
 ## Sonuç
 
+**DEC-102 ile ana karşılaştırma:** 1,8° hata eklenince LengthOfLast’ta dengeli doğruluk %59,72 → %57,53, Palindrome’da %51,52 → %48,33. Aşağıdaki ilk ölçüm DEC-115 referansıdır. İki yöntem test dizisini farklı işler.
+
 1,8° medyan hata eklendiğinde karar verilenlerde dengeli doğruluk LengthOfLast’ta %64,47’den %58,32’ye düştü. Palindrome’da %44,23’ten %49,07’ye çıktı. İkincisinde novice grubunun doğru karar oranı %38,46’dan %25,53’e düştü. Artış, experienced yönündeki kaymanın iki grubu farklı etkilemesinden kaynaklanıyor. Gerçek webcam ile sınıflandırma henüz doğrulanmadı.
 
 ## Yöntem
@@ -25,13 +27,32 @@ A LengthOfLast (37 kişi), B Palindrome (36 kişi). Satırlar 30 tekrarın topla
 | B | 1,8° | 88,8 | 96/280/164 | 106/281/153 | 70,65 | 49,07 | 34,91 |
 | B | 2,2° | 108,5 | 101/267/172 | 117/260/163 | 68,98 | 48,21 | 33,43 |
 
+### Ekip betiğiyle tekrar — DEC-102
+
+16 Aralık 2026, Codex, aynı makine ve ortam. [team_noise.py](../experiments/dec-103/team_noise.py), `origin/main` anlık görüntüsü `7af7753b` içindeki DEC-102, DEC-68 ve DEC-63 ile çalıştırıldı. Bu dalda betikler yoksa ilgili sürümün `experiments` klasörünü argüman olarak ver. Örnek: `python experiments/dec-103/team_noise.py local/current/experiments`.
+
+DEC-102 `leave_one_out` test kişisini çıkardı. `sta_path_builder` kalan kimliklerin temiz TSV satırlarından her eğitim grubunun yolunu oluşturdu. Aynı kimlik kümesinin yolu tekrar kullanıldı. Böylece yalnız test dizisi gürültülü. Eksik ve kısa kayıt kuralı, I-DT merkezleri ve çekilişler ilk deneyle aynı. DEC-104’ün I2MC çıkarımı bu karşılaştırmada kullanılmadı.
+
+| Kod | Medyan | Novice | Experienced | Kapsama % | Kararda % | Tümünde % |
+|---|---:|---|---|---:|---:|---:|
+| A | 0° | 120/360/60 | 30/510/30 | 91,89 | 59,72 | 55,85 |
+| A | 1° | 117/376/47 | 60/501/9 | 94,95 | 56,52 | 54,78 |
+| A | 1,8° | 120/370/50 | 52/499/19 | 93,78 | 57,53 | 54,88 |
+| A | 2,2° | 129/358/53 | 63/500/7 | 94,59 | 57,65 | 55,80 |
+| B | 0° | 120/210/210 | 150/300/90 | 72,22 | 51,52 | 38,89 |
+| B | 1° | 109/290/141 | 86/272/182 | 70,09 | 51,65 | 35,28 |
+| B | 1,8° | 90/279/171 | 104/271/165 | 68,89 | 48,33 | 33,43 |
+| B | 2,2° | 91/273/176 | 109/253/178 | 67,22 | 47,44 | 31,85 |
+
+Sıfır hatada tek tekrar A için 34/37 karar, 21 doğru. B için 26/36 karar, 14 doğru. DEC-102 `sequence_of` ardışık aynı AOI’leri koruyor. DEC-115 içindeki STA-DS `getStringSequences` bunları birleştiriyor. Sentetik örnekte novice yolu ABC ve experienced yolu AAB iken AABC iki yola da %75 benziyor. Birleştirmeden sonra ABC için oranlar %100 ve %33,33. Bu fark tek başına gerçek sonuçlardaki değişimin nedeni olarak yorumlanamaz.
+
 ## Sınırlamalar
 
 Tekrarlar yeni kişiler değildir. Hata ölçeği pilot hedeflerinden yaklaşık aktarıldı. Gerçek kayma, baş hareketi, fiksasyon kaybı ve zamansal bağımlılık modellenmedi. Donanım işlem süresini etkiler, yapay hata ölçeği ekran geometrisine bağlıdır. B bu dalın tarihsel Palindrome verisidir. InsertSort’a genellenemez.
 
 ## Todo
 
-DEC-102 betiği kullanılabilir olduğunda aynı kesitlerde karşılaştır. Burada DEC-115 reference.py kullanıldı. Sıfır hatada iki karışıklık matrisi de DEC-115 ile eşleşti.
+Gerçek webcam kod okuma verisinde doğrula. Eğitim ve test dizilerinde ardışık tekrar kuralını sabitle. İlk tablonun sıfır hata koşulunda iki karışıklık matrisi de DEC-115 ile eşleşti.
 
 ## SRS için cümle
 
