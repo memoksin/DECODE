@@ -69,3 +69,52 @@ Yalnız dosya adları ve boyutları listelendi; dosya indirilmedi.
 - `Participant01/` içeriği: `experiment_data.csv` (372.861.244 B, ham göz örnekleri), `CollectedData_2021-07-29_1.fif` (545.797.420 B, EEG ve olay zamanları), PsychoPy `.csv`, `.log`, `.psydat`. Diğer katılımcı klasörlerinin içi listelenmedi.
 - GitHub `brains-on-code/NoviceVsExpert` (commit `4e99950`): fixation tespiti kodu var, `dataEvaluation/Preprocessing05_PAPER_I2MC_fixxation_detection.ipynb`; yardımcılar `dataEvaluation/utils/preparers.py`. Notebook'un içi okunmadı, çalıştırılmadı.
 - Tahmin: her klasör Participant01 kadar ise 39 katılımcı için yaklaşık 36 GB.
+
+### EMIP (16 Aralık 2026, Burcu Baran'ın isteğiyle agent baktı)
+
+- Makale yalnız ham göz verisi anlatıyor (TSV dosyaları, SMI RED250, 250 Hz); dağıtılan bir fixation listesinden söz etmiyor. Stimulus kodları `Rectangle` ve `Vehicle` (Java, Python, Scala).
+- OSF `53kts` içinde tek dosya var: `emip_dataset.zip` (515.641.746 B). İndirilmedi, içi kontrol edilmedi.
+- Kaynak: Bednarik, R., vd. (2020). EMIP: The eye movements in programming dataset. *Science of Computer Programming, 198*, 102520. Okunan kopya: https://par.nsf.gov/servlets/purl/10251907
+- Düzeltilmiş EMIP: SRS Table 2'ye göre Corrected EMIP (Al Madi vd., 2021) ham veri yerine token ve satırlara eşlenmiş fixation veriyor (159 katılımcı, 2 program). Dosyaları henüz kontrol edilmedi.
+
+## Göz verisini koda bölme: `.fif` olmadan kısayol denemesi (16 Aralık 2026, Burcu, agent yardımıyla)
+
+Soru: kodun ekranda olduğu aralık, 546 MB'lık `.fif` yerine PsychoPy kaydından bulunabilir mi?
+
+İndirilen (Participant01, OSF `4hjbd`, toplam yaklaşık 1,1 MB): PsychoPy `.log` ve `.csv`, `experiment_data.csv`'nin ilk ve son 200 kB'ı. Kaynak kod: `brains-on-code/NoviceVsExpert` @4e99950 (`Study/Study.py`, `dataEvaluation/utils/preparers.py`).
+
+- Yazarların kodunda göz verisinin saati `(system_time_stamp − ilk örnek) / 10^6` saniyedir.
+- `Study.py` göz kaydını `warningStartStudy` ekranından hemen sonra başlatır, deney sonunda durdurur.
+- Kayıt başlangıcının PsychoPy saatindeki yeri iki uçtan tahmin edildi: baştan 262,63 s (uyarı ekranının kapanışı), sondan 263,19 s (bitiş yazısı 4336,71 s − göz verisi süresi 4073,52 s). Fark **0,56 s**.
+- Sondan tahminle LengthOfLast, göz verisi saatinde yaklaşık **2105,45–2196,18 s** aralığında.
+
+**Sonuç:** kısayol umut verici, henüz doğrulanmadı. Gereken: bu aralıktaki örnekleri kod görselinin üstüne çizip bakmak (`experiment_data.csv`, 373 MB). Sınırlamalar: tek katılımcı; kayıt başlangıcı doğrudan ölçülmedi, belirsizlik en az 0,56 s; yazarlar olay zamanlarını `.fif`'ten alıyor.
+
+### Doğrulama (16 Aralık 2026)
+
+`experiment_data.csv` (Participant01, 372.861.244 B; indirme 215 s) indirildi; sondan tahmin edilen aralıktaki ham örnekler `LengthOfLast.png` (747×435) üstüne çizildi.
+
+| Ölçüm (2105,45–2196,18 s) | Değer |
+|---|---|
+| Örnek sayısı | 22.681 |
+| Geçerli (en az bir göz) | %98,4 |
+| Geçerli örneklerden görselin içine düşen | %99,5 |
+
+- Noktalar kod satırlarının üstünde toplanıyor.
+- Başlangıç: 2105,45 s'den önce bakış ekran ortasında (medyan yaklaşık x 350, y 220; artı işareti), hemen sonra ilk satıra atlıyor (y ≈ 20).
+- Bitiş: 2196,18–2196,68 s arasında yeni ekrana geçiş görülüyor.
+- Sonuç: **bu katılımcıda `.fif` gerekmeden** kodun aralığı yaklaşık 0,5 s hassasiyetle bulundu.
+- Sınırlamalar: tek katılımcı, tek kod; ham örnekler (fixation henüz çıkarılmadı); kontrol gözle ve medyan konumla yapıldı. Diğer katılımcılarda kayıt başlangıcı ayrıca tahmin edilmeli.
+- Sıradaki adım: aynı aralıkta I2MC ile fixation çıkarmak.
+
+### İlk gerçek fixation listesi (16 Aralık 2026)
+
+Participant01, LengthOfLast, 2105,45–2196,18 s. I2MC 2.2.8 (Python 3.14.0, numpy 2.5.5), yazarların ayarları (`Preprocessing05_PAPER_I2MC_fixxation_detection.ipynb` @4e99950). Script: `experiments/dec-104/extract_fixations.py`; çıktı `experiments/dec-104/p01/` altında, yalnız yerelde (commit edilmedi; dataset lisansı kontrol edilmedi).
+
+- 249 fixation, medyan süre yaklaşık 268 ms, toplam 85,0 s (90,7 s'lik aralıkta); görselin dışına düşen yok.
+- İlk fixation ekran ortasında (artı işaretinden kalma); sonra ilk satırlar soldan sağa okunuyor.
+- 3×3 grid'in sağ sütununa (C, F, I) çok az fixation düşüyor, çünkü kod satırlarının çoğu görselin sol üçte ikisinde. Grid seçimi için not (DEC-110).
+- Art arda aynı AOI birleştirilmedi.
+- I2MC'nin 2-means adımı rastgele başlar: tohumsuz iki deneme 248 ve 249 fixation verdi (konumlarda birkaç piksel fark). Script `np.random.seed(0)` kullanır; iki çalıştırma birebir aynı dosyayı verdi.
+- Sınırlamalar: tek Developer; grup (experienced/novice) sonucu yok; yazarların yayımlanmış fixation çıktısıyla karşılaştırılamadı.
+- I2MC: Hessels, R. S., Niehorster, D. C., Kemner, C., & Hooge, I. T. C. (2017). Noise-robust fixation detection in eye movement data: Identification by two-means clustering (I2MC). *Behavior Research Methods, 49*, 1802–1823.
