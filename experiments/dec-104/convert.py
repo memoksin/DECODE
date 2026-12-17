@@ -51,6 +51,9 @@ def parse_size(text: str) -> tuple[str, int, int]:
     width, _, height = dims.lower().partition("x")
     if not code or not width.isdigit() or not height.isdigit():
         raise argparse.ArgumentTypeError(f"expected CODE=WIDTHxHEIGHT, got {text!r}")
+    if int(width) == 0 or int(height) == 0:
+        # A zero side would put every fixation "outside the image" and drop them all.
+        raise argparse.ArgumentTypeError(f"width and height must be above 0, got {text!r}")
     return code, int(width), int(height)
 
 
@@ -132,6 +135,12 @@ def test() -> None:
     assert cell_index(100, 30, 100, 60) is None  # right edge is outside
     assert cell_index(-1, 30, 100, 60) is None
     assert parse_size("Code A=800x600") == ("Code A", 800, 600)
+    for bad_size in ("Code A=0x600", "Code A=800x0", "Code A=0x0"):
+        try:
+            parse_size(bad_size)
+        except argparse.ArgumentTypeError:
+            continue
+        raise AssertionError(f"{bad_size!r} should be rejected")
 
     # SYNTHETIC: centre points of cells, durations made up. Not real data.
     centres = {name: (100 * (i % N) + 50, 100 * (i // N) + 50) for i, name in enumerate(NAMES)}

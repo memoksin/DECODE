@@ -26,14 +26,40 @@ Analysis runs after the session, not live.
 |---|---|
 | `app/mirotalk/` | MiroTalk SFU 2.8.68 (AGPL-3.0), vendored as a git subtree: the video call and recording |
 | `experiments/dec-XX/` | Code and results of one task (`DEC-XX` = Linear issue). Each has its own README where needed |
-| `experiments/dec-39/` | Gaze pilot: MediaPipe vs L2CS-Net on known screen points |
-| `experiments/dec-84/` | Recording → gaze → fixations; accuracy on known points |
-| `experiments/dec-63/` | STA tool run on sample input |
 | `docs/dec-XX-*.md` | Findings per task (Turkish): result, method, measurements, limitations |
 | `docs/srs/`, `docs/sdd/` | Course report drafts (requirements, design) |
 | `docs/toplantilar/` | Meeting notes (Turkish) |
 | `tools/check.py` | Runs every check: lint, format, self-checks |
 | `AGENTS.md` | Working rules for the team and its coding agents |
+
+## Pipeline entry points
+
+One row per step of "How it works". Every script prints its usage in its module docstring, and
+`<script> --test` runs its self-check (also run by `tools/check.py`). Findings: `docs/dec-XX-*.md`.
+
+| Step | Script | Needs |
+|---|---|---|
+| 2 Gaze, 3 Fixations, 4 Calibration | [`fixations.py`](experiments/dec-84/fixations.py) (gaze models: [`dec-45`](experiments/dec-45/README.md)) | model weights, a recording |
+| 2–4 Accuracy on known points | [`analyze.py`](experiments/dec-39/analyze.py), [`accuracy.py`](experiments/dec-84/accuracy.py) | a `pilot.html` recording |
+| 5 AOI grid | [`grid.py`](experiments/dec-64/grid.py), [`aoi_grid.py`](experiments/dec-83/aoi_grid.py) | code images |
+| Fixations from the public dataset | [`extract_fixations.py`](experiments/dec-104/extract_fixations.py) | Peitek et al. (2022) data, `I2MC` |
+| Fixations → STA input | [`convert.py`](experiments/dec-104/convert.py) | fixations CSV |
+| 6 Trending path | [`run_sta.py`](experiments/dec-63/run_sta.py) | upstream STA-DS script |
+| 6 Compare with trending paths | [`compare.py`](experiments/dec-68/compare.py) | two trending paths |
+| 6 Leave-one-out accuracy | [`leave_one_out.py`](experiments/dec-102/leave_one_out.py) | converter output, upstream STA-DS script |
+| Grid cell vs gaze error | [`cell_size.py`](experiments/dec-101/cell_size.py) | none |
+
+**Synthetic chain.** [`fixations_synthetic.csv`](experiments/dec-67/fixations_synthetic.csv) →
+`convert.py` → `run_sta.py` → `compare.py`; exact commands in
+[`docs/dec-67-trending-path.md`](docs/dec-67-trending-path.md). The full chain needs the upstream STA-DS
+script, which is not in this repository. Synthetic results show the code runs, not that the method works.
+
+**Smoke test without STA-DS** (only the converter and the comparison, not the full pipeline):
+
+```
+python3 experiments/dec-104/convert.py experiments/dec-67/fixations_synthetic.csv --size "Code A=747x435" --out /tmp/dec-smoke
+python3 experiments/dec-68/compare.py --table experiments/dec-68/synthetic_cases.csv --novice ABDEFGAHEGI --experienced AEHEDI
+```
 
 ## Run the checks
 
