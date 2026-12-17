@@ -19,7 +19,7 @@ CELL_NAMES = "ABCDEFGHI"
 
 # Snippets chosen in DEC-87 (docs/dec-87-kod-secimi.md). Source: Peitek et al. (2022),
 # github.com/brains-on-code/NoviceVsExpert, commit 4e99950, CodeSnippets/Snippets, CC BY-SA 4.0.
-SNIPPETS = {"A": "LengthOfLast", "B": "Palindrome"}
+SNIPPETS = {"A": "LengthOfLast", "B": "InsertSort"}
 
 
 def png_size(path):
