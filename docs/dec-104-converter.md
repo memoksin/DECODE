@@ -118,3 +118,38 @@ Participant01, LengthOfLast, 2105,45–2196,18 s. I2MC 2.2.8 (Python 3.14.0, num
 - I2MC'nin 2-means adımı rastgele başlar: tohumsuz iki deneme 248 ve 249 fixation verdi (konumlarda birkaç piksel fark). Script `np.random.seed(0)` kullanır; iki çalıştırma birebir aynı dosyayı verdi.
 - Sınırlamalar: tek Developer; grup (experienced/novice) sonucu yok; yazarların yayımlanmış fixation çıktısıyla karşılaştırılamadı.
 - I2MC: Hessels, R. S., Niehorster, D. C., Kemner, C., & Hooge, I. T. C. (2017). Noise-robust fixation detection in eye movement data: Identification by two-means clustering (I2MC). *Behavior Research Methods, 49*, 1802–1823.
+
+### I-DT ile I2MC karşılaştırması (20 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı)
+
+Neden: webcam tarafı (DEC-84) ve SRS I-DT kullanıyor, Peitek verisinde yazarların I2MC'si kullanıldı. Model bir tarafta kurulup diğerinde denenecek (DEC-103); yöntem farkı sonuç farkını karıştırmasın.
+
+Veri: Participant01, LengthOfLast, 2105,45–2196,18 s, 22.681 örnek (geçerli %98,4). Aynı pencere, aynı AOI atama (`extract_fixations.py`). Donanım ve yazılım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0, numpy 2.5.5; I2MC 2.2.8 (seed 0).
+
+Yöntem: I-DT, `experiments/dec-84/fixations.py` içindeki `idt()` (main `b448b8c`), en az 100 ms, dağılım = (max−min yaw) + (max−min pitch). İki gözün ortalaması; geçersiz örnekler atıldı; Mehmet'in webcam hattındaki 5 karelik medyan yumuşatma uygulanmadı. Piksel açıya çevrildi: ekran 55 × 32,5 cm, mesafe 65 cm (yazarların ayarları), küçük açı yaklaşımı.
+
+| Yöntem | Fixation | Medyan süre | Fixation'da geçen zaman | Ortak fixation zamanı* | AOI dizisi benzerliği** |
+|---|---|---|---|---|---|
+| I2MC (yazarların ayarı) | 249 | 268 ms | %93,7 | – | – |
+| I-DT 4,0° | 193 | 420 ms | %97,2 | %95,2 | %85,2 |
+| **I-DT 3,0°** (DEC-84 varsayılanı) | 265 | 276 ms | %96,1 | %95,2 | **%92,6** |
+| I-DT 2,5° | 303 | 248 ms | %95,1 | %95,2 | %93,3 |
+| I-DT 2,0° | 348 | 224 ms | %92,6 | %94,0 | %92,8 |
+| I-DT 1,5° | 406 | 176 ms | %82,6 | %85,7 | %89,2 |
+| I-DT 1,0° | 192 | 116 ms | %26,0 | %27,7 | %57,8 |
+| I-DT 0,5° | 0 | – | %0 | – | – |
+
+\* ikisinin de fixation saydığı süre / en az birinin saydığı süre. \*\* art arda aynı harfler birleştirildikten sonra Levenshtein benzerliği (DEC-68 formülü), I2MC dizisine göre. Birleştirmeden 3,0° için %83,4.
+
+- **Karar notu:** Fixation yöntemi olarak I-DT, 16 Aralık 2026 hoca toplantısında seçilmişti (Burcu Baran'ın aktarımı; toplantı notu repoda yok, `docs/toplantilar/` içinde 16 Aralık dosyası bulunmuyor). Bu karşılaştırma kararı değiştirmek için değil, seçimin veriyi bozmadığını göstermek için yapıldı.
+- **Sonuç:** 2,0–3,0° aralığında I-DT, I2MC ile büyük ölçüde aynı sonucu veriyor (ortak fixation zamanı yaklaşık %94–95, birleştirilmiş AOI dizisi benzerliği yaklaşık %93). Ekip kararı I-DT; DEC-84'ün 3,0° ayarı bu veride uygun.
+- **Eşiğe duyarlılık:** 1,0° ve altında I-DT bu veride çöküyor (%26 ve %0). Eşik veri kalitesine bağlı; 3,0° webcam gürültüsü için seçilmişti (DEC-39), Tobii verisinde de çalıştığı bu tek örnekte görüldü.
+- **Art arda aynı AOI'yi birleştirmek önemli:** birleştirmeden benzerlik %83, birleştirince %93; yöntem farkının büyük kısmı aynı hücrenin parçalanma biçimi.
+- Sınırlamalar: tek Developer, tek kod; "doğru" fixation bilinmiyor, yalnız iki yöntemin birbirine yakınlığı ölçüldü; tek eşik taraması yalnız bu pencerede yapıldı.
+
+Tekrar üretmek için (I2MC ve Pillow kurulu bir ortamda; `experiment_data.csv` repoda yok, OSF 4hjbd'den indirilir):
+
+```
+python experiments/dec-104/compare_fixation_methods.py experiment_data.csv --start 2105.45 --end 2196.18 --size 747 435 --figure karsilastirma.png --code-image LengthOfLast.png
+```
+
+Betik: `experiments/dec-104/compare_fixation_methods.py` (`--test` kendi kendini kontrol eder). Şekil (yerelde, git'e eklenmedi): `experiments/dec-104/p01/LengthOfLast_idt_vs_i2mc.png`; solda I2MC, sağda I-DT 3°, altta eşiğe göre ortak fixation zamanı. Tablo değerleri betiğin son çıktısıdır (ilk el hesabıyla en fazla 0,3 puan fark).
