@@ -153,3 +153,121 @@ python experiments/dec-104/compare_fixation_methods.py experiment_data.csv --sta
 ```
 
 Betik: `experiments/dec-104/compare_fixation_methods.py` (`--test` kendi kendini kontrol eder). Şekil (yerelde, git'e eklenmedi): `experiments/dec-104/p01/LengthOfLast_idt_vs_i2mc.png`; solda I2MC, sağda I-DT 3°, altta eşiğe göre ortak fixation zamanı. Tablo değerleri betiğin son çıktısıdır (ilk el hesabıyla en fazla 0,3 puan fark).
+
+## Toplu fixation hattı: 37 Developer, Code A (20 Aralık 2026, Burcu Baran'ın isteğiyle agent yazdı)
+
+Durum: **araçlar hazır, yalnız Participant01 ile denendi.** Diğer 36 Developer'ın dosyaları henüz çalıştırılmadı; sonuç yok.
+
+Kararlar (Burcu Baran, 20 Aralık 2026): fixation yöntemi I-DT 3° (5 karelik yumuşatma yok, en az 100 ms, iki göz ortalaması); art arda aynı AOI birleştirilir (süreler toplanır). Liste DEC-87'den: Code A'yı okuyan 37 Developer (19 experienced, 18 novice; `ranking.csv` `kept_exp` + `kept_nov`), 49 ve 61 DEC-87'de elenmişti.
+
+Araçlar (`experiments/dec-104/`):
+
+- `psychopy_log.py`: PsychoPy `.log` ve `experiment_data.csv` uçlarından kodun göz verisi saatindeki aralığı bulur. Kayıt başlangıcı öncelikle bitiş yazısından (`text_15: autoDraw = True` zamanı − göz verisi süresi) bulunur; log'da bitiş yazısı yoksa uyarı ekranının kapanışından (`warningStartStudy`) + 0,566 s. Bu gecikme, iki çıpası da olan 17 Developer'ın farklarının medyanı (aralık 0,558–0,577 s, 21 Aralık 2026); Participant01'de 0,565 s'ydi.
+- `batch_fixations.py`: her Developer için aralığı bulur, I-DT çalıştırır, `rec/out/fixations.csv` (convert.py girdisi) ve `rec/out/qc.csv` yazar. Eksik klasör veya dosya hata değil, `qc.csv`'de durum olarak yazılır; indirme sürerken tekrar çalıştırılabilir.
+- `convert.py --merge`: art arda aynı hücredeki fixation'ları birleştirir, süreler toplanır (aradaki boşluklar sayılmaz). Görsel dışı atlanan fixation önce çıkarılır, yani A, dışarısı, A tek A olur. `--merge` olmadan davranış eskisi gibi.
+
+Otomatik kontrol eşikleri (aşan Developer işaretlenir, elle bakılır):
+
+| Kontrol | Eşik | Kaynak |
+|---|---|---|
+| Geçerli örneklerin görsel içindeki payı | en az %95 | ekip kuralı |
+| Geçerli örnek oranı | en az %80 | agent seçti, kaynağı yok (Participant01: %98,4) |
+| Saniyedeki fixation | 1–5 | agent seçti, kaynağı yok (Participant01: 2,9) |
+| Aralık uzunluğu − DEC-87 okuma süresi | en çok 2 s | agent seçti |
+| İki log çıpasının farkı | en çok 2 s | agent seçti |
+
+Doğrulama, Participant01 (OSF `4hjbd`, `raw_data/Participant01`):
+
+- Bulunan aralık 2105,45–2196,18 s: yukarıdaki elle bulunanla aynı (2 ondalığa kadar). Uzunluk DEC-87'deki okuma süresinden (90,7 s) 0,03 s farklı. Görsel boyutu log'dan okundu: 747×435.
+- 265 fixation (daha önceki I-DT 3,0° çalıştırmasıyla aynı sayı), 2,9 fixation/s; geçerli örnek %98,4, geçerlilerin %99,5'i görselin içinde; hiçbir işaret çıkmadı.
+- Birleştirince 134 fixation (1 fixation görsel dışı olduğu için atlandı).
+- Çalışma süresi: bu Developer için 2,5 s.
+- Donanım ve yazılım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0, numpy 2.3.3; Ruff 0.17.6. Sonuç deterministik (rastgelelik yok), makineye bağlı olmamalı.
+
+Sınırlamalar:
+
+- 36 Developer henüz işlenmedi; log'u eksik olanların aralığı yalnız uyarı ekranı çıpasıyla bulunacak, belirsizlik en az 0,5 s (tek Developer'dan biliniyor).
+- Bitiş yazısı olayının adı (`text_15`) tek Developer'ın log'undan alındı; başkalarında farklıysa "no window" durumu yazar.
+- Eşiklerin dördü kaynaksız seçim; ilk gerçek sonuçlara bakıp gerekirse değişir ve burada not edilir.
+- Fixation ve QC çıktıları `experiments/dec-104/rec/out/` altında, git'e girmiyor (dataset lisansı kontrol edilmedi). TSV'lerin commit edilip edilmeyeceği açık.
+
+### Gerçek veriyle DEC-67 / 68 / 102 çalıştırma sırası (20 Aralık 2026, hazırlık)
+
+Hazırlık notu: komutlar kısmi veriyle (6 Developer: P01, P66, P67, P68, P70, P71) uçtan uca çalıştırılıp doğrulandı; çıktılar geçici klasörde, **bulgu değil**, kayıt altına alınmadı. Gerçek çalıştırma 37 Developer inince yapılacak.
+
+Önkoşul: STA-DS tek dosyası (`sta-ds-custom-participantbased.py`, commit `8c3939e`), repoya konmaz (lisans yok), yerelde bir yerde durur. Aşağıda `<STA>` yerine yolu yaz.
+
+1. Hat (37 Developer, art arda aynı AOI birleşik):
+
+```
+python experiments/dec-104/batch_fixations.py
+python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --merge --out experiments/dec-104/rec/out/sta
+```
+
+2. `experiments/dec-104/rec/out/qc.csv` içindeki `flags` dolu satırlara bak, işaretlenenleri çalıştırmadan önce karara bağla (dışarıda bırakılacaksa `fixations.csv`'den çıkarıp 1'in ikinci komutunu yeniden çalıştır).
+3. DEC-67, trending path (her grup için bir komut):
+
+```
+python experiments/dec-63/run_sta.py <STA> experiments/dec-104/rec/out/sta/Code_A_experienced.tsv
+python experiments/dec-63/run_sta.py <STA> experiments/dec-104/rec/out/sta/Code_A_novice.tsv
+```
+
+4. DEC-68, bir Developer'ı iki yola karşılaştırma: yollar 3. adımdan alınır, dizi `fixations.csv`'den; tek dizi için `python experiments/dec-68/compare.py <dizi> --novice <yol> --experienced <yol>`.
+5. DEC-102, leave-one-out doğruluk:
+
+```
+python experiments/dec-102/leave_one_out.py experiments/dec-104/rec/out/sta --sta <STA>
+```
+
+6. Sonuçlar `docs/dec-67-trending-path.md`, `dec-68-string-matching.md`, `dec-102-leave-one-out.md` içine yazılır (ölçümler, tarih, donanım) ve üçünün üstündeki "yalnız sentetik veri" uyarısı kaldırılır; gerçek çalıştırmada kaç Developer'ın işlendiği ve kaçının QC'de işaretlendiği açıkça yazılır.
+
+Not: dec-67 `out_*.txt` dosyaları ve DEC-63 sentetik sonuçları silinmez, "sentetik" etiketiyle kalır.
+
+Kısmi veride görülen, işlenecek Developer sayısı arttıkça tekrar bakılacak iki şey:
+
+- Başlangıç çıpası ile bitiş çıpası farkı üç Developer'da aynı çıktı (P01 −0,565 s, P66 −0,568 s, P71 −0,572 s). Bitiş yazısı olmayan Developer'lar (P67, P68, P70) için başlangıç çıpası yaklaşık 0,57 s geç; düzeltme eklenip eklenmeyeceği 37 Developer sonrası karara bağlanacak.
+- P66'da geçerli örneklerin %87,9'u görselin içinde (kural %95): otomatik kontrol işaretledi, elle bakılacak.
+
+### 36 Developer'ın tam çalıştırması (21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı)
+
+**Katılımcı sayısı 37 değil 36.** DEC-87'nin Code A listesinde 37 Developer var (19 experienced, 18 novice), ama P09'un (novice) göz verisi yok: OSF `4hjbd` `raw_data/Participant09/` içinde yalnız `.fif` (EEG), `.psydat`, `.log` ve `.csv` var, `experiment_data.csv` yok. 39 Participant klasöründen `experiment_data.csv` olmayan tek klasör bu (`osf -p 4hjbd ls` ile 21 Aralık 2026'da kontrol edildi). Sonuç: **19 experienced, 17 novice, toplam 36.** DEC-87'deki `kept_nov` sayısı gerçek veriyle uyuşmuyor, düzeltilmeli; raporda "37 Developer'dan 36'sının göz verisi var" diye yazılmalı.
+
+- Başlangıç çıpası düzeltmesi: iki çıpası da olan 17 Developer'da (bitiş çıpası − başlangıç çıpası) −0,558 ile −0,577 s arasında, medyan −0,566 s. Bitiş yazısı olmayan Developer'lar için (19 kişi, log'ları "Danke für die Teilnahme" ekranında bitiyor) kayıt başlangıcı uyarı ekranının kapanışı + 0,566 s alınır. QC'deki "bitiş yazısı yok" bayrağı bu yüzden kaldırıldı; `qc.csv`'de `anchor` sütunu duruyor.
+- 7790 fixation (art arda aynı AOI birleştirilmeden). `convert.py --merge` ile TSV'ler: experienced 19 Developer, 1819 fixation; novice 17 Developer, 1316 fixation. 688 fixation görsel dışı olduğu için atıldı (%8,8); 639'u görselin üst kenarının üstünde (ortanca y −22 px).
+- QC: 36 Developer'dan 19'u işaretli. 18'inde geçerli örneklerin görsel içi oranı %95'in altında (en düşükler: P24 %63,9, P60 %69,8, P55 %71,4, P50 %77,2, P36 %79,6); P42'de fixation hızı 0,92/s (eşik 1–5). Dışarı düşen bakışların hemen hepsi görselin üst kenarının üstünde (ortanca 20–40 px, yaklaşık 0,5–1°) ve pencerenin ilk yaklaşık 3 saniyesinde yoğun (P24: ilk 3 s %99, sonrası %33). Bitiş çıpalı Developer'larda da aynı, yani zamanlama kayması değil. Nedeni bilinmiyor: dikey kalibrasyon kayması ya da bakışın önceki ekranda kalması olabilir; ikisi de doğrulanmadı.
+- Karar bekliyor: üst kenarın üstündeki fixation'lar atılmaya devam mı, görsele çizip bakılsın mı, yoksa ilk satırın hücrelerine mi sayılsın (ekip kararı).
+
+### Görsel dışına düşen fixation'lar: 36 Developer'a bakış (21 Aralık 2026, Burcu Baran'ın isteğiyle agent çizdi)
+
+Her Developer'ın fixation'ları kod görselinin üstüne çizildi (`experiments/dec-104/rec/out/all_fixations.png`, yerelde; kırmızı = görsel dışı). Sayılar `rec/out/fixations.csv`'den (I-DT 3°, birleştirmeden önce, 7790 fixation).
+
+- Üst kenarın üstüne düşen fixation payı Developer'a göre çok değişiyor: 0 ile %47 arası. Payı %10'dan büyük olanlar: P04 %11, P07 %16, P24 %44, P36 %15, P38 %17, P42 %47, P50 %22, P55 %27, P60 %43 (9 Developer). P66 %10 sınırında.
+- Üstteki fixation'lar rastgele değil: ilk satırın üstünde, satırın uzunluğu boyunca yatay bir bant oluşturuyor (P24, P60, P55, P36'nın ilk 12 fixation'ında soldan sağa tarama). Bu, o Developer'larda ölçülen bakışın gerçek bakıştan yukarıda olduğunu düşündürüyor (dikey kalibrasyon kayması); **doğrulanmadı**, başka açıklamalar (örneğin bakışın önceki ekranda kalması) elenmedi.
+- Kayma tek bir sabit değil, Developer'a özgü ve yönü değişiyor: P41'de fixation bulutu görselin sol altına kaymış (ilk 5 fixation'ın ortanca y'si 257 px), P05'te 130 px, P60'ta −103 px. Dolayısıyla herkese tek bir düzeltme uygulanamaz.
+- Grup farkı: ortalama üst kenar payı experienced %5,5, novice %14,1 (medyan %5,2 ve %6,9). Atılan fixation'lar gruplar arasında eşit dağılmıyor; üst kenarın üstündekileri atmak novice dizilerinin başını daha çok eksiltir ve DEC-102'de yapay bir ayrım yaratabilir.
+- P42'de yalnız 58 fixation var (0,92/s) ve %47'si üst kenarın üstünde: bu Developer'ın verisi güvenilir görünmüyor.
+- Karar bekliyor (ekip): (a) atılmaya devam + not, (b) Developer başına dikey kayma düzeltmesi (yöntem gerekir), (c) en bozuk Developer'ları (P24, P42, P60) analizden çıkarmak, (d) üst kenara yakın fixation'ları ilk satıra saymak. Öneri: karar verilene kadar DEC-67/68/102'yi (a) ve (d) ile iki kez çalıştırıp farkı rapor etmek.
+
+### DEC-102 gerçek veriyle, iki yöntemle (21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı)
+
+Amaç: üst kenarın üstündeki fixation'ların atılması (A) ile ilk satıra sayılması (B) sonucu değiştiriyor mu. **Yöntem duyarlılığı**; hangisinin doğru olduğunu söylemez. Veri: 36 Developer (19 experienced, 17 novice), Code A, I-DT 3°, art arda aynı AOI birleştirilmiş (`convert.py --merge`).
+
+- A: `--snap-top` yok; 688 fixation görsel dışı olduğu için atıldı (7790'ın %8,8).
+- B: `--snap-top 100`; görselin en çok 100 px üstündeki ve genişliği içindeki 630 fixation üst satıra sayıldı, 58 atıldı. 100 px kaynaksız seçim (dışarı düşenlerin %90'ı 93 px içinde).
+- Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e`, Windows klonunda 16.330 B (CRLF; satır sonları dışında DEC-63'te kullanılan 15.882 B'lık dosyayla aynı). `leave_one_out.py`, tolerance 0,50–0,99 yalnız eğitim verisinde seçilir.
+
+| | A: atıldı | B: üst satıra sayıldı |
+|---|---|---|
+| Experienced doğru | 15/19 (%78,9) | 11/19 (%57,9) |
+| Novice doğru | 8/17 (%47,1) | 10/17 (%58,8) |
+| Toplam doğru | **23/36 (%63,9)** | **21/36 (%58,3)** |
+| Kararsız | 2 | 2 |
+| Toplam için %95 güven aralığı (Wilson) | %47,6–77,5 | %42,2–72,9 |
+| Şansa (%50) karşı tek yönlü binom p | 0,066 | 0,203 |
+| Çoğunluk sınıfına (19/36, %52,8) karşı p | 0,121 | 0,309 |
+
+- **İki yöntemde de doğruluk şans düzeyinden anlamlı farklı değil** (p > 0,05; güven aralıkları %50'yi ve çoğunluk sınıfını içeriyor).
+- Toplam doğruluk A'da 2 Developer daha iyi, ama grup bazında fark büyük: experienced 4 Developer azaldı, novice 2 Developer arttı. A'da sınıflandırıcı experienced'a kayıyor (experienced %79, novice %47); B'de dengeli (%58 / %59). Yani A'nın toplamdaki avantajı, bir gruba yanlı çalışmasından gelebilir.
+- Bu 36 kişilik veride 1–2 Developer'lık farklar gürültü sınırında; A ile B arasındaki 2 Developer'lık toplam fark yorumlanmamalı.
+- Sınırlamalar: tek kod (Code A), tek eşik (100 px), I-DT 3° tek ayar, kalibrasyon kayması düzeltilmedi, QC'de işaretlenen 19 Developer dahil. DEC-108 (baseline) ve DEC-109 (istatistik testi) bu sonuçla karşılaştırılmadı.
+- Ham sonuç dosyaları: `experiments/dec-104/rec/out/loo_drop.txt`, `loo_snap100.txt` (yerelde).

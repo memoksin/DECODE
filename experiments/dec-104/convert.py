@@ -1,6 +1,6 @@
 """DEC-104: convert dataset fixations into STA-DS input files, one per code x group.
 
-  convert.py fixations.csv --size "Code A=800x600" [--size ...] [--out out_dir]
+  convert.py fixations.csv --size "Code A=800x600" [--size ...] [--out out_dir] [--merge] [--snap-top PX]
   convert.py --test                       self-check (stdlib only, no files kept)
 
 Input CSV (header required), rows in time order per Developer:
@@ -13,7 +13,15 @@ Each fixation is mapped to a cell of a 3x3 grid on the code image, A-I row by ro
 Output: <out>/<code>_<group>.tsv in the STA-DS participant-based format (see docs/dec-63-sta-araci.md):
 first line a header, 25 tab-separated columns, column 0 = Developer, 5 = duration (ms), 6 = AOI index (A=0 .. I=8),
 all other columns 0 (columns 15-24 are filters; 0 = no filtering), no trailing newline.
-Consecutive fixations in the same cell are kept as separate rows (not merged).
+Consecutive fixations in the same cell are kept as separate rows, unless --merge is given: then each run
+of fixations of one Developer in the same cell becomes one row whose duration is the sum of the run
+(the gaps between the fixations are not counted). Fixations skipped as outside the image are removed
+before merging, so A, outside, A becomes one A row.
+
+--snap-top PX keeps fixations that lie up to PX pixels above the image (and inside its width) by placing
+them on the image's top edge, so they count in the top row (A, B, C). Without it they are skipped as
+outside. Some Developers' gaze sits above the first code line (DEC-104 note, 21 Dec 2026); the
+distance is a sensitivity choice, not a measured correction.
 """
 
 import argparse
@@ -70,8 +78,32 @@ def read_fixations(path: Path) -> list[dict]:
     return rows
 
 
-def convert(rows: list[dict], sizes: dict[str, tuple[int, int]]) -> tuple[dict, dict]:
-    """Group fixations into STA-DS records per (code, group); also count skipped fixations per reason."""
+def merge_repeats(records: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
+    """Merge consecutive records of one Developer in the same cell; durations add up."""
+    merged = []
+    for developer, duration, aoi in records:
+        if merged and merged[-1][0] == developer and merged[-1][2] == aoi:
+            merged[-1] = (developer, merged[-1][1] + duration, aoi)
+        else:
+            merged.append((developer, duration, aoi))
+    return merged
+
+
+def snap_to_top(x: float, y: float, width: int, snap_top: int) -> float:
+    """Image y of a fixation: 0 when it lies up to snap_top pixels above the image and inside its width."""
+    if snap_top > 0 and 0 <= x < width and -snap_top <= y < 0:
+        return 0.0
+    return y
+
+
+def convert(
+    rows: list[dict], sizes: dict[str, tuple[int, int]], merge: bool = False, snap_top: int = 0
+) -> tuple[dict, dict]:
+    """Group fixations into STA-DS records per (code, group); also count skipped fixations per reason.
+
+    With merge=True, consecutive fixations of one Developer in the same cell become one record.
+    With snap_top > 0, fixations up to that many pixels above the image count in the top row.
+    """
     records = defaultdict(list)
     skipped = defaultdict(int)
     for row in rows:
@@ -80,11 +112,14 @@ def convert(rows: list[dict], sizes: dict[str, tuple[int, int]]) -> tuple[dict, 
             skipped[f"no --size for {code!r}"] += 1
             continue
         width, height = sizes[code]
-        aoi = cell_index(float(row["x"]), float(row["y"]), width, height)
+        y = snap_to_top(float(row["x"]), float(row["y"]), width, snap_top)
+        aoi = cell_index(float(row["x"]), y, width, height)
         if aoi is None:
             skipped["outside the image"] += 1
             continue
         records[(code, row["group"])].append((row["developer"], round(float(row["duration_ms"])), aoi))
+    if merge:
+        records = {key: merge_repeats(recs) for key, recs in records.items()}
     return dict(records), dict(skipped)
 
 
@@ -173,6 +208,31 @@ def test() -> None:
         assert (first[0], first[5], first[6]) == ("N1", "200", "0")
         seq = "".join(NAMES[int(line.split("\t")[6])] for line in lines[1:] if line.startswith("N2\t"))
         assert seq == "ABDE"
+    assert merge_repeats([("N1", 100, 0), ("N1", 150, 0), ("N1", 90, 1), ("N1", 80, 0), ("N2", 70, 0)]) == [
+        ("N1", 250, 0),
+        ("N1", 90, 1),
+        ("N1", 80, 0),
+        ("N2", 70, 0),  # same cell as the row above but another Developer: not merged
+    ]
+    # SYNTHETIC: three fixations in A with one outside the image between the last two
+    repeated = [
+        row("R1", "Code A", "novice", 50, 50, 100),
+        row("R1", "Code A", "novice", 60, 60, 120),
+        row("R1", "Code A", "novice", 350, 10, 90),
+        row("R1", "Code A", "novice", 70, 70, 80),
+        row("R1", "Code A", "novice", 150, 150, 60),
+    ]
+    merged_records, _ = convert(repeated, {"Code A": (300, 300)}, merge=True)
+    assert merged_records[("Code A", "novice")] == [("R1", 300, 0), ("R1", 60, 4)]
+    assert snap_to_top(10, -30, 300, 50) == 0.0
+    assert snap_to_top(10, -80, 300, 50) == -80  # too far above
+    assert snap_to_top(350, -30, 300, 50) == -30  # beside the image, not above it
+    assert snap_to_top(10, -30, 300, 0) == -30  # off by default
+    above = [row("S1", "Code A", "novice", 250, -20, 100), row("S1", "Code A", "novice", 250, 50, 100)]
+    kept, skipped_above = convert(above, {"Code A": (300, 300)})
+    assert kept[("Code A", "novice")] == [("S1", 100, 2)] and skipped_above == {"outside the image": 1}
+    snapped, skipped_none = convert(above, {"Code A": (300, 300)}, snap_top=40)
+    assert snapped[("Code A", "novice")] == [("S1", 100, 2), ("S1", 100, 2)] and skipped_none == {}
     print("self-test ok")
 
 
@@ -187,9 +247,13 @@ def main() -> None:
         "--size", type=parse_size, action="append", required=True, help="CODE=WIDTHxHEIGHT, once per code"
     )
     parser.add_argument("--out", type=Path, default=Path("out"), help="output folder (default: out)")
+    parser.add_argument("--merge", action="store_true", help="merge consecutive fixations in the same cell")
+    parser.add_argument(
+        "--snap-top", type=int, default=0, metavar="PX", help="count fixations up to PX above the image"
+    )
     args = parser.parse_args()
     sizes = {code: (w, h) for code, w, h in args.size}
-    records, skipped = convert(read_fixations(args.fixations), sizes)
+    records, skipped = convert(read_fixations(args.fixations), sizes, merge=args.merge, snap_top=args.snap_top)
     summary(records, skipped, write_files(records, args.out))
 
 
