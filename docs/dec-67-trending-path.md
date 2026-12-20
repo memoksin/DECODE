@@ -1,10 +1,35 @@
 # DEC-67: STA ile trending path (experienced ve novice)
 
-Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla). Yalnız sentetik veriyle çalıştırıldı.
+Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; gerçek veri sonuçları 21 Aralık 2026'da eklendi). Gerçek veriyle çalıştırıldı, varyant seçimi ekip kararı bekliyor.
 
-> **Uyarı:** bu iş yalnız **uydurma (sentetik) veriyle** denendi. Fixation çıkarma işi bittikten sonra gerçek veriyle tekrar denenmeli; buradaki sonuçlar bulgu olarak kullanılmaz.
+> **Not (21 Aralık 2026):** gerçek veriyle (36 Developer) çalıştırıldı, sonuçlar "Gerçek veri" bölümünde. Bu belgenin sentetik bölümleri 16 Aralık'tan kalma ve "sentetik" etiketiyle duruyor. Üstteki fixation'ların atılması ya da sayılması ekip kararı bekliyor (`docs/dec-104-converter.md`), bu yüzden gerçek sonuçlar iki varyantla verildi.
 
-## Sonuç
+## Gerçek veri (21 Aralık 2026)
+
+**Veri ve koşullar.** Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice; P09'un göz verisi OSF'te yok, bkz. `docs/dec-104-converter.md`). Fixation: I-DT 3°, art arda aynı AOI birleştirilmiş. İki varyant: **A** görsel dışındaki fixation'lar atıldı (688 / 7790); **B** görselin en çok 100 px üstündeki fixation'lar üst satıra sayıldı (`convert.py --snap-top 100`, 58 fixation atıldı). 100 px kaynaksız bir seçim. Hangi varyantın doğru olduğu ekip kararı bekliyor.
+Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e` (Windows klonunda 16.330 B; satır sonları dışında DEC-63'teki 15.882 B'lık dosyayla aynı). Kayıt: 21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı. Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0, numpy 2.3.3.
+
+| Varyant | Grup | Yol uzunluğu | Tolerance | Benzerlik medyan / min / max (%) |
+|---|---|---|---|---|
+| A (atıldı) | experienced | 51 | 0,52 | 44,00 / 22,97 / 54,90 |
+| A (atıldı) | novice | 42 | 0,52 | 46,75 / 11,54 / 61,90 |
+| B (üst satıra sayıldı) | experienced | 53 | 0,52 | 43,48 / 21,30 / 52,83 |
+| B (üst satıra sayıldı) | novice | 47 | 0,52 | 46,67 / 13,46 / 62,26 |
+
+Trending path'ler:
+
+- A, experienced: `ABACBABABCABACABDBADBACBAEABDCDEBEDBDCADEGEDEDAEBDG`
+- A, novice: `ABABACBACBABABABABECADEBEDADEDBDBEBDEBGDGE`
+- B, experienced: `BACBABCABACBABCBADBDABAEBACDADADEBAECAEDEGABEDEDAEBDG`
+- B, novice: `ABCABABABCABCACABABABEABDEBAEDAEAEDBDEDEGADADGE`
+
+- Yollar sentetik verideki 6–11 adımdan çok uzun (42–53 adım). Dört yolda da seçilen tolerance 0,52, yani denenen aralığın (0,50–0,99) en altına yakın.
+- Bireysel dizilerin yola benzerliği düşük: medyan %43–47, en düşük %11,5 (P41; dizisi görselin sol altına kaymış, bkz. `docs/dec-104-converter.md`).
+- İki grubun yolları da `AB…` ile başlıyor ve aynı harflerle dolu; farkı gözle söylemek zor. Farkın sınıflandırmaya yetip yetmediğini ölçen iş DEC-102 (sonuç: şans düzeyinden anlamlı farklı değil).
+- Çalışma süresi: STA, bir grup için 9–16 s (ölçüldü). Çıktı dosyaları yerelde: `experiments/dec-104/rec/out/results/` (git'e girmiyor).
+- Sınırlamalar: tek kod (Code A); yollar 19 ve 17 Developer'dan kuruldu; 19 Developer QC'de işaretli (özellikle üst kenar sorunu) ve hepsi dahil; seçilen tolerance aralığın kenarında; benzerlik ölçüsü ve STA'nın tekrar bakışları ayrı saymasının etkisi incelenmedi.
+
+## Sonuç (sentetik veri, 16 Aralık 2026)
 
 | Grup | Trending path | Tolerance | Benzerlik medyan / min / max (%) |
 |---|---|---|---|
@@ -54,8 +79,8 @@ python experiments/dec-68/compare.py AEI --novice ABDEFGAHEGI --experienced AEHE
 
 ## Todo
 
-- [ ] Gerçek Code A dosyaları gelince (DEC-104) iki yolu yeniden üret ve farkı yorumla.
-- [ ] Art arda aynı AOI birleştirilsin mi, karar.
+- [x] Gerçek Code A dosyalarıyla iki yol üretildi (21 Aralık 2026); farkın yorumu ekip kararına bağlı.
+- [x] Art arda aynı AOI birleştirilir (Burcu Baran, 20 Aralık 2026); sentetik çalıştırmalar birleştirmesizdi.
 
 ## SRS için cümle
 

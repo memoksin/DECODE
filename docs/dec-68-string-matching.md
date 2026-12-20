@@ -1,10 +1,28 @@
 # DEC-68: Yeni bir bakış dizisi hangi modele yakın (string matching)
 
-Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla). Script hazır; yalnız uydurma veriyle denendi.
+Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; gerçek veri sonuçları 21 Aralık 2026'da eklendi). Script gerçek veriyle çalıştı; doğruluk DEC-102'de ölçülüyor.
 
-> **Uyarı:** bu iş yalnız **uydurma (sentetik) veriyle** denendi. Fixation çıkarma işi bittikten sonra gerçek veriyle tekrar denenmeli; buradaki sonuçlar bulgu olarak kullanılmaz.
+> **Not (21 Aralık 2026):** gerçek veriyle (36 Developer) çalıştırıldı, sonuçlar "Gerçek veri" bölümünde. Bu belgenin sentetik bölümleri 16 Aralık'tan kalma ve "sentetik" etiketiyle duruyor. Üstteki fixation'ların atılması ya da sayılması ekip kararı bekliyor (`docs/dec-104-converter.md`), bu yüzden gerçek sonuçlar iki varyantla verildi.
 
-## Sonuç
+## Gerçek veri (21 Aralık 2026)
+
+**Veri ve koşullar.** Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice; P09'un göz verisi OSF'te yok, bkz. `docs/dec-104-converter.md`). Fixation: I-DT 3°, art arda aynı AOI birleştirilmiş. İki varyant: **A** görsel dışındaki fixation'lar atıldı (688 / 7790); **B** görselin en çok 100 px üstündeki fixation'lar üst satıra sayıldı (`convert.py --snap-top 100`, 58 fixation atıldı). 100 px kaynaksız bir seçim. Hangi varyantın doğru olduğu ekip kararı bekliyor.
+Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e` (Windows klonunda 16.330 B; satır sonları dışında DEC-63'teki 15.882 B'lık dosyayla aynı). Kayıt: 21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı. Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0, numpy 2.3.3.
+
+Her Developer'ın birleştirilmiş AOI dizisi, DEC-67'nin gerçek trending path'leriyle `compare.py --table` ile karşılaştırıldı.
+
+| Varyant | Experienced (doğru / yanlış / kararsız) | Novice (doğru / yanlış / kararsız) | Toplam |
+|---|---|---|---|
+| A (atıldı) | 12 / 4 / 3 | 6 / 10 / 1 | 18 / 14 / 4 |
+| B (üst satıra sayıldı) | 11 / 5 / 3 | 7 / 7 / 3 | 18 / 12 / 6 |
+
+- **Bu bir doğruluk ölçümü değil:** yollar bu 36 Developer'ın hepsinden kurulduğu için her Developer kendi verisini içeren bir yolla karşılaştırılıyor (sızıntı). Doğru ölçüm leave-one-out, DEC-102'de.
+- Script gerçek dizilerle (12–230 harf) hatasız çalışıyor; eşit benzerlikte `undecided` veriyor (A'da 4, B'de 6).
+- Benzerlikler düşük ve yakın: çoğu Developer için iki yola benzerlik arasındaki fark birkaç puan.
+- Dizi uzunlukları çok değişken (A'da 12–209, B'de 23–230 harf); normalize edilmiş Levenshtein benzerliği çok kısa ve çok uzun dizilerde farklı davranır, bu incelenmedi.
+- Çıktı tabloları yerelde: `experiments/dec-104/rec/out/results/sta_drop_dec68.txt`, `sta_snap100_dec68.txt` (git'e girmiyor).
+
+## Sonuç (sentetik veri, 16 Aralık 2026)
 
 - `experiments/dec-68/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
 - Ölçü: Levenshtein edit distance; benzerlik = 100 × (1 − uzaklık / uzun dizinin boyu).
@@ -47,8 +65,8 @@ python experiments/dec-68/compare.py --test
 
 ## Todo
 
-- [ ] DEC-67'den gerçek trending path'ler gelince onlarla çalıştır.
-- [ ] Gerçek dataset katılımcılarıyla dene, doğru/yanlış sayısını yaz.
+- [x] DEC-67'nin gerçek trending path'leriyle çalıştırıldı (21 Aralık 2026), iki varyantla.
+- [x] 36 Developer'la denendi; yollar kendi verisini içerdiği için doğru/yanlış sayısı doğruluk değil, doğruluk DEC-102'de.
 - [ ] Ölçü kararı: Levenshtein yeterli mi (alternatifler: ScanMatch, MultiMatch).
 
 ## SRS için cümle
