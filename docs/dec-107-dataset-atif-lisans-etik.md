@@ -1,18 +1,19 @@
 # DEC-107 — Dataset atıf, lisans ve etik notu
 
-Kayıt: 20 Aralık 2026, Sude (agent yardımıyla). Paper ve final rapor için. Hukuki görüş değildir; lisans metinlerinin okunmasına dayanır.
+Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıfta doğrulanmamış konferans adı kaldırıldı, kişisel veri satırı eklendi. Paper ve final rapor için. Hukuki görüş değildir; lisans metinlerinin okunmasına dayanır.
 
 ## Sonuç
 
 - **Veri (OSF `4hjbd`, ham göz/EEG + anketler): CC BY 4.0.** Yayında kullanmaya, türetmeye ve türetilmiş dosyaları paylaşmaya izin verir; koşul: atıf, lisansa bağlantı, değişikliğin belirtilmesi.
 - **Replication package (GitHub `brains-on-code/NoviceVsExpert`: kod, snippet görselleri, Java kaynakları): CC BY-SA 4.0.** Kullanım serbest; bu dosyalardan türetilip paylaşılan her şey (ör. snippet görselleri, `experiments/dec-83/code/`) aynı lisansla ve atıfla paylaşılmalı.
 - **Burcu'nun sorusu (DEC-104):** Dataset'ten türetilen fixation listeleri ve STA girdi dosyaları (koordinat, AOI dizisi, süre; anonim katılımcı numarası) CC BY 4.0'a göre repoya konabilir. Dosyanın yanına atıf + "Peitek et al. (2022) ham verisinden türetildi, fixation algoritması: …" notu yazılmalı. Ham `experiment_data.csv`, `.fif` ve anket dosyaları (yaş, cinsiyet) repoya girmez (AGENTS.md: kayıtlar yerelde; ayrıca gerek yok).
+- **Kişisel veri:** CC lisansı telif içindir, gizliliği kapsamaz. Türetilmiş dosyalarda yalnız anonim katılımcı numarası, koordinat, AOI ve süre olmalı; anket alanları (yaş, cinsiyet, deneyim yılı dışında kişisel bilgi) ve yüz/ham göz verisi olmamalı. `groups.csv`'deki programlama yılı kişiyi tanımlamaz ama gerekmedikçe türetilmiş dosyalara eklenmemeli.
 - **Etik (dataset):** Katılımcı onayı ve etik kurul onayı makalede yazıyor mu, **doğrulanmadı** (makaleye bu ortamdan erişilemedi; bkz. Todo). Dataset herkese açık ve anonim numaralarla yayınlanmış.
 - **Etik (bizim demo kayıtları, DEC-88):** Uygulama içi onay metni SRS UI-1'deki metin; DEC-90 onay penceresi (`experiments/dec-90/consent.html`) onay olmadan kamerayı açmıyor. Demo için ayrıca yazılı bir katılımcı onay metni DEC-88'de hazırlanacak.
 
 ## Atıf (APA)
 
-1. Makale: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of the 30th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE '22)*. ACM. https://doi.org/10.1145/3540250.3549084
+1. Makale: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of ESEC/FSE '22*. ACM. https://doi.org/10.1145/3540250.3549084 (konferansın tam adı ve sayfa numaraları doğrulanmadı; rapora geçmeden ACM DL kaydından alınmalı)
 2. Veri: Peitek, N., Bergum, A., Mucke, J., Nadig, M., Rekrut, M., Parnin, C., Siegmund, J., & Apel, S. (2023). *Correlates of programmer efficacy and their link to experience* [Data set]. OSF. https://doi.org/10.17605/OSF.IO/4HJBD
 3. Replication package: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). *NoviceVsExpert* (Version 1.0.0) [Computer software]. GitHub. https://github.com/brains-on-code/NoviceVsExpert
 
@@ -33,13 +34,15 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla). Paper ve final rapor için. 
 ## Sınırlamalar
 
 - Makinelerden bağımsız; lisanslar ve sürümler kontrol tarihindeki durumdur (OSF ve GitHub sonradan değişebilir).
+- Makale atfında konferansın uzun adı ve sayfa numaraları doğrulanmadı (DOI ve kısaltma doğrulandı).
 - Makalenin etik bölümü okunamadı (arxiv.org ve uni-saarland.de bu ortamdan erişilemiyor). "Katılımcılar onay verdi / etik kurul onayı var" cümlesi doğrulanmadan rapora yazılmamalı.
 - OSF API'deki telif sahibi alanı boş (`copyright_holders: [""]`, yıl 2022); atıf yazarlar üzerinden yapılır.
 - Hukuki değerlendirme değildir; şüphede danışmana sorulmalı.
 
 ## Todo
 
-- [ ] Makalenin (arXiv 2303.07071 veya ACM DL) "Participants"/etik bölümünü oku: onay ve etik kurul cümlesini buraya alıntıla.
+- [ ] Makalenin (arXiv 2303.07071 veya ACM DL) "Participants"/etik bölümünü oku: onay ve etik kurul cümlesini buraya alıntıla (Sude tarayıcıdan bakacak).
+- [ ] Makale atfının tam konferans adı ve sayfa numaraları (ACM DL).
 - [ ] DEC-88: demo kayıtları için yazılı katılımcı onay metni (video, saklama süresi, silme).
 - [ ] Türetilmiş dosyalar repoya girerse (DEC-104) yanına atıf + lisans notu (`README.md`) ekle.
 
