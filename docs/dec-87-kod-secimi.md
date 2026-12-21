@@ -60,7 +60,8 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 - Grup sınırı kendi seçimimiz (medyan); dataset'in hazır etiketi yok. Yıl sayısı kendi beyanı.
 - Kimlik tutarsızlığı: `Participant46` klasöründeki kayıt `048_test_...`, ankette 46 var, 48 yok → 46 kabul edildi. `Participant18` klasöründeki kayıt `019_test_...` ve ankette 19 var → 19 kabul edildi.
 - 15 katılımcının son denemesinde PsychoPy `participant` alanını boş bırakmış (oturum süre dolunca kapanmış). Bu denemeler tam (okundu + cevaplandı); kimlik dosyanın diğer satırlarından alındı.
-- Göz takipçisi modeli doğrulanmadı (veri biçimi Tobii Pro SDK'sı ile uyumlu; model "not recorded").
+- Göz takipçisi: **Tobii Pro Fusion, 250 Hz**, PsychoPy ile (Peitek vd. 2022, 3.5; Sude 21 Aralık doğruladı). EEG: LiveAmp 64. Fixation algoritması yazarlarda I2MC (4.2).
+- Yazarlar 39 davetten 37 katılımcıyı analize aldı: biri bitirmedi (38), birinin göz takipçisi kalibre edilemedi (göz verisi yok, diğer veriler var), biri aykırı yanıt süreleri yüzünden çıkarıldı (4.1). Bizim sayım 39 kişinin PsychoPy kaydına dayanıyor; bu iki kişiden göz verisi olmayan, göz verisi adımında (DEC-104) zaten düşer. Makaledeki aykırı değer kuralı (en yavaş ve en hızlı %5 yanıt süresi) bizim seçimde uygulanmadı.
 - Kod seçimi iki ölçüte dayanıyor: (1) iki grupta en çok katılımcı (dataset), (2) webcam gaze hatasına göre hücre boyutu (ekran). (2) makineye bağlı: hücre açısı ekran boyutu ve oturma mesafesine göre değişir; hesap DEC-83'teki HP 15.6" ekran içindir.
 
 ## Todo

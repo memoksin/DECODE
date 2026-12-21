@@ -8,7 +8,7 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 - **Replication package (GitHub `brains-on-code/NoviceVsExpert`: kod, snippet görselleri, Java kaynakları): CC BY-SA 4.0.** Kullanım serbest; bu dosyalardan türetilip paylaşılan her şey (ör. snippet görselleri, `experiments/dec-83/code/`) aynı lisansla ve atıfla paylaşılmalı.
 - **Burcu'nun sorusu (DEC-104):** Dataset'ten türetilen fixation listeleri ve STA girdi dosyaları (koordinat, AOI dizisi, süre; anonim katılımcı numarası) CC BY 4.0'a göre repoya konabilir. Dosyanın yanına atıf + "Peitek et al. (2022) ham verisinden türetildi, fixation algoritması: …" notu yazılmalı. Ham `experiment_data.csv`, `.fif` ve anket dosyaları (yaş, cinsiyet) repoya girmez (AGENTS.md: kayıtlar yerelde; ayrıca gerek yok).
 - **Kişisel veri:** CC lisansı telif içindir, gizliliği kapsamaz. Türetilmiş dosyalarda yalnız anonim katılımcı numarası, koordinat, AOI ve süre olmalı; anket alanları (yaş, cinsiyet, deneyim yılı dışında kişisel bilgi) ve yüz/ham göz verisi olmamalı. `groups.csv`'deki programlama yılı kişiyi tanımlamaz ama gerekmedikçe türetilmiş dosyalara eklenmemeli.
-- **Etik (dataset):** Katılımcı onayı ve etik kurul onayı makalede yazıyor mu, **doğrulanmadı** (makaleye bu ortamdan erişilemedi; bkz. Todo). Dataset herkese açık ve anonim numaralarla yayınlanmış.
+- **Etik (dataset):** Makalenin 3.5 Participants bölümünde (Sude, 21 Aralık, arXiv 2303.07071 sayfa görüntüsü) **katılımcı onayı veya etik kurul onayı cümlesi yok.** Yazan: katılımcılar Saarland Üniversitesi e-posta listeleri ve duyuru panolarından, kişi başı 10 € ödeme, 39 davet → 38 tamamladı → 37 analizde. Makalenin başka bölümünde olabilir; bulunana kadar raporda "etik onay alındı" yazılmaz, yalnız "public, anonymized dataset" denir.
 - **Etik (bizim demo kayıtları, DEC-88):** Uygulama içi onay metni SRS UI-1'deki metin; DEC-90 onay penceresi (`experiments/dec-90/consent.html`) onay olmadan kamerayı açmıyor. Demo için ayrıca yazılı bir katılımcı onay metni DEC-88'de hazırlanacak.
 
 ## Atıf (APA)
@@ -35,13 +35,14 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 
 - Makinelerden bağımsız; lisanslar ve sürümler kontrol tarihindeki durumdur (OSF ve GitHub sonradan değişebilir).
 - Makale atfında konferansın uzun adı ve sayfa numaraları doğrulanmadı (DOI ve kısaltma doğrulandı).
-- Makalenin etik bölümü okunamadı (arxiv.org ve uni-saarland.de bu ortamdan erişilemiyor). "Katılımcılar onay verdi / etik kurul onayı var" cümlesi doğrulanmadan rapora yazılmamalı.
+- Etik/onay cümlesi Participants bölümünde yok; makalenin geri kalanı taranmadı.
 - OSF API'deki telif sahibi alanı boş (`copyright_holders: [""]`, yıl 2022); atıf yazarlar üzerinden yapılır.
 - Hukuki değerlendirme değildir; şüphede danışmana sorulmalı.
 
 ## Todo
 
-- [ ] Makalenin (arXiv 2303.07071 veya ACM DL) "Participants"/etik bölümünü oku: onay ve etik kurul cümlesini buraya alıntıla (Sude tarayıcıdan bakacak).
+- [x] Participants bölümü okundu (21 Aralık): onay/etik kurul cümlesi yok.
+- [ ] Makalenin geri kalanında (Threats to Validity, Acknowledgments) onay/etik kurul cümlesi var mı?
 - [ ] Makale atfının tam konferans adı ve sayfa numaraları (ACM DL).
 - [ ] DEC-88: demo kayıtları için yazılı katılımcı onay metni (video, saklama süresi, silme).
 - [ ] Türetilmiş dosyalar repoya girerse (DEC-104) yanına atıf + lisans notu (`README.md`) ekle.
