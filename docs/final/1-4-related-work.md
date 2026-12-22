@@ -71,14 +71,14 @@ The third criterion matters most, because a trending path depends on the code. W
 | Abid et al. (2019) | Java | 13 novice, 5 expert | Group labels | Processed (iTrace) | No: 63 methods | Line and column |
 | Fang et al. (2026) | n/r | 49 laboratory, 10 remote | None | Yes | n/r | n/r |
 | EyeTrans (Zhang et al., 2024) | Java | 27 | None | Yes | No: 162 methods | Token |
-| Wallace et al. (n.d.) | Java | 10 | None | n/r | No: 40 summaries | Token |
+| Wallace et al. (2025) | Java | 10 | None | n/r | No: 40 summaries | Token |
 | Al Madi & Khan (2018) | English text, no code | 8 | n/r | Yes | n/a | n/a |
 
 Table: Public eye-tracking datasets on code reading (n/r = not reported, n/a = not applicable)
 
 | **Dataset** | **Licence** | **Eye tracker** | **Access** | **Decision** |
 |---|---|---|---|---|
-| **Peitek et al. (2022)** | CC BY 4.0 (data), CC BY-SA 4.0 (snippets) | Tobii Pro Fusion, 250 Hz | OSF, GitHub | **Selected** |
+| **Peitek et al. (2022)** | CC BY 4.0 (data; Peitek et al., 2023), CC BY-SA 4.0 (snippets) | Tobii Pro Fusion, 250 Hz | OSF, GitHub | **Selected** |
 | EMIP | CC BY-NC-SA (paper), CC BY 4.0 (website) | SMI RED250, 250 Hz | OSF | Not used: only 2 programs; possible second test |
 | Corrected EMIP | n/r | SMI RED250, 250 Hz | GitHub, OSF | Not used: only 2 programs, no raw gaze |
 | Peitek et al. (2020) | CC BY-SA 4.0 | Tobii EyeX, 60 Hz | GitHub | Not used: no experienced group |
@@ -87,7 +87,7 @@ Table: Public eye-tracking datasets on code reading (n/r = not reported, n/a = n
 | Abid et al. (2019) | CC BY-ND 4.0 | Tobii X60, 60 Hz | Zenodo | Not used: different code per participant |
 | Fang et al. (2026) | n/r | Tobii Pro and WebGazer | IEEE DataPort (subscription) | Excluded: no labels; reference for webcam accuracy |
 | EyeTrans | CC BY 4.0 | Tobii Pro Fusion, 60 Hz | Zenodo | Excluded: no labels, summarisation task |
-| Wallace et al. (n.d.) | n/r | Tobii Pro Fusion, 120 Hz | Zenodo | Excluded: no labels, summarisation task |
+| Wallace et al. (2025) | n/r | Tobii Pro Fusion, 120 Hz | Zenodo | Excluded: no labels, summarisation task |
 | Al Madi & Khan (2018) | n/r | EyeLink 1000 | GitHub | Excluded: not code reading |
 
 Table: Licence, eye tracker, access and decision for each dataset
