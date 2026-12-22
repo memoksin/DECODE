@@ -97,16 +97,77 @@ def self_test():
         ("A", 4, "experienced"),
     ]
     assert all(r[2] != 4 for r in lists if r[0] == "B"), "skipped trial must not be listed"
+    assert round(half_cell_deg(747, 435), 1) == 2.4 and round(half_cell_deg(791, 210), 1) == 1.4
+    ranking = [
+        ("LengthOfLast", 19, 19, 19, 18, 18, 63.0),
+        ("Palindrome", 18, 18, 18, 18, 18, 25.1),
+        ("Ackerman", 19, 17, 6, 14, 6, 88.4),
+        ("InsertSort", 18, 18, 18, 17, 17, 60.4),
+    ]
+    picked, skipped = pick_codes(ranking, 2)
+    assert picked == ["LengthOfLast", "InsertSort"], picked
+    assert [n for n, _ in skipped] == ["Palindrome", "Ackerman"], skipped
     print("ok")
 
 
-CHOSEN = ("LengthOfLast", "Palindrome")  # Code A, Code B (Sude, 7 Dec 2026)
+# Code A, Code B. Sude, 15 Dec 2026: Palindrome (791x210) replaced by the next snippet in the
+# ranking, InsertSort, because its 3x3 cells are too flat for webcam gaze error (DEC-83, DEC-101).
+# Code C, Code D (DEC-106, 15 Dec 2026): next snippets that pass both checks in pick_codes().
+CHOSEN = ("LengthOfLast", "InsertSort", "ArrayAverage", "DumpSorting")
+
+# Image size in pixels (PNG header, CodeSnippets/Snippets of NoviceVsExpert, commit 4e99950),
+# for the snippets near the top of the ranking.
+IMAGE_SIZES = {
+    "LengthOfLast": (747, 435),
+    "Palindrome": (791, 210),
+    "InsertSort": (615, 385),
+    "ArrayAverage": (593, 310),
+    "Power": (593, 185),
+    "DumpSorting": (736, 735),
+    "CheckIfLettersOnly": (791, 285),
+    "IsPrime": (527, 210),
+    "SumArray": (538, 235),
+    "Vehicle": (626, 510),
+    "HeightOfTree": (879, 435),
+    "SignChecker": (483, 485),
+}
+MIN_PER_GROUP = 8  # DEC-106: fewer people per group gives no usable trending path
+MAX_GAZE_ERROR_DEG = 2.2  # L2CS fixation error upper bound (DEC-84); half a cell must be larger
+# Code panel of DEC-83 on a 1536x864 CSS px view (HP 15.6"): the image is scaled to fit
+# 1504x676 px, and 1161 px there span 3 cells of 8.3 degrees each.
+PANEL_W, PANEL_H, DEG_PER_PX = 1504, 676, 8.3 / (1161 / 3)
+
+
+def half_cell_deg(width, height):
+    """Half the height of one 3x3 grid cell in degrees after fitting the image into the panel."""
+    scale = min(PANEL_W / width, PANEL_H / height)
+    return height * scale / 6 * DEG_PER_PX
+
+
+def pick_codes(rows, count):
+    """First `count` snippets of the ranking that pass the group-size and cell-size checks.
+
+    Returns (picked names, list of (name, reason) for snippets skipped on the way).
+    """
+    picked, skipped = [], []
+    for name, _, _, kept_exp, kept_nov, _, _ in rows:
+        if len(picked) == count:
+            break
+        if min(kept_exp, kept_nov) < MIN_PER_GROUP:
+            skipped.append((name, f"fewer than {MIN_PER_GROUP} per group"))
+        elif name not in IMAGE_SIZES:
+            skipped.append((name, "image size not recorded"))
+        elif half_cell_deg(*IMAGE_SIZES[name]) <= MAX_GAZE_ERROR_DEG:
+            skipped.append((name, f"half cell {half_cell_deg(*IMAGE_SIZES[name]):.1f} deg"))
+        else:
+            picked.append(name)
+    return picked, skipped
 
 
 def participant_rows(trials, experience, experienced, snippets=CHOSEN):
-    """One row per participant who read a chosen snippet without skipping."""
+    """One row per participant who read a chosen snippet without skipping (codes A, B, C, D)."""
     rows = []
-    for code, name in zip("AB", snippets, strict=True):
+    for code, name in zip("ABCD", snippets, strict=False):
         for pid, (seconds, answer) in sorted(trials[name].items()):
             if answer == "Skipped":
                 continue
@@ -127,6 +188,11 @@ def main(folder, outdir=None):
     rows = rank(trials, experienced, novice)
     for r in rows:
         print(*r, sep="\t", flush=True)
+    picked, skipped = pick_codes(rows, len(CHOSEN))
+    print("picked by checks:", ", ".join(picked))
+    print("skipped:", "; ".join(f"{n} ({why})" for n, why in skipped))
+    if picked != list(CHOSEN):
+        print("WARNING: CHOSEN differs from the checks above")
     if not outdir:
         return
     tables = {

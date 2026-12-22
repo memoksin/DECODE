@@ -1,0 +1,7 @@
+developer,group,sequence
+N1,novice,ABCDEFHI
+N2,novice,ABABCDEFGHI
+N3,novice,ABCDEGHI
+E1,experienced,AEHI
+E2,experienced,AEHEDI
+E3,experienced,ADEHEI

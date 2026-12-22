@@ -37,4 +37,4 @@ DECODE has eight use cases, so sequence diagrams are given only for the two crit
 |---|---|---|
 | View Classification Report | Interviewer | The interviewer selects a session and a candidate, and the system shows the predicted class and its similarity to each trending path. |
 
-**Design rationale.** The Report Controller is the only component that reads the database, so the screen never accesses stored results directly. The interviewer selects a session and then a candidate, so each step loads only the data it shows. A result with a high calibration error is still shown but marked unreliable.
+**Design rationale.** The Report Controller is the only component that serves stored results to the interviewer, so the Report Screen never accesses the database directly. The interviewer selects a session and then a candidate, so each step loads only the data it shows. A result with a high calibration error is still shown but marked unreliable.

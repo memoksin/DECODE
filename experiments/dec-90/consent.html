@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Consent Dialog (DEC-90)</title>
+<!--
+  DEC-90: the Developer's consent, asked before anything is recorded (SRS UI-1, F2 Give Consent).
+
+  The page is the Developer's MiroTalk view with the DECODE consent panel on the right (same look as
+  SRS UI-1, DEC-69 and DEC-83). The webcam recording is gated here:
+
+    - Accept is enabled only after "I have read and agree" is ticked.
+    - Accept: the camera is opened and a MediaRecorder starts. In the real client this is MiroTalk's
+      recorder with server sync (DEC-82); here a local MediaRecorder stands in for it.
+    - Decline: the camera is never asked for and nothing is recorded. The analysis is cancelled
+      (SRS Run Analysis Session, alternative flow: "nothing is recorded").
+
+  The only call to getUserMedia / MediaRecorder is in startRecording(), and only acceptConsent() calls it.
+
+  window.decodeConsent holds the state for the next steps (calibration, code view) and for checks:
+    { answer: null | "accepted" | "declined", cameraRequested, recording, answeredAt }
+
+  URL options:  ?fake=1   do not open the real camera on Accept; record a canvas instead
+                          (for headless tests and machines without a webcam)
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Inter", system-ui, "Segoe UI", sans-serif; color: #111827; background: #1c1d21;
+    display: flex; flex-direction: column; overflow: hidden; }
+
+  /* MiroTalk shell (same look as SRS UI-1, DEC-69, DEC-83) */
+  .topbar { height: 48px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+  .room { color: #fff; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .brand { background: #374151; color: #e5e7eb; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 4px; }
+  .meta { color: #9ca3af; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .rec { display: none; align-items: center; gap: 6px; color: #fca5a5; font-weight: 600; }
+  .rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; }
+  body.recording .rec { display: flex; }
+  .controls { height: 72px; flex: none; background: #17181c; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .btn-round { width: 48px; height: 48px; border-radius: 50%; background: #3a3c42; display: flex; align-items: center; justify-content: center; }
+  .btn-round.end { background: #dc2626; }
+  .btn-round svg { width: 20px; height: 20px; }
+
+  .main { flex: 1; display: flex; min-height: 0; }
+  .call { flex: 1; padding: 20px; min-width: 0; }
+  .tile { position: relative; height: 100%; background: #3a3c46; border-radius: 10px; overflow: hidden; }
+  .tile .label { position: absolute; left: 12px; bottom: 12px; background: rgba(17, 24, 39, .85); color: #fff; font-size: 13px; padding: 4px 8px; border-radius: 4px; }
+  .self { position: absolute; right: 16px; bottom: 16px; width: 200px; height: 122px; background: #4b5060; border: 2px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+  .self video { width: 100%; height: 100%; object-fit: cover; display: none; }
+  body.recording .self video { display: block; }
+  body.recording .self .avatar { display: none; }
+  .avatar { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .avatar svg { width: 30%; height: 50%; }
+
+  /* DECODE side panel */
+  .side { width: 360px; flex: none; background: #fff; display: flex; flex-direction: column; padding: 24px; }
+  .side h1 { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #e5e7eb; }
+  .badge { background: #2563eb; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 7px; border-radius: 4px; }
+  .side p { font-size: 14px; line-height: 1.5; margin-top: 16px; color: #374151; }
+  .side ul { margin-top: 12px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: #374151; }
+  .side li { margin-top: 8px; }
+  .side li::marker { color: #2563eb; }
+  .agree { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .agree input { width: 18px; height: 18px; accent-color: #2563eb; }
+  .spacer { flex: 1; }
+  .actions { display: flex; gap: 12px; }
+  .actions button { flex: 1; height: 44px; border-radius: 6px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #decline { background: #fff; border: 1px solid #d1d5db; color: #111827; }
+  #accept { background: #2563eb; border: none; color: #fff; }
+  #accept:disabled { background: #93c5fd; cursor: not-allowed; }
+  .result { display: none; margin-top: 16px; padding: 12px; border-radius: 6px; font-size: 14px; line-height: 1.5; }
+  .result.ok { display: block; background: #ecfdf5; color: #065f46; }
+  .result.no { display: block; background: #f3f4f6; color: #374151; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="room"><span class="brand">MiroTalk SFU</span>Room 7F3K</div>
+  <div class="meta"><span class="rec">REC</span>Developer view</div>
+</div>
+
+<div class="main">
+  <div class="call">
+    <div class="tile">
+      <div class="avatar"><svg viewBox="0 0 100 100" fill="#5a6072"><circle cx="50" cy="28" r="20"/><ellipse cx="50" cy="80" rx="38" ry="24"/></svg></div>
+      <span class="label">Interviewer</span>
+      <div class="self">
+        <div class="avatar"><svg viewBox="0 0 100 100" fill="#6b7183"><circle cx="50" cy="28" r="20"/><ellipse cx="50" cy="80" rx="38" ry="24"/></svg></div>
+        <video id="preview" muted playsinline></video>
+        <span class="label">You</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="side" id="panel">
+    <h1><span class="badge">DECODE</span>Eye Tracking Consent</h1>
+    <p>The interviewer wants to analyse where you look while you read the code on this page.</p>
+    <ul>
+      <li>Your webcam is used only to estimate gaze.</li>
+      <li>Your video is recorded in your browser and uploaded after the session.</li>
+      <li>The video is deleted after analysis.</li>
+      <li>The result is extra insight, not a hiring decision.</li>
+    </ul>
+    <label class="agree"><input type="checkbox" id="agree">I have read and agree</label>
+    <div class="result" id="result"></div>
+    <div class="spacer"></div>
+    <div class="actions" id="actions">
+      <button id="decline" type="button">Decline</button>
+      <button id="accept" type="button" disabled>Accept</button>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  <div class="btn-round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
+  <div class="btn-round end"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 14c5-5 13-5 18 0l-2.5 2.5-3-1.5v-2.5c-2.3-.8-4.7-.8-7 0V15l-3 1.5z"/></svg></div>
+</div>
+
+<script>
+  const useFakeCamera = new URLSearchParams(location.search).get("fake") === "1";
+
+  const agreeBox = document.getElementById("agree");
+  const acceptButton = document.getElementById("accept");
+  const declineButton = document.getElementById("decline");
+  const resultBox = document.getElementById("result");
+
+  window.decodeConsent = { answer: null, cameraRequested: false, recording: false, answeredAt: null };
+
+  /** A moving canvas stream, used instead of the webcam with ?fake=1. */
+  function fakeCameraStream() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 360;
+    const context = canvas.getContext("2d");
+    let frame = 0;
+    setInterval(() => {
+      frame += 1;
+      context.fillStyle = "#334155";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#f8fafc";
+      context.font = "28px sans-serif";
+      context.fillText("fake camera · frame " + frame, 20, 60);
+    }, 50);
+    return canvas.captureStream(20);
+  }
+
+  /** Opens the camera and starts the recorder. Called only from acceptConsent(). */
+  async function startRecording() {
+    window.decodeConsent.cameraRequested = true;
+    const stream = useFakeCamera
+      ? fakeCameraStream()
+      : await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: 1280, height: 720 } });
+    const preview = document.getElementById("preview");
+    preview.srcObject = stream;
+    preview.play();
+    const recorder = new MediaRecorder(stream);
+    recorder.start(4000);  // 4 s chunks, as the DEC-82 upload uses
+    window.decodeRecorder = recorder;
+    window.decodeConsent.recording = true;
+    document.body.classList.add("recording");
+  }
+
+  /** Locks the panel after an answer: consent is asked once per session. */
+  function finishPanel(answer, message, style) {
+    window.decodeConsent.answer = answer;
+    window.decodeConsent.answeredAt = new Date().toISOString();
+    agreeBox.disabled = true;
+    document.getElementById("actions").style.display = "none";
+    resultBox.textContent = message;
+    resultBox.className = "result " + style;
+    console.log("DEC-90 consent", JSON.stringify(window.decodeConsent));
+  }
+
+  async function acceptConsent() {
+    try {
+      await startRecording();
+      finishPanel("accepted", "Thank you. Recording has started. Next: calibration.", "ok");
+    } catch (error) {
+      // Camera refused or missing: consent was given, but nothing is recorded.
+      // The Developer sees a plain sentence; the browser's error name goes to the console only.
+      console.warn("DEC-90 camera error", error.name, error.message);
+      window.decodeConsent.recording = false;
+      finishPanel("accepted", cameraErrorMessage(error.name), "no");
+    }
+  }
+
+  /** Plain-language message for a getUserMedia error, shown to the Developer. */
+  function cameraErrorMessage(errorName) {
+    if (errorName === "NotAllowedError") {
+      return "Camera access was not allowed, so nothing is recorded. To take part, allow the camera in your browser and reload the page.";
+    }
+    if (errorName === "NotFoundError") {
+      return "No camera was found, so nothing is recorded. Connect a camera and reload the page.";
+    }
+    if (errorName === "NotReadableError") {
+      return "The camera is in use by another app, so nothing is recorded. Close that app and reload the page.";
+    }
+    return "The camera could not be opened, so nothing is recorded. Reload the page to try again.";
+  }
+
+  function declineConsent() {
+    finishPanel("declined", "You declined. The analysis is cancelled and nothing is recorded. The interview goes on as normal.", "no");
+  }
+
+  agreeBox.addEventListener("change", () => { acceptButton.disabled = !agreeBox.checked; });
+  acceptButton.addEventListener("click", acceptConsent);
+  declineButton.addEventListener("click", declineConsent);
+</script>
+</body>
+</html>
