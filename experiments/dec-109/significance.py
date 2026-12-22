@@ -1,140 +1,165 @@
-"""DEC-109: is the DEC-108 accuracy better than chance, and does STA differ from the baselines?
+"""DEC-109: is the accuracy different from chance and from the baselines?
 
-  significance.py <fixations.csv> [--permutations 2000]
-  significance.py --test                         self-check (stdlib only)
+  significance.py <folder with pred_*.csv>     p-value tables for both variants
+  significance.py --test                       self-check (stdlib only)
 
-Three tests; "undecided" always counts as incorrect:
-  binomial     exact, one-sided: this many correct answers or more when guessing with probability 0.5,
-               and when always naming the larger group.
-  permutation  the group labels are shuffled (group sizes stay the same) and the whole leave-one-out run is
-               repeated. p = (shuffles at least as good + 1) / (shuffles + 1). It needs no assumption about
-               the chance level, so it is the main test.
-  McNemar      exact, two-sided, on the readers that only one of the two methods got right.
+Input: the per-Developer prediction files written by DEC-102 and DEC-108
+(columns: code, method, developer, group, predicted), for example
+  pred_sta_drop.csv, pred_baseline_drop.csv, pred_sta_snap100.csv, pred_baseline_snap100.csv
+
+Two tests, both exact, both computed from the 36 predictions only:
+  1. Against chance: exact binomial test, null hypothesis "each Developer is right with
+     probability 0.5". An "undecided" prediction counts as wrong, as in DEC-102.
+  2. STA against each baseline: exact McNemar test on the same 36 Developers. Only the
+     Developers where exactly one of the two methods is right carry information.
+
+Not done here: the permutation test (shuffle labels, rerun the whole leave-one-out). It needs the
+DEC-102 runner, not just the predictions; see docs/dec-109-significance.md.
 """
 
 import argparse
-import random
+import csv
+import math
+import platform
 import sys
-from concurrent.futures import ProcessPoolExecutor
-from functools import partial
-from math import comb
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "dec-108"))
+VARIANTS = ("drop", "snap100")
+STA_METHOD = "sta"
+CHANCE_RATE = 0.5
 
-import baseline
-import convert
-
-SEED = 109
-
-
-def binomial_p(correct: int, readers: int, chance: float) -> float:
-    """Probability of at least this many correct answers by guessing."""
-    return sum(comb(readers, k) * chance**k * (1 - chance) ** (readers - k) for k in range(correct, readers + 1))
+# Developer -> was the prediction right
+Correctness = dict[str, bool]
 
 
-def mcnemar_p(only_first: int, only_second: int) -> float:
-    """Exact two-sided McNemar test on the readers where exactly one method is correct."""
-    total = only_first + only_second
-    if total == 0:
-        return 1.0
-    return min(1.0, 2 * binomial_p(max(only_first, only_second), total, 0.5))
+def read_correctness(path: Path) -> dict[str, Correctness]:
+    """Read one prediction CSV and return, per method, which Developers were classified right."""
+    by_method: dict[str, Correctness] = {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            method_results = by_method.setdefault(row["method"], {})
+            method_results[row["developer"]] = row["predicted"] == row["group"]
+    return by_method
 
 
-def correct_readers(groups: baseline.Groups, predictions: dict[str, str]) -> set[str]:
-    """Readers whose predicted group is the real one."""
-    return {name for group, members in groups.items() for name in members if predictions[name] == group}
+def binomial_tail(trials: int, successes: int) -> float:
+    """P(X <= successes) for X ~ Binomial(trials, 0.5), exact."""
+    return sum(math.comb(trials, k) for k in range(successes + 1)) / 2**trials
 
 
-def shuffled(groups: baseline.Groups, seed: int) -> baseline.Groups:
-    """The same readers with randomly dealt group labels; both group sizes stay the same."""
-    readers = {name: visits for members in groups.values() for name, visits in members.items()}
-    labels = [group for group, members in groups.items() for _ in members]
-    random.Random(seed).shuffle(labels)
-    result = {group: {} for group in groups}
-    for (name, visits), label in zip(readers.items(), labels, strict=True):
-        result[label][name] = visits
-    return result
+def binomial_two_sided(trials: int, successes: int) -> float:
+    """Exact two-sided p-value of the binomial test with success probability 0.5.
+
+    The distribution is symmetric, so the two-sided value is twice the smaller tail.
+    """
+    smaller_tail = binomial_tail(trials, min(successes, trials - successes))
+    return min(1.0, 2 * smaller_tail)
 
 
-def shuffled_totals(groups: baseline.Groups, seed: int) -> dict[str, int]:
-    """Correct answers of every method on one shuffle."""
-    dealt = shuffled(groups, seed)
-    return {name: baseline.score(dealt, predict(dealt))["total"] for name, predict in baseline.METHODS.items()}
+def binomial_greater(trials: int, successes: int) -> float:
+    """Exact one-sided p-value: P(X >= successes) under chance (probability 0.5)."""
+    return binomial_tail(trials, trials - successes)
 
 
-def permutation_p(observed: int, totals: list[int]) -> float:
-    """Share of shuffles at least as good as the real labels, counting the real labels as one shuffle."""
-    return (sum(total >= observed for total in totals) + 1) / (len(totals) + 1)
+def mcnemar_exact(first: Correctness, second: Correctness) -> tuple[int, int, float]:
+    """Exact McNemar test for two methods on the same Developers.
+
+    Returns (first_only, second_only, p): the number of Developers only the first / only the
+    second method got right, and the two-sided p-value. Under "no difference" the discordant
+    Developers split 50/50, so this is a binomial test on them.
+    """
+    if first.keys() != second.keys():
+        raise ValueError("the two methods must cover the same Developers")
+    first_only = sum(1 for developer in first if first[developer] and not second[developer])
+    second_only = sum(1 for developer in first if second[developer] and not first[developer])
+    discordant = first_only + second_only
+    if discordant == 0:
+        return first_only, second_only, 1.0
+    return first_only, second_only, binomial_two_sided(discordant, first_only)
 
 
-def report(variant: str, groups: baseline.Groups, permutations: int, pool: ProcessPoolExecutor) -> None:
-    """Print all tests of one variant."""
-    correct = {name: correct_readers(groups, predict(groups)) for name, predict in baseline.METHODS.items()}
-    readers = sum(map(len, groups.values()))
-    larger_share = max(map(len, groups.values())) / readers
-    seeds = range(SEED * 1_000_000, SEED * 1_000_000 + permutations)
-    runs = list(pool.map(partial(shuffled_totals, groups), seeds, chunksize=10))
-    for name, found in correct.items():
-        totals = [run[name] for run in runs]
-        cells = [variant, name, f"{len(found)}/{readers}", f"{sum(totals) / len(totals):.1f}"]
-        p_values = [
-            permutation_p(len(found), totals),
-            binomial_p(len(found), readers, 0.5),
-            binomial_p(len(found), readers, larger_share),
-        ]
-        print("| " + " | ".join(cells + [f"{p:.3f}" for p in p_values]) + " |")
-    for name in ("dwell", "forward"):
-        only_sta, only_other = len(correct["STA"] - correct[name]), len(correct[name] - correct["STA"])
-        p = mcnemar_p(only_sta, only_other)
-        print(f"McNemar STA vs {name}: only STA {only_sta}, only {name} {only_other}, p = {p:.3f}", flush=True)
+def chance_rows(variant: str, methods: dict[str, Correctness]) -> list[str]:
+    """Markdown table rows: accuracy and p against chance for every method of one variant."""
+    rows = []
+    for method, results in methods.items():
+        trials = len(results)
+        right = sum(results.values())
+        rows.append(
+            f"| {variant} | {method} | {right}/{trials} ({100 * right / trials:.1f}%) "
+            f"| {binomial_two_sided(trials, right):.3f} | {binomial_greater(trials, right):.3f} |"
+        )
+    return rows
 
 
-def run(fixations_path: Path, permutations: int) -> None:
-    """Test both variants of DEC-104 on all available processor cores."""
-    fixations = convert.read_fixations(fixations_path)
-    print("| Variant | Method | Correct | Mean of shuffles | p permutation | p vs 50% | p vs larger group |")
-    print("|---|---|---|---|---|---|---|")
-    with ProcessPoolExecutor() as pool:
-        for variant, snap_top in baseline.VARIANTS.items():
-            report(variant, baseline.load_groups(fixations, snap_top, set()), permutations, pool)
+def mcnemar_rows(variant: str, methods: dict[str, Correctness]) -> list[str]:
+    """Markdown table rows: STA against every other method of one variant (McNemar)."""
+    sta = methods[STA_METHOD]
+    rows = []
+    for method, results in methods.items():
+        if method == STA_METHOD:
+            continue
+        sta_only, other_only, p_value = mcnemar_exact(sta, results)
+        rows.append(f"| {variant} | sta vs {method} | {sta_only} | {other_only} | {p_value:.3f} |")
+    return rows
 
 
-def self_test() -> None:
-    """Check the three p-values against known numbers and the shuffle (SYNTHETIC)."""
-    assert round(binomial_p(23, 36, 0.5), 3) == 0.066  # published in docs/dec-102-leave-one-out.md
-    assert round(binomial_p(21, 36, 19 / 36), 3) == 0.309
-    assert mcnemar_p(0, 0) == 1.0 and mcnemar_p(3, 3) == 1.0
-    assert mcnemar_p(6, 0) == 0.03125  # 2 * 0.5**6
-    assert permutation_p(5, [1, 5, 6]) == 0.75
-    groups = {
-        "experienced": {f"E{index}": [(100, 0), (100, 1)] for index in range(5)},
-        "novice": {f"N{index}": [(100, 8), (100, 7)] for index in range(4)},
-    }
-    dealt = shuffled(groups, 1)
-    assert [len(members) for members in dealt.values()] == [5, 4]
-    assert {name for members in dealt.values() for name in members} == {*groups["experienced"], *groups["novice"]}
-    assert shuffled(groups, 1) == dealt != groups
-    for predict in baseline.METHODS.values():
-        assert len(correct_readers(groups, predict(groups))) == 9
-    print("self-test ok")
+def load_variant(folder: Path, variant: str) -> dict[str, Correctness]:
+    """Load STA and baseline predictions of one variant into one method -> correctness map."""
+    methods: dict[str, Correctness] = {}
+    for kind in ("sta", "baseline"):
+        methods.update(read_correctness(folder / f"pred_{kind}_{variant}.csv"))
+    return methods
 
 
-def main() -> None:
+def run(folder: Path) -> None:
+    """Print the environment and both p-value tables for every variant."""
+    all_methods = {variant: load_variant(folder, variant) for variant in VARIANTS}
+    print(f"Python {platform.python_version()}, standard library only (math, csv)")
+    print()
+    print("Against chance (null: right with probability 0.5)")
+    print("| variant | method | correct | p two-sided | p one-sided (better than chance) |")
+    print("|---|---|---|---|---|")
+    for variant, methods in all_methods.items():
+        print("\n".join(chance_rows(variant, methods)))
+    print()
+    print("STA against baseline (exact McNemar, same Developers)")
+    print("| variant | pair | only STA right | only baseline right | p two-sided |")
+    print("|---|---|---|---|---|")
+    for variant, methods in all_methods.items():
+        print("\n".join(mcnemar_rows(variant, methods)))
+
+
+def self_test() -> int:
+    """Check the tests against values computed with scipy.stats.binomtest (scipy 1.17.1)."""
+    assert math.isclose(binomial_two_sided(36, 21), 0.4050322461407632)
+    assert math.isclose(binomial_two_sided(36, 23), 0.13249816396273675)
+    assert binomial_two_sided(10, 5) == 1.0
+    assert math.isclose(binomial_greater(10, 10), 1 / 1024)
+    assert binomial_greater(10, 0) == 1.0
+
+    first = {"a": True, "b": True, "c": True, "d": True, "e": True, "f": False}
+    second = {"a": False, "b": False, "c": False, "d": False, "e": False, "f": False}
+    only_first, only_second, p_value = mcnemar_exact(first, second)
+    assert (only_first, only_second) == (5, 0)
+    assert math.isclose(p_value, 0.0625)
+    assert mcnemar_exact(first, first) == (0, 0, 1.0)
+    print("self-check ok")
+    return 0
+
+
+def main() -> int:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("fixations", nargs="?", type=Path, help="CSV from DEC-104 batch_fixations.py")
-    parser.add_argument("--permutations", type=int, default=2000)
+    parser.add_argument("folder", nargs="?", type=Path, help="folder with the pred_*.csv files")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if args.test:
-        self_test()
-    elif args.fixations is None:
-        parser.error("give a fixations file (or --test)")
-    else:
-        run(args.fixations, args.permutations)
+        return self_test()
+    if args.folder is None:
+        parser.error("a folder is required (or --test)")
+    run(args.folder)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

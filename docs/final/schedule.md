@@ -60,7 +60,7 @@ Durations are approximate and given in weeks. A task can start before the task i
 | T30 Prototype acceptance check | 15 Dec – 27 Dec | 2 | T18, T28 | Burcu |
 | T31 Result screen | 17 Dec – 24 Dec | 1 | T27 | İrem |
 | T32 Dataset citation, licence and ethics note | 20 Dec – 22 Dec | 0.5 | T25 | Sude |
-| T33 Baseline and statistical tests | 21 Dec – 22 Dec | 0.5 | T27 | Mehmet, Burcu |
+| T33 Baseline and statistical tests | 21 Dec – 22 Dec | 0.5 | T27 | Burcu, Mehmet |
 | T34 Pilot protocol and demo rehearsal | 22 Dec – 28 Dec | 1 | T28, T31 | Sude, İrem |
 | T35 Final report sections | 16 Dec – 27 Dec | 1.5 | M10 | All |
 | T36 Report integration and submission | 22 Dec – 29 Dec | 1 | T35 | Mehmet |

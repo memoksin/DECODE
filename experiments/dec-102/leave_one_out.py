@@ -1,6 +1,7 @@
 """DEC-102: leave-one-out test of the novice / experienced classification, one row per code.
 
   leave_one_out.py <tsv folder> --sta <sta-ds-custom-participantbased.py>
+  leave_one_out.py <tsv folder> --sta <...> --predictions out.csv   also one row per Developer
   leave_one_out.py --test                       self-check (stdlib only, no STA needed)
 
 The folder holds the DEC-104 converter output: <code>_experienced.tsv and <code>_novice.tsv.
@@ -9,6 +10,7 @@ Each Developer is left out once. Both trending paths are built from the others w
 """
 
 import argparse
+import csv
 import sys
 import tempfile
 from collections.abc import Callable
@@ -114,13 +116,22 @@ def accuracy_row(code: str, results: list[dict]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def run(folder: Path, sta_script: Path) -> None:
+def write_predictions(path: Path, rows: list[dict]) -> None:
+    """Write one row per code and Developer, in the same columns as the DEC-108 baselines."""
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["code", "method", "developer", "group", "predicted"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def run(folder: Path, sta_script: Path, predictions_path: Path | None = None) -> None:
     """Run the test for every code in the folder and print the accuracy table."""
     files = sorted(folder.glob("*_experienced.tsv"))
     if not files:
         raise SystemExit(f"no *_experienced.tsv in {folder}")
     print("| Kod | Experienced | Novice | Toplam | Kararsız |")
     print("|---|---|---|---|---|")
+    predictions = []
     for experienced_file in files:
         code = experienced_file.name.removesuffix("_experienced.tsv")
         header, experienced = read_developers(experienced_file)
@@ -128,7 +139,11 @@ def run(folder: Path, sta_script: Path) -> None:
         if len(experienced) < 2 or len(novice) < 2:
             raise SystemExit(f"{code}: each group needs at least 2 Developers")
         groups = {"experienced": experienced, "novice": novice}
-        print(accuracy_row(code, leave_one_out(groups, sta_path_builder(sta_script, header))))
+        results = leave_one_out(groups, sta_path_builder(sta_script, header))
+        print(accuracy_row(code, results))
+        predictions.extend({"code": code, "method": "sta", **result} for result in results)
+    if predictions_path is not None:
+        write_predictions(predictions_path, predictions)
 
 
 def self_test() -> int:
@@ -169,13 +184,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", nargs="?", type=Path, help="folder with the converter TSV files")
     parser.add_argument("--sta", type=Path, help="path to sta-ds-custom-participantbased.py")
+    parser.add_argument("--predictions", type=Path, help="CSV with the prediction for every Developer")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if args.test:
         return self_test()
     if args.folder is None or args.sta is None:
         parser.error("a folder and --sta are required (or --test)")
-    run(args.folder, args.sta)
+    run(args.folder, args.sta, args.predictions)
     return 0
 
 

@@ -1,4 +1,4 @@
-"""DEC-108: download only the Code A part of every gaze recording (about 8 MB instead of 370 MB each).
+"""DEC-109: download only the Code A part of every gaze recording (about 8 MB instead of 370 MB each).
 
   fetch_windows.py [--rec rec]
   fetch_windows.py --test                        self-check (stdlib only, no network)

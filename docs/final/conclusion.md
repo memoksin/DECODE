@@ -10,13 +10,13 @@ We compared STA with two simple methods that use the same fixations, the same gr
 
 | **Method** | **Fixations above the image dropped** | **Counted in the top row, up to 100 px** | **Range when the time window moves by up to 0.5 s** |
 |---|---|---|---|
-| STA | 24 of 36 (p = 0.055) | 15 of 36 (p = 0.802) | 10 to 27 |
-| Time per cell | 19 of 36 (p = 0.482) | 21 of 36 (p = 0.279) | 19 to 22 |
-| Forward moves | 18 of 36 (p = 0.703) | 11 of 36 (p = 0.869) | 4 to 21 |
+| STA | 23 and 24 of 36 (p = 0.055) | 21 and 15 of 36 (p = 0.802) | 10 to 27 |
+| Time per cell | 17 and 17 of 36 (p = 0.679) | 21 and 20 of 36 (p = 0.395) | 17 to 21 |
+| Forward moves | 18 and 18 of 36 (p = 0.703) | 11 and 11 of 36 (p = 0.869) | 4 to 21 |
 
-Table: Correctly classified readers on LengthOfLast with a 3×3 AOI grid (permutation test with 2,000 label shuffles; undecided readers count as incorrect; the range covers both rules)
+Table: Correctly classified readers on LengthOfLast with a 3×3 AOI grid, in our first and second run (permutation test on the second run with 2,000 label shuffles; undecided readers count as incorrect; the range covers both rules)
 
-No method is significantly better than chance, and STA does not differ significantly from the simple methods (McNemar test, p between 0.18 and 0.48). The STA result is also unstable: moving the start of the recording window by a tenth of a second changes the number of correct readers from 24 to 10 under the first rule. The median over 21 window positions is 19 of 36 under both rules. The time per cell is stable but close to chance. A single STA accuracy value from this data must therefore not be read as evidence that STA works or fails.
+No method is significantly better than chance, and STA does not differ significantly from the simple methods (exact McNemar test on the first run, smallest p = 0.052). The STA result is also unstable. The two runs were made on different computers and differ by 9 of about 7,800 fixations, for a reason we have not found yet, and the STA result under the second rule changed from 21 to 15. Moving the start of the time window by a tenth of a second changes it from 24 to 10 under the first rule. The median over 21 window positions is 19 of 36 under both rules. The time per cell is stable but close to chance. A single STA accuracy value from this data must therefore not be read as evidence that STA works or fails.
 
 An earlier run with a second snippet, Palindrome, also stayed near chance: 14 of the 26 readers who received a decision were classified correctly. We later dropped this snippet because its lines are too wide for the grid. Eraslan et al. (2020) reported an accuracy of about 60% for STA on a different task, autism detection on web pages.
 

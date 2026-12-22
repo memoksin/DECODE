@@ -1,82 +1,88 @@
-# DEC-108: STA, STA'sız basit yöntemlerden iyi mi?
+# DEC-108: Baseline, STA'sız basit sınıflandırıcılarla karşılaştırma
 
-Tarih: 22 Aralık 2026 (Mehmet, agent yardımıyla). İş Burcu'dan alındı; kod ve sonuçlar DEC-102 ve DEC-104 üstüne kurulu.
+Durum: **taslak** (22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı). Hakem sorusu: "STA basit bir yöntemden iyi mi?" Cevap bu veride: **hayır, ayrım yok; basit yöntemler de STA da şans düzeyinde.**
 
 ## Sonuç
 
-- **Hayır, bu veriyle gösterilemiyor.** Hiçbir yöntem 36 Developer'ı şanstan anlamlı biçimde iyi ayırmıyor; STA ile basit yöntemler arasında anlamlı fark yok (testler: [DEC-109](dec-109-istatistik.md)).
-- **STA sonucu kararsız.** Kod penceresinin başlangıcı 0,1 saniye kayınca doğru sayısı 24'ten 10'a inebiliyor. AOI başına süre yöntemi aynı kaydırmalarda 19–22 arasında kalıyor (DEC-109).
-- Bu yüzden DEC-102'deki 23/36 ve 21/36 tek başına bir bulgu gibi sunulmamalı.
+Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice), DEC-102 ile aynı leave-one-out düzeni. İki varyant: **A** (görsel dışı fixation atıldı) ve **B** (görselin en çok 100 px üstü üst satıra sayıldı); varyantların tanımı `docs/dec-104-converter.md` ve `docs/dec-102-leave-one-out.md`.
+
+| Yöntem | A: toplam doğru | B: toplam doğru |
+|---|---|---|
+| Çoğunluk sınıfı (hep experienced) | 19/36 (%52,8) | 19/36 (%52,8) |
+| Hücre başına bakış süresi payı | 17/36 (%47,2) | 21/36 (%58,3) |
+| İleri geçiş payı (doğrusal okuma) | 18/36 (%50,0) | 11/36 (%30,6) |
+| **STA + string matching (DEC-102)** | **23/36 (%63,9)** | **21/36 (%58,3)** |
+
+- **Hiçbir yöntem şans düzeyinden güvenle ayrılmıyor** (STA için p = 0,066 ve 0,203, DEC-102). STA'nın A'daki üstünlüğü baseline'lara göre 5–6 Developer; B'de bakış süresi payı ile STA aynı (21/36).
+- **Bu fark istatistik olarak sınanmadı.** Eşleştirilmiş test (McNemar) DEC-109'un işi; kişi bazlı tahminler bunun için yazıldı (aşağıda).
+- **İleri geçiş payının %30,6'sı hata değil, leave-one-out'un bilinen etkisi:** özellikte grup farkı yok (experienced %51,8, novice %51,0 A'da ve %51,7 B'de), bu yüzden bir Developer'ı çıkarınca kendi grubunun ortalaması ondan uzaklaşır ve sınıflandırıcı onu sistematik olarak diğer gruba atar. Yani %30,6 "ters ayırıyor" demek değil, "hiç sinyal yok" demek. Şans altı değerler bu yüzden yorumlanmaz.
+- Çoğunluk sınıfı experienced'ı hep bilir, novice'i hiç bilemez (19/19 ve 0/17); bu yüzden 52,8 bir taban, yöntem değil.
 
 ## Yöntem
 
-Veri, fixation (I-DT 3°, 100 ms), 3×3 grid, art arda aynı AOI'yi birleştirme ve leave-one-out düzeni DEC-102 ile aynı: Code A (LengthOfLast), 19 experienced, 17 novice. P09'un göz verisi yok.
+- Betik: `experiments/dec-108/baseline.py` (`--test` ile kendini sınar, stdlib). Girdi: DEC-104 converter'ın `Code_A_experienced.tsv` ve `Code_A_novice.tsv` dosyaları, DEC-102 ile aynı klasörler (`sta_drop`, `sta_snap100`).
+- **Yöntemler baseline sonuçlarına bakılmadan, çalıştırmadan önce seçildi** (üçünü de tabloya koyduk, iyi çıkanı seçmedik):
+  1. *Çoğunluk sınıfı:* eğitimdeki büyük grup.
+  2. *Hücre başına bakış süresi payı:* her Developer için 9 sayı (A–I hücrelerinde geçirilen sürenin toplama oranı). Sıra bilgisini kullanmaz. DEC-108 issue'sundaki "AOI başına toplam bakış süresi" önerisi.
+  3. *İleri geçiş payı:* iki farklı hücre arasındaki geçişlerin kaçı okuma sırasında (A, B, C, D … I) sonraki hücreye gidiyor. Tek sayı. Issue'daki "doğrusal okuma oranı" önerisinin 3×3 karşılığı; Busjahn vd. (2015) novice ve experienced'ın okuma doğrusallığının farklı olduğunu bildiriyor (`docs/dec-33-proposal-paper-summaries.md`). Aynı hücrede kalan fixation geçiş sayılmaz; hiç geçişi olmayan Developer 0,5 alır.
+- **Sınıflandırıcı:** iki özellik için de "eğitim grubunun ortalamasına daha yakın olan" grup (Öklid). Tek sayı için bu, iki grup ortalamasının tam ortasında bir eşik demek. **Hiçbir şey ayarlanmadı**, eşik yalnız eğitim verisinden çıkıyor (DEC-102'de tolerance'ın eğitimde seçilmesiyle aynı ilke). Eşitlik "kararsız" sayılır.
+- Leave-one-out: her Developer sırayla çıkarılır, kalan 35 ile sınıflandırıcı kurulur, çıkan Developer sınıflanır. STA ile aynı 36 kişi, aynı iki varyant, aynı `accuracy_row` biçimi.
+- **Kişi bazlı tahminler** (DEC-109 McNemar için): `baseline.py --predictions` ve `leave_one_out.py --predictions` aynı sütunlarla yazar: `code, method, developer, group, predicted`. Yerelde `experiments/dec-104/rec/out/pred_baseline_drop.csv`, `pred_baseline_snap100.csv`, `pred_sta_drop.csv`, `pred_sta_snap100.csv`.
+- Komutlar:
 
-İki basit yöntem, sonuçlara bakılmadan önce seçildi. Ayarlanacak parametreleri yok:
-
-| Yöntem | Ne ölçer | Karar |
-|---|---|---|
-| `dwell` | Her AOI'de geçen sürenin payı (9 sayı). Sırayı yok sayar | Ortalama profili daha yakın olan grup (mutlak farkların toplamı) |
-| `forward` | AOI geçişlerinin yüzde kaçı okuma yönünde (A → I) | Ortalaması daha yakın olan grup |
-
-Test edilen kişi her seferinde iki grubun ortalamasından ya da trending path'inden çıkarılır. Beraberlik `undecided` sayılır ve yanlış kabul edilir.
-
-STA, `experiments/dec-108/fast_sta.py` ile hesaplandı: DEC-63'teki adımların hızlı yazımı. Gerçek veride 18 eğitim grubunun hepsinde STA-DS (commit `8c3939e`) ile aynı trending path'i verdi. DEC-102'nin özgün koşucusu (`leave_one_out.py`) da aynı fixation'larla aynı STA sonucunu verdi: A 24/36, B 15/36.
-
-Komutlar:
-
+```powershell
+python experiments/dec-108/baseline.py experiments/dec-104/rec/out/sta_drop --predictions experiments/dec-104/rec/out/pred_baseline_drop.csv
+python experiments/dec-108/baseline.py experiments/dec-104/rec/out/sta_snap100 --predictions experiments/dec-104/rec/out/pred_baseline_snap100.csv
 ```
-python experiments/dec-108/fetch_windows.py
-python experiments/dec-104/batch_fixations.py --rec experiments/dec-108/rec --out experiments/dec-108/rec/out
-python experiments/dec-108/baseline.py experiments/dec-108/rec/out/fixations.csv
-```
-
-`fetch_windows.py`, OSF `4hjbd` kayıtlarının yalnız gereken kısmını indirir: toplam yaklaşık 220 MB (tam dosyalar yaklaşık 13 GB).
 
 ## Ölçümler
 
-Apple M4 Max, macOS 27.3, Python 3.12, numpy 1.26.4. 36 Developer, 7799 fixation.
+Kayıt: 22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı. Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0. Baseline'lar saniyeler sürer (STA'dan farklı, STA koşusu 10–15 dk).
 
-| Görselin üstündeki fixation'lar | Yöntem | Experienced | Novice | Toplam | Dengeli doğruluk | Kararsız |
-|---|---|---|---|---|---|---|
-| A: atıldı | STA | 17/19 | 7/17 | 24/36 (%66,7) | %65,3 | 0 |
-| A: atıldı | dwell | 10/19 | 9/17 | 19/36 (%52,8) | %52,8 | 0 |
-| A: atıldı | forward | 9/19 | 9/17 | 18/36 (%50,0) | %50,2 | 0 |
-| B: üst satıra sayıldı | STA | 11/19 | 4/17 | 15/36 (%41,7) | %40,7 | 0 |
-| B: üst satıra sayıldı | dwell | 10/19 | 11/17 | 21/36 (%58,3) | %58,7 | 0 |
-| B: üst satıra sayıldı | forward | 4/19 | 7/17 | 11/36 (%30,6) | %31,1 | 0 |
+**Varyant A (görsel dışı atıldı):**
 
-**DEC-102 ile fark.** Burcu'nun çalıştırmasında (21 Aralık, Windows, numpy 2.3.3) 7790 fixation ve STA için A 23/36, B 21/36 vardı. Burada 7799 fixation, A 24/36, B 15/36. Birleştirilmiş A dizilerinin uzunluğu aynı (1819 ve 1316). 9 fixation'lık farkın nedeni bulunmadı. Sonucun bu kadar küçük bir farkla değişmesi, STA'nın kararsızlığıyla uyumlu.
+| Yöntem | Experienced | Novice | Toplam | Kararsız |
+|---|---|---|---|---|
+| majority | 19/19 (%100,0) | 0/17 (%0,0) | 19/36 (%52,8) | 0 |
+| dwell_share | 9/19 (%47,4) | 8/17 (%47,1) | 17/36 (%47,2) | 0 |
+| forward_share | 9/19 (%47,4) | 9/17 (%52,9) | 18/36 (%50,0) | 0 |
+| STA (DEC-102) | 15/19 (%78,9) | 8/17 (%47,1) | 23/36 (%63,9) | 2 |
 
-**P24, P42 ve P60 çıkarılınca** (göz verisi güvenilmez görünen üç novice, DEC-104; 33 kişi):
+**Varyant B (üst satıra sayıldı, `--snap-top 100`):**
 
-| | STA | dwell | forward |
-|---|---|---|---|
-| A: atıldı | 18/33 | 14/33 | 15/33 |
-| B: üst satıra sayıldı | 8/33 | 16/33 | 7/33 |
+| Yöntem | Experienced | Novice | Toplam | Kararsız |
+|---|---|---|---|---|
+| majority | 19/19 (%100,0) | 0/17 (%0,0) | 19/36 (%52,8) | 0 |
+| dwell_share | 9/19 (%47,4) | 12/17 (%70,6) | 21/36 (%58,3) | 0 |
+| forward_share | 4/19 (%21,1) | 7/17 (%41,2) | 11/36 (%30,6) | 0 |
+| STA (DEC-102) | 11/19 (%57,9) | 10/17 (%58,8) | 21/36 (%58,3) | 2 |
 
-**STA-DS'te bulunan davranış.** Araç, "önemli" işaretini kişi sayısının tutulduğu alana yazıyor ve `== True` ile kontrol ediyor. Python'da `1 == True` olduğu için, yalnız bir kişinin yaptığı ziyaret de hep önemli sayılıyor. Makaledeki kural bu değil gibi görünüyor; Şükrü Hoca'ya sorulmalı. Bu kural kapatılınca A 23/36, B 18/36 (tek seferlik deneme, betiği repoda yok). Sonucu kurtarmıyor. `fast_sta.py` araçla aynı kalmak için davranışı koruyor.
+**Özellik ortalamaları** (Developer ortalamasının grup ortalaması; tanımlayıcı):
+
+| | experienced A | novice A | experienced B | novice B |
+|---|---|---|---|---|
+| İleri geçiş payı | 0,518 | 0,510 | 0,518 | 0,517 |
+| Bakış süresi payı, hücre A | 0,241 | 0,305 | 0,235 | 0,285 |
+| Bakış süresi payı, hücre B | 0,325 | 0,332 | 0,341 | 0,370 |
+
+Bakış süresi paylarında novice en üst-sol hücrede (A) biraz daha çok, D ve E hücrelerinde biraz daha az zaman geçiriyor (A varyantında A hücresi 0,305 ve 0,241; E hücresi 0,072 ve 0,128); fark küçük. İleri geçiş payında grup farkı yok.
 
 ## Sınırlamalar
 
-- Tek kod, 36 kişi; bir kişi yaklaşık 2,8 puan.
-- Göz izleyici verisi. Webcam ile kod okuma burada denenmedi.
-- Fixation yöntemi, grid ve 100 px kuralı DEC-104'ten alındı; başka ayar denenmedi.
-- Makineye bağlı olmamalı: rastgelelik yok. Windows'taki fixation sayısı farkı açıklanmadı.
+- Tek kod (Code A), 36 Developer; 1–2 Developer'lık farklar yorumlanamaz. Hiçbir fark sınanmadı (DEC-109).
+- Baseline'lar 3×3 AOI bilgisini kullanıyor (STA ile aynı bilgi, adil karşılaştırma için). Piksel koordinatı ya da satır numarası kullanan bir yöntem daha iyi olabilir; denenmedi.
+- Aynı üst-kenar belirsizliği burada da var: A ve B ayrı raporlandı, hangisi doğru ekip kararı bekliyor (`docs/dec-104-converter.md`). `dwell_share` ile `forward_share` varyanta çok duyarlı (örneğin `dwell_share` 17/36 → 21/36); bu da sonucun fixation işleme seçimine bağlı olduğunu gösteriyor.
+- Nearest-mean sınıflandırıcı (özellikle bakış süresinde, 9 boyut ve 35 örnek) basit tutuldu; ayarlanmış bir sınıflandırıcı (ör. lojistik regresyon) farklı çıkabilir. Eraslan vd. (2020) STA yanında lojistik regresyonu da raporlamış (`docs/dec-68-string-matching.md`).
+- Leave-one-out'ta grup farkı olmayan bir özellik şans altı (%30,6) doğruluk verebilir (yukarıdaki açıklama).
+- QC'de işaretli 19 Developer dahil; kalibrasyon kayması düzeltilmedi.
+- Makine: Windows, saniyeler süren hesap; sonuçlar makineye bağlı değil (aynı girdi, deterministik).
 
 ## Todo
 
-- [ ] STA neden küçük zaman farklarına bu kadar duyarlı? (ör. ziyaretleri süreye göre numaralama)
-- [ ] STA-DS'teki `== True` davranışını Şükrü Hoca'ya sor.
-- [ ] Code B (InsertSort) ile tekrar.
+- [ ] DEC-109: McNemar (STA ve baseline eşleştirmesi) ve şans düzeyi için binom / permütasyon testi; girdi `pred_*.csv`.
+- [ ] Ekip kararı: üst kenar (A mı B mi), sonuçlar buna göre tek varyanta indirilsin.
+- [ ] İstenirse ayarlanmış baseline (lojistik regresyon) ve satır numarasıyla özellik.
 
 ## SRS için cümle
 
-> STA is compared with two simple methods that use the same fixations and the same leave-one-out split: the share of viewing time per grid cell and the share of forward moves in reading order.
-
-## Kaynaklar
-
-1. Eraslan, S. (2025). *STA: Scanpath trend analysis* [Computer software]. GitHub. https://github.com/SukruEraslan/sta (commit 8c3939e, 21 Oct 2025)
-2. Peitek, N., et al. (2022). *Raw data* [Data set]. OSF. https://osf.io/4hjbd
-3. Myers, G. (1999). A fast bit-vector algorithm for approximate string matching based on dynamic programming. *Journal of the ACM, 46*(3), 395–415. https://doi.org/10.1145/316542.316550
-4. Hyyrö, H. (2003). *A bit-vector algorithm for computing Levenshtein and Damerau edit distances*. Nordic Journal of Computing, 10(1), 29–39.
+> As a reference, we compared STA with string matching against majority-class prediction and two simple features (share of fixation time per cell, share of forward moves in reading order) under the same leave-one-out test on 36 Developers; none of the methods separated novice from experienced Developers significantly better than chance.

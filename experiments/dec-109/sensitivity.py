@@ -1,6 +1,6 @@
-"""DEC-109: how much does the DEC-108 accuracy change when the start of the code window moves a little?
+"""DEC-109: how much does the accuracy change when the start of the code window moves a little?
 
-  sensitivity.py [--rec ../dec-108/rec]
+  sensitivity.py [--rec rec]
   sensitivity.py --test                          self-check (numpy only)
 
 The moment the code appeared is known only to a fraction of a second: the DEC-104 windows and the event
@@ -17,12 +17,12 @@ from statistics import median
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-108", "dec-104")]
+sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-104",)]
 
-import baseline
 import batch_fixations as batch
 import compare_fixation_methods as methods
 import extract_fixations
+import permutation
 import psychopy_log
 
 SNIPPET = "LengthOfLast"
@@ -62,24 +62,24 @@ def shifted_fixations(recordings: list[dict], shift_s: float) -> list[dict]:
     for recording in recordings:
         first_ms = 1000 * (MARGIN_S + shift_s)
         window = cut(recording["samples"], first_ms, first_ms + 1000 * recording["length_s"])
-        fixations = methods.idt_fixations(window, batch.DISPERSION_DEG, baseline.IMAGE_SIZE)
-        rows += batch.fixation_rows(fixations, recording["developer"], baseline.CODE_NAME, recording["group"])
+        fixations = methods.idt_fixations(window, batch.DISPERSION_DEG, permutation.IMAGE_SIZE)
+        rows += batch.fixation_rows(fixations, recording["developer"], permutation.CODE_NAME, recording["group"])
     return rows
 
 
 def run(rec: Path) -> None:
     """Print the correct answers per shift, then the range of every method."""
     recordings = load_recordings(rec)
-    columns = [(variant, method) for variant in baseline.VARIANTS for method in baseline.METHODS]
+    columns = [(variant, method) for variant in permutation.VARIANTS for method in permutation.METHODS]
     print("| Shift (s) | " + " | ".join(f"{variant}, {method}" for variant, method in columns) + " |")
     print("|---|" + "---|" * len(columns))
     totals = {column: [] for column in columns}
     for shift in SHIFTS_S:
         fixations = shifted_fixations(recordings, shift)
-        for variant, snap_top in baseline.VARIANTS.items():
-            groups = baseline.load_groups(fixations, snap_top, set())
-            for method, predict in baseline.METHODS.items():
-                totals[variant, method].append(baseline.score(groups, predict(groups))["total"])
+        for variant, snap_top in permutation.VARIANTS.items():
+            groups = permutation.load_groups(fixations, snap_top)
+            for method, classify in permutation.METHODS.items():
+                totals[variant, method].append(permutation.count_correct(classify(groups)))
         print(f"| {shift:+.2f} | " + " | ".join(str(totals[column][-1]) for column in columns) + " |", flush=True)
     for (variant, method), values in totals.items():
         print(f"{variant}, {method}: lowest {min(values)}, median {median(values)}, highest {max(values)}")
@@ -100,7 +100,7 @@ def self_test() -> None:
 def main() -> None:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--rec", type=Path, default=HERE.parent / "dec-108" / "rec")
+    parser.add_argument("--rec", type=Path, default=HERE / "rec")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if args.test:

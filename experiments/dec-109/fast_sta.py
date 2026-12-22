@@ -1,4 +1,4 @@
-"""DEC-108: the STA trending path of DEC-63, rewritten so thousands of leave-one-out runs are possible.
+"""DEC-109: the STA trending path of DEC-63, rewritten so thousands of leave-one-out runs are possible.
 
   fast_sta.py <fixations.csv> --sta <sta-ds-custom-participantbased.py>   compare with STA-DS on real data
   fast_sta.py --test                                                      self-check (stdlib only)
@@ -138,22 +138,20 @@ def best_path(readers: list[Numbered], sequences: list[str]) -> str:
 
 def compare_with_reference(fixations_path: Path, sta_script: Path) -> None:
     """Build paths with STA-DS and with this file on several training sets and stop at any difference."""
-    import baseline
     import convert
     import leave_one_out
+    import permutation
 
     fixations = convert.read_fixations(fixations_path)
     checked = 0
-    for snap_top in baseline.VARIANTS.values():
-        for members in baseline.load_groups(fixations, snap_top, set()).values():
+    for snap_top in permutation.VARIANTS.values():
+        for members in permutation.load_groups(fixations, snap_top).values():
             for left_out in [None, *list(members)[::6]]:
-                training = {name: visits for name, visits in members.items() if name != left_out}
-                rows = {}
-                for name, visits in training.items():
-                    header, *rows[name] = convert.sta_lines([(name, duration, aoi) for duration, aoi in visits])
+                rows = {name: lines for name, lines in members.items() if name != left_out}
+                header = convert.sta_lines([])[0]
                 expected = leave_one_out.sta_path_builder(sta_script, header)(rows)
-                readers = [number_visits(visits) for visits in training.values()]
-                found = best_path(readers, [sequence_of(visits) for visits in training.values()])
+                training = [permutation.visits_of(lines) for lines in rows.values()]
+                found = best_path([number_visits(visits) for visits in training], list(map(sequence_of, training)))
                 if found != expected:
                     raise SystemExit(f"different path without {left_out}: {found} instead of {expected}")
                 checked += 1
