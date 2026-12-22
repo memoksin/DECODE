@@ -4,8 +4,9 @@ Kayıt: 15 Aralık 2026, Sude (agent yardımıyla). DEC-87'nin devamı; amaç pa
 
 ## Sonuç
 
-- **Code C: `ArrayAverage`** — 593×310 px, 21 dolu satır. Atlamadan okuyan: 17 experienced / 17 novice.
-- **Code D: `DumpSorting`** — 736×735 px, 44 dolu satır. Atlamadan okuyan: 18 experienced / 16 novice.
+- **Code C: `ArrayAverage`** — 593×310 px, 21 dolu satır. Atlamadan okuyan: 17 experienced / 17 novice. Göz verisi olan: 17 / 16.
+- **Code D: `DumpSorting`** — 736×735 px, 44 dolu satır. Atlamadan okuyan: 18 experienced / 16 novice. Göz verisi olan: 18 / 15.
+- Göz verisi sayıları (22 Aralık 2026 eklendi): P09'un (novice) göz verisi dosyası yok (DEC-104), C ve D'yi okumuş; `code_participants.csv`'de `has_gaze = no`. Ayrıntı: `docs/dec-87-kod-secimi.md`.
 - İkisi de grup başına 8 kişi sınırının çok üstünde ve 3×3 hücresi webcam hatasına yetecek büyüklükte (yarım hücre 2,4°).
 - Sıralamada aradaki iki kod elendi:
   - `Palindrome` (18/18): yarım hücre 1,4° (DEC-87'de Code B'den çıkarıldı).
@@ -54,10 +55,10 @@ Kayıt: 15 Aralık 2026, Sude (agent yardımıyla). DEC-87'nin devamı; amaç pa
 
 ## SRS için cümle
 
-> To check that the result does not depend on a single snippet, we added two more snippets from the same ranking, ArrayAverage (17/17) and DumpSorting (18/16), skipping snippets whose 3×3 cells would be smaller than twice the webcam gaze error on the Developer's screen (Palindrome and Power).
+> To check that the result does not depend on a single snippet, we added two more snippets from the same ranking, ArrayAverage (17/17) and DumpSorting (18/16; with eye-tracking data 17/16 and 18/15), skipping snippets whose 3×3 cells would be smaller than twice the webcam gaze error on the Developer's screen (Palindrome and Power).
 
 ## Kaynaklar
 
-1. Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of ESEC/FSE 2022*. ACM. https://doi.org/10.1145/3540250.3549084
+1. Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of the 30th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE '22)* (pp. 120–131). ACM. https://doi.org/10.1145/3540250.3549084
 2. Peitek, N., et al. (2022). *NoviceVsExpert* [Replication package]. GitHub. https://github.com/brains-on-code/NoviceVsExpert (commit 4e99950, 2 Mar 2026). CC BY-SA 4.0
 3. Peitek, N., et al. (2022). *Raw data* [Data set]. OSF. https://osf.io/4hjbd (indirme: 7 Aralık 2026)

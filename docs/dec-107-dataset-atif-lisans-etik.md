@@ -1,6 +1,6 @@
 # DEC-107 — Dataset atıf, lisans ve etik notu
 
-Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıfta doğrulanmamış konferans adı kaldırıldı, kişisel veri satırı eklendi. Paper ve final rapor için. Hukuki görüş değildir; lisans metinlerinin okunmasına dayanır.
+Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıfta doğrulanmamış konferans adı kaldırıldı, kişisel veri satırı eklendi; 22 Aralık: makale künyesinin tam konferans adı ve sayfaları eklendi (Mehmet Crossref'te doğruladı, DEC-93 yorumu). Paper ve final rapor için. Hukuki görüş değildir; lisans metinlerinin okunmasına dayanır.
 
 ## Sonuç
 
@@ -13,7 +13,7 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 
 ## Atıf (APA)
 
-1. Makale: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of ESEC/FSE '22*. ACM. https://doi.org/10.1145/3540250.3549084 (konferansın tam adı ve sayfa numaraları doğrulanmadı; rapora geçmeden ACM DL kaydından alınmalı)
+1. Makale: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). Correlates of programmer efficacy and their link to experience: A combined EEG and eye-tracking study. In *Proceedings of the 30th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE '22)* (pp. 120–131). ACM. https://doi.org/10.1145/3540250.3549084 (tam ad ve sayfalar: Mehmet, Crossref, 22 Aralık 2026)
 2. Veri: Peitek, N., Bergum, A., Mucke, J., Nadig, M., Rekrut, M., Parnin, C., Siegmund, J., & Apel, S. (2023). *Correlates of programmer efficacy and their link to experience* [Data set]. OSF. https://doi.org/10.17605/OSF.IO/4HJBD
 3. Replication package: Peitek, N., Bergum, A., Rekrut, M., Mucke, J., Nadig, M., Parnin, C., Siegmund, J., & Apel, S. (2022). *NoviceVsExpert* (Version 1.0.0) [Computer software]. GitHub. https://github.com/brains-on-code/NoviceVsExpert
 
@@ -34,7 +34,7 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 ## Sınırlamalar
 
 - Makinelerden bağımsız; lisanslar ve sürümler kontrol tarihindeki durumdur (OSF ve GitHub sonradan değişebilir).
-- Makale atfında konferansın uzun adı ve sayfa numaraları doğrulanmadı (DOI ve kısaltma doğrulandı).
+- Makale atfının tam konferans adı ve sayfaları Crossref'ten (Mehmet, 22 Aralık); ACM DL sayfası bu ortamdan açılamadı.
 - Etik/onay cümlesi Participants bölümünde yok; makalenin geri kalanı taranmadı.
 - OSF API'deki telif sahibi alanı boş (`copyright_holders: [""]`, yıl 2022); atıf yazarlar üzerinden yapılır.
 - Hukuki değerlendirme değildir; şüphede danışmana sorulmalı.
@@ -43,7 +43,7 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 
 - [x] Participants bölümü okundu (21 Aralık): onay/etik kurul cümlesi yok.
 - [ ] Makalenin geri kalanında (Threats to Validity, Acknowledgments) onay/etik kurul cümlesi var mı?
-- [ ] Makale atfının tam konferans adı ve sayfa numaraları (ACM DL).
+- [x] Makale atfının tam konferans adı ve sayfa numaraları (Crossref, Mehmet, 22 Aralık): s. 120–131.
 - [ ] DEC-88: demo kayıtları için yazılı katılımcı onay metni (video, saklama süresi, silme).
 - [ ] Türetilmiş dosyalar repoya girerse (DEC-104) yanına atıf + lisans notu (`README.md`) ekle.
 

@@ -197,7 +197,7 @@ EDGES = [
     (
         "ds",
         "p7",
-        "Labelled\nScanpaths",
+        "Raw\nGaze Data",
         [(left("ds"), mid_y("ds", 15)), (right("p7"), mid_y("p7", 15))],
         0.5,
         (25, -26),
