@@ -1,6 +1,6 @@
 """Builds the four SRS UI mockups as HTML and renders them to ../ui-*.png.
 
-Run: python -I build.py   (Windows only: needs Microsoft Edge or Chrome at the paths below;
+Run: python -I build.py   (needs Microsoft Edge or Chrome at one of the paths below;
 the page loads Google Fonts, so rendering needs network)
 """
 
@@ -15,6 +15,7 @@ OUT = HERE.parent
 BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ]
 
 ICON = {
@@ -127,9 +128,15 @@ UI3 = page(
   <pre>"""
     + code_html
     + """</pre>
-  <div class="aoi" style="top:56px;height:44px"><em>Block 1</em></div>
-  <div class="aoi" style="top:104px;height:140px"><em>Block 2</em></div>
-  <div class="aoi" style="top:248px;height:44px"><em>Block 3</em></div>
+  <div class="aoi" style="top:56px;left:44px"><em>A</em></div>
+  <div class="aoi" style="top:56px;left:166px"><em>B</em></div>
+  <div class="aoi" style="top:56px;left:288px"><em>C</em></div>
+  <div class="aoi" style="top:136px;left:44px"><em>D</em></div>
+  <div class="aoi" style="top:136px;left:166px"><em>E</em></div>
+  <div class="aoi" style="top:136px;left:288px"><em>F</em></div>
+  <div class="aoi" style="top:216px;left:44px"><em>G</em></div>
+  <div class="aoi" style="top:216px;left:166px"><em>H</em></div>
+  <div class="aoi" style="top:216px;left:288px"><em>I</em></div>
   <div class="cam-mini" style="top:56px">"""
     + avatar()
     + """<span class="tag">Candidate 1</span></div>
@@ -194,7 +201,7 @@ SCREENS = {
 
 
 def main():
-    """Render every screen to HTML, then to a PNG with headless Edge/Chrome (Windows paths only)."""
+    """Render every screen to HTML, then to a PNG with headless Edge/Chrome (browser paths above)."""
     browser = next((path for path in BROWSERS if os.path.exists(path)), None)
     if not browser:
         sys.exit("Edge or Chrome not found")
