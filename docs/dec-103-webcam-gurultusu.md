@@ -46,6 +46,10 @@ DEC-102 `leave_one_out` test kişisini çıkardı. `sta_path_builder` kalan kiml
 
 Sıfır hatada tek tekrar A için 34/37 karar, 21 doğru. B için 26/36 karar, 14 doğru. DEC-102 `sequence_of` ardışık aynı AOI’leri koruyor. DEC-115 içindeki STA-DS `getStringSequences` bunları birleştiriyor. Sentetik örnekte novice yolu ABC ve experienced yolu AAB iken AABC iki yola da %75 benziyor. Birleştirmeden sonra ABC için oranlar %100 ve %33,33. Bu fark tek başına gerçek sonuçlardaki değişimin nedeni olarak yorumlanamaz.
 
+### 19 Aralık 2026 • Tekrar
+
+Codex aynı yerel ortamda team_noise.py girişinden DEC-102 betiğini tekrar çalıştırdı. İki kod × dört seviye için sekiz karışıklık matrisi ve tabloda iki basamakla gösterilen oranlar eşleşti. Bu sonuçlar aynı referans göz izleme verisi ve aynı tohumla tekrarlanabilirliği gösteriyor.
+
 ## Sınırlamalar
 
 Tekrarlar yeni kişiler değildir. Hata ölçeği pilot hedeflerinden yaklaşık aktarıldı. Gerçek kayma, baş hareketi, fiksasyon kaybı ve zamansal bağımlılık modellenmedi. Donanım işlem süresini etkiler, yapay hata ölçeği ekran geometrisine bağlıdır. B bu dalın tarihsel Palindrome verisidir. InsertSort’a genellenemez.
