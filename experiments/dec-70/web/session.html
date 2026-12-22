@@ -14,7 +14,9 @@
   after Accept. Every time in the session JSON is in ms since the recorder was started.
   The gaze error is not known here: analyze_session.py measures it later on the check points.
 
-  Served by MiroTalk (app/src/Server.js) at /decode/dec-70/session.html, so all frames share one origin.
+  Two ways to run it:
+    - served by MiroTalk (app/src/Server.js) at /decode/dec-70/session.html: records in the room and uploads
+    - as the single file made by build_standalone.py: no server, the Developer downloads one ZIP
   URL options:  ?room=NAME   ?name=NAME   ?read=SECONDS (longest reading time)
 -->
 <style>
@@ -26,6 +28,10 @@
   .screen, #consent, #code { z-index: 1; }
   .screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
   [hidden] { display: none !important; }
+  #info form { display: flex; gap: 12px; align-items: end; }
+  #info label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  #info input, #info select { font: inherit; padding: 8px; width: 140px; }
+  #preview { width: 480px; max-height: 40vh; background: #111827; border-radius: 8px; transform: scaleX(-1); }
   #message { max-width: 640px; text-align: center; font-size: 20px; line-height: 1.5; white-space: pre-line;
     overflow-wrap: anywhere; }
   button { font: inherit; font-weight: 600; color: #fff; background: #2563eb; border: 0; border-radius: 8px;
@@ -38,8 +44,21 @@
 </style>
 </head>
 <body>
-<iframe id="consent" src="../dec-90/consent.html" title="Consent"></iframe>
-<div class="screen" id="info" hidden><p id="message" role="status"></p><button id="next" type="button" hidden></button></div>
+<iframe id="consent" title="Consent"></iframe>
+<div class="screen" id="info" hidden>
+  <video id="preview" autoplay muted playsinline hidden></video>
+  <p id="message" role="status"></p>
+  <form id="start" hidden>
+    <label>Name or initials<input name="name" required maxlength="40"></label>
+    <label>Distance (cm)<input name="distance_cm" type="number" min="30" max="120" value="60" required></label>
+    <label>Glasses<select name="glasses" required><option value="">choose</option><option>none</option>
+      <option>glasses</option><option>contact lenses</option></select></label>
+    <label>Light<select name="light" required><option value="">choose</option><option>room light</option>
+      <option>daylight</option><option>dim</option></select></label>
+    <button>Start</button>
+  </form>
+  <button id="download" type="button" hidden></button>
+</div>
 <div class="screen" id="points" hidden><div id="dot"></div></div>
 <button id="done" type="button" hidden>I have finished reading</button>
 
@@ -62,18 +81,27 @@
   const byId = (id) => document.getElementById(id);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  let roomClient = null;  // MiroTalk's RoomClient inside the room frame
+  // Page name -> HTML, filled by build_standalone.py. Null when the pages come from the server.
+  const embeddedPages = JSON.parse(document.getElementById("embedded")?.textContent || "null");
+  const PAGE_URLS = { consent: "../dec-90/consent.html", code: "../dec-83/code-view.html?code=A" };
+
+  let cameraStream = null;
+  let recorder = null;
   let recorderStart = 0;
   let interruption = null;  // why the session cannot be used; set once
   let measuring = false;
 
   const recordingTime = () => Number((performance.now() - recorderStart).toFixed(1));
 
-  function showMessage(text, buttonText) {
+  function showMessage(text) {
     byId("message").textContent = text;
-    byId("next").textContent = buttonText || "";
-    byId("next").hidden = !buttonText;
     byId("info").hidden = false;
+  }
+
+  /** Loads a page into a frame: from this file when embedded (same origin, also on file://), else from the server. */
+  function loadPage(frame, name) {
+    if (embeddedPages) frame.srcdoc = embeddedPages[name];
+    else frame.src = PAGE_URLS[name];
   }
 
   function interrupt(reason) {
@@ -84,43 +112,172 @@
     if (interruption) throw new Error(interruption);
   }
 
-  /** Loads the MiroTalk room and returns its client once the camera stream is live. */
-  async function openRoom() {
-    const query = new URLSearchParams({ room: roomName, name: developerName, audio: 0, video: 1, screen: 0, notify: 0 });
-    const frame = document.createElement("iframe");
-    frame.id = "room";
-    frame.title = "Meeting room";
-    // MiroTalk opens the microphone even with audio=0. The consent text covers the webcam only, so block it here.
-    frame.allow = "camera; microphone 'none'; autoplay";
-    frame.src = "/join?" + query;
-    document.body.prepend(frame);
-    const deadline = performance.now() + ROOM_TIMEOUT_MS;
-    while (performance.now() < deadline) {
-      await wait(250);
-      // `rc` is a top-level `let` in MiroTalk's Room.js, so it is not a property of the frame's window.
-      const client = frame.contentWindow.eval("typeof rc === 'undefined' ? null : rc");
-      const track = client?.localVideoStream?.getVideoTracks()[0];
-      if (track?.readyState === "live" && client.recording) return client;
+  /** Recording in the MiroTalk room, uploaded while it runs (DEC-82). */
+  const roomRecording = {
+    client: null,  // MiroTalk's RoomClient inside the room frame
+
+    /** Loads the room, which opens the camera, and returns the live camera stream. */
+    async openCamera() {
+      const query = new URLSearchParams({ room: roomName, name: developerName, audio: 0, video: 1, screen: 0, notify: 0 });
+      const frame = document.createElement("iframe");
+      frame.id = "room";
+      frame.title = "Meeting room";
+      // MiroTalk opens the microphone even with audio=0. The consent text covers the webcam only, so block it here.
+      frame.allow = "camera; microphone 'none'; autoplay";
+      frame.src = "/join?" + query;
+      document.body.prepend(frame);
+      const deadline = performance.now() + ROOM_TIMEOUT_MS;
+      while (performance.now() < deadline) {
+        await wait(250);
+        // `rc` is a top-level `let` in MiroTalk's Room.js, so it is not a property of the frame's window.
+        const client = frame.contentWindow.eval("typeof rc === 'undefined' ? null : rc");
+        const track = client?.localVideoStream?.getVideoTracks()[0];
+        if (track?.readyState === "live" && client.recording) {
+          this.client = client;
+          return client.localVideoStream;
+        }
+      }
+      frame.remove();  // closes the camera if it did open
+      throw new Error("The room did not deliver a camera stream");
+    },
+
+    /** Starts MiroTalk's recorder, video only. startRecording() would add the sound of the room. */
+    startRecorder() {
+      this.client.recording.recSyncServerRecording = true;
+      this.client.startMobileRecording({ mimeType: this.client.getSupportedMimeTypes()[0] }, []);
+      return this.client.mediaRecorder;
+    },
+
+    /** Resolves when the last chunk is on the server. */
+    async stopRecorder() {
+      const saved = this.client._recordingSave.promise;
+      this.client.stopRecording();
+      await saved;
+    },
+
+    async save(session) {
+      const { recServerFileName: fileName, recUploadToken: token } = this.client;
+      const response = await fetch("/recSession?" + new URLSearchParams({ fileName }), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(session),
+      });
+      if (!response.ok) throw new Error("The session data was not saved: " + (await response.text()));
+      showMessage("Finished. Thank you.\n\nRecording: " + fileName);
+    },
+
+    /** Leaves the room, which closes the camera. */
+    closeCamera() { byId("room")?.remove(); },
+  };
+
+  /** Recording without a server: kept in this page and downloaded as one ZIP. */
+  const localRecording = {
+    chunks: [],
+
+    async openCamera() {
+      return navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+      });
+    },
+
+    startRecorder() {
+      const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("Use a current Chrome or Edge.");
+      const localRecorder = new MediaRecorder(cameraStream, { mimeType, videoBitsPerSecond: 8_000_000 });
+      localRecorder.addEventListener("dataavailable", (event) => this.chunks.push(event.data));
+      localRecorder.start(1000);
+      return localRecorder;
+    },
+
+    async stopRecorder() {
+      const stopped = new Promise((resolve) => recorder.addEventListener("stop", resolve, { once: true }));
+      recorder.stop();
+      await stopped;
+    },
+
+    /** Offers one ZIP: with two downloads Chrome blocked the second one (DEC-115). */
+    async save(session) {
+      const video = new Blob(this.chunks, { type: "video/webm" });
+      if (!video.size) throw new Error("The video is empty.");
+      const name = "decode-" + session.created.slice(0, 19).replace(/[:.]/g, "-");
+      const zip = await recordingZip(name, video, { ...session, session_id: name, recording: name + ".webm" });
+      const url = URL.createObjectURL(zip);
+      const button = byId("download");
+      button.textContent = `Download the recording (ZIP, ${(zip.size / 1e6).toFixed(1)} MB)`;
+      button.hidden = false;
+      button.onclick = () => Object.assign(document.createElement("a"), { href: url, download: name + ".zip" }).click();
+      addEventListener("beforeunload", (event) => event.preventDefault());  // closing the page loses the recording
+      showMessage("Finished. Thank you.\nDownload the ZIP and send it to Mehmet without opening it.\n" +
+        "Keep this page open until the file is on your computer. You can press the button again.");
+    },
+
+    closeCamera() { cameraStream?.getTracks().forEach((track) => track.stop()); },
+  };
+
+  const recording = embeddedPages ? localRecording : roomRecording;
+
+  /** Reads the video in chunks, so a long recording needs no second full-size buffer. */
+  async function crc32(blob) {
+    const table = Uint32Array.from({ length: 256 }, (_, value) => {
+      for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+      return value;
+    });
+    let crc = 0xffffffff;
+    const reader = blob.stream().getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return (crc ^ 0xffffffff) >>> 0;
+      for (const byte of value) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8);
     }
-    frame.remove();  // closes the camera if it did open
-    throw new Error("The room did not deliver a camera stream");
   }
 
-  /** Starts MiroTalk's recorder with server upload, video only: the consent text covers no sound. */
-  async function startRoomRecording() {
-    roomClient = await openRoom();
-    roomClient.recording.recSyncServerRecording = true;
-    // startRecording() would add the sound of the room, so its video part is called directly.
+  /** ZIP without compression (WebM already is), copied from the DEC-39 pilot page, which must stay one file. */
+  async function recordingZip(name, video, session) {
+    const files = [];
+    const directory = [];
+    let offset = 0;
+    let directorySize = 0;
+    for (const [extension, blob] of [["webm", video], ["json", new Blob([JSON.stringify(session, null, 2)])]]) {
+      const filename = new TextEncoder().encode(name + "." + extension);
+      const header = new DataView(new ArrayBuffer(30));
+      header.setUint32(0, 0x04034b50, true);
+      header.setUint16(4, 20, true);
+      header.setUint16(12, 33, true);  // earliest DOS date, 1980-01-01
+      header.setUint32(14, await crc32(blob), true);
+      header.setUint32(18, blob.size, true);
+      header.setUint32(22, blob.size, true);
+      header.setUint16(26, filename.length, true);
+      files.push(header, filename, blob);
+
+      const entry = new DataView(new ArrayBuffer(46));
+      entry.setUint32(0, 0x02014b50, true);
+      entry.setUint16(4, 20, true);
+      new Uint8Array(entry.buffer, 6).set(new Uint8Array(header.buffer, 4));
+      entry.setUint32(42, offset, true);
+      directory.push(entry, filename);
+      directorySize += entry.byteLength + filename.length;
+      offset += header.byteLength + filename.length + blob.size;
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, 2, true);
+    end.setUint16(10, 2, true);
+    end.setUint32(12, directorySize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...files, ...directory, end], { type: "application/zip" });
+  }
+
+  async function startRecording() {
     recorderStart = performance.now();
-    roomClient.startMobileRecording({ mimeType: roomClient.getSupportedMimeTypes()[0] }, []);
-    const recorder = roomClient.mediaRecorder;
+    recorder = recording.startRecorder();
     if (!recorder) throw new Error("The recorder did not start");
     await new Promise((resolve, reject) => {
       recorder.addEventListener("start", resolve);
       recorder.addEventListener("error", reject);
     });
     recorder.addEventListener("stop", () => interrupt("The recording stopped."));
-    roomClient.localVideoStream.getVideoTracks()[0].addEventListener("ended", () => interrupt("The camera stopped."));
+    cameraStream.getVideoTracks()[0].addEventListener("ended", () => interrupt("The camera stopped."));
   }
 
   /** Shows one point and returns its event, in the format of the DEC-39 pilot JSON. */
@@ -149,7 +306,7 @@
     const frame = document.createElement("iframe");
     frame.id = "code";
     frame.title = "Code to read";
-    frame.src = "../dec-83/code-view.html?code=A";  // the reference data covers Code A only
+    loadPage(frame, "code");  // Code A: the reference data covers no other snippet
     frame.style.visibility = "hidden";
     const loaded = new Promise((resolve) => frame.addEventListener("load", resolve));
     document.body.append(frame);
@@ -160,7 +317,8 @@
   /** Shows the code until the Developer finishes or time is up; returns when and where it was shown. */
   async function readCode(frame) {
     frame.style.visibility = "visible";
-    byId("done").hidden = false;
+    // Without a server the whole time is used: a short reading cannot be compared (docs/dec-70-video-demosu.md).
+    byId("done").hidden = Boolean(embeddedPages);
     await new Promise(requestAnimationFrame);
     const onset = recordingTime();
     const finished = new Promise((resolve) => byId("done").addEventListener("click", resolve, { once: true }));
@@ -190,9 +348,8 @@
     const codeFrame = await loadCode();
     await wait(600);  // full-screen layout
     const viewport = { width: innerWidth, height: innerHeight };
+    await startRecording();
     measuring = true;
-    if (roomClient.mediaRecorder?.state !== "recording") interrupt("The recording stopped.");
-    stopIfInterrupted();
     const grid = CALIBRATION_FRACTIONS.flatMap((y) => CALIBRATION_FRACTIONS.map((x) => [x, y]));
     const calibration = await showPoints("calib", 1, grid);
     const checksBefore = await showPoints("eval", 1, CHECK_POINTS);
@@ -202,72 +359,69 @@
     return { viewport, events: [...calibration, ...checksBefore, ...checksAfter], code };
   }
 
-  /** Stops the recorder, waits until MiroTalk has uploaded the last chunk, and returns when it stopped. */
-  async function finishRecording() {
-    const saved = roomClient._recordingSave.promise;
-    const stopped = recordingTime();
-    roomClient.stopRecording();
-    await saved;
-    return stopped;
-  }
-
-  async function uploadSession(session) {
-    const response = await fetch("/recSession?" + new URLSearchParams({ fileName: roomClient.recServerFileName }), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + roomClient.recUploadToken },
-      body: JSON.stringify(session),
-    });
-    if (!response.ok) throw new Error("The session data was not saved: " + (await response.text()));
-  }
-
-  async function runSession(consentAnsweredAt) {
+  async function runSession(consentAnsweredAt, person) {
     try {
-      const camera = roomClient.localVideoStream.getVideoTracks()[0];
+      const camera = cameraStream.getVideoTracks()[0];
       const measured = await measure();
-      showMessage("Uploading the recording…");
-      const recordingStopped = await finishRecording();
-      await uploadSession({
+      showMessage("Saving the recording…");
+      const recordingStopped = recordingTime();
+      await recording.stopRecorder();
+      await recording.save({
         issue: "DEC-70",
         version: 1,
         created: new Date().toISOString(),
+        person,
         consent: { answer: "accepted", answered_at: consentAnsweredAt },
         clock: "ms since MediaRecorder.start() was called",
         recording_stopped_ms: recordingStopped,  // ties this clock to the last video frame (analyze_session.py)
         camera: { label: camera.label, settings: camera.getSettings() },
         browser: navigator.userAgent,
+        hardware_concurrency: navigator.hardwareConcurrency,
         device_pixel_ratio: devicePixelRatio,
         ...measured,
       });
-      showMessage("Finished. Thank you.\n\nRecording: " + roomClient.recServerFileName);
     } catch (error) {
       measuring = false;
       console.error("DEC-70 session", error);
-      if (roomClient.mediaRecorder?.state === "recording") roomClient.stopRecording();
+      if (recorder?.state === "recording") await recording.stopRecorder().catch(console.error);
       for (const id of ["points", "done"]) byId(id).hidden = true;
       byId("code")?.remove();
       showMessage("This session cannot be used. " + error.message + "\nReload the page to start again.");
     } finally {
-      byId("room").remove();  // leaves the room and closes the camera
+      recording.closeCamera();
       if (document.fullscreenElement) await document.exitFullscreen();
     }
   }
 
+  /** Camera preview, the facts about the recording, and the Start button. */
+  function showStart(consentAnsweredAt) {
+    byId("preview").srcObject = cameraStream;
+    const reading = embeddedPages ? `Then read the code for the full ${longestReadingMs / 1000} seconds; the page goes on by itself.`
+      : "Then read the code until you understand what it does.";
+    showMessage("Your whole face should be visible. Sit still, about 60 cm from the screen.\n" +
+      "Look at the red centre of each point. " + reading + "\nFour points appear once more at the end.");
+    byId("preview").hidden = byId("start").hidden = false;
+    byId("start").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const person = Object.fromEntries(new FormData(byId("start")));
+      person.distance_cm = Number(person.distance_cm);
+      byId("preview").hidden = byId("start").hidden = true;
+      runSession(consentAnsweredAt, person);
+    }, { once: true });
+  }
+
   byId("consent").addEventListener("load", () => {
     const consentWindow = byId("consent").contentWindow;
-    // consent.html calls startRecording() only from Accept. Its own version records locally without
-    // upload, so the room's recorder takes its place here.
+    // consent.html calls startRecording() only from Accept. Its own version starts a recorder that nothing
+    // reads, so it is replaced: Accept opens the camera, and recording starts with the Start button.
     consentWindow.startRecording = async () => {
       consentWindow.decodeConsent.cameraRequested = true;
-      await startRoomRecording();
-      consentWindow.decodeConsent.recording = true;
-      const answeredAt = new Date().toISOString();
-      showMessage("Sit still, about 60 cm from the screen.\n" +
-        "Look at the red centre of each point. Then read the code until you understand what it does.\n" +
-        "Points appear once more at the end.", "Start");
-      byId("next").addEventListener("click", () => runSession(answeredAt), { once: true });
+      cameraStream = await recording.openCamera();
       byId("consent").hidden = true;
+      showStart(new Date().toISOString());
     };
   });
+  loadPage(byId("consent"), "consent");
 
   document.addEventListener("fullscreenchange", () => {
     if (!document.fullscreenElement) interrupt("Full screen was closed.");

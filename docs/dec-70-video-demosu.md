@@ -42,6 +42,16 @@ Chrome'da `https://localhost:3010/decode/dec-70/session.html`. Seçenekler: `?re
 uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_session.py app/mirotalk/app/rec/Rec_X.webm
 ```
 
+### Sunucusuz kayıt (ekip için)
+
+`python experiments/dec-70/build_standalone.py`, aynı sayfayı onay ve kod sayfalarıyla tek HTML'e paketler: `local/dec-70/dec-70-session.zip`. Çift tıkla açılır; sunucu ve kurulum gerekmez. Farkları:
+- Kamera doğrudan tarayıcıdan (istenen 1920×1080, 30 fps, 8 Mbps). Video bilgisayarda kalır.
+- Sonda tek ZIP iner (WebM + JSON). DEC-115'te iki ayrı indirmeden ikincisini Chrome engellemişti.
+- Kod 60 saniyenin tamamında görünür, erken bitirme düğmesi yok (dizi uzunluğu etkisi).
+- Onay metninin iki maddesi bu duruma göre değişir: video bilgisayarda kalır ve Mehmet'e elle gönderilir; Mehmet onu yalnız bu araştırma için saklar. İrem'in sayfası değişmedi.
+
+ZIP'i `experiments/dec-70/rec/` içine çıkar, `analyze_session.py`'ye WebM'i ver.
+
 ### Sonuç JSON'u (DEC-85 için öneri)
 
 `Rec_X-result.json`. Ekran için gereken alanlar:
@@ -63,7 +73,7 @@ uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/anal
 
 22 Aralık 2026, agent. MacBook Pro M4 Max, 36 GB, macOS 27.3, Chrome 159.0.8154.113 (headless), Node 24.19.0, MiroTalk SFU 2.8.68, FFmpeg 9.1, Python 3.12, numpy 1.26.4.
 
-**Tarayıcı akışı** (`session-test.js`, kamera yerine her saniye renk değiştiren canvas, 640×360). *Decline* sonrası ve *Accept* öncesi kamera isteği 0; mikrofon açılmadı; kayıtta yalnız video var; 17 nokta ve kod zamanları JSON'da; oda sonda kapandı.
+**Tarayıcı akışı** (`session-test.js`, sunuculu ve `file` ile tek dosya; kamera yerine her saniye renk değiştiren canvas, 640×360). *Decline* sonrası ve *Accept* öncesi kamera isteği 0; mikrofon açılmadı; kayıtta yalnız video var; 17 nokta ve kod zamanları JSON'da; oda sonda kapandı. Tek dosyada ZIP bir kez indi, açıldı ve analizden geçti (yüz yok: `unreliable`).
 
 **Saat hatası** (videodaki renk değişimi ile JSON saati arasındaki medyan fark):
 
@@ -71,7 +81,7 @@ uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/anal
 |---|---|---|
 | Baş: recorder `start` olayı | 1 | 177 |
 | Baş: kayıt çağrısı | 5 | 0, 171, 23, 103, 14 |
-| **Son: durdurma anı (kullanılan)** | 3 | 60, 44, 46 |
+| **Son: durdurma anı (kullanılan)** | 5 | 60, 44, 46, 59, 46 |
 
 Oturum içinde hata en çok 6 ms oynuyor, yani kayma yok. Aynı baş hatası `pilot.html` kayıtlarında da olabilir; orada ölçülmedi.
 
@@ -115,7 +125,8 @@ Yollar: experienced 51, novice 41 harf. Uzun dizilerde yön tersine dönüyor. R
 
 ## Todo
 
-- [ ] Mehmet: gerçek kamerayla bir oturum; sonuç ve ölçümler buraya.
+- [ ] İrem, Sude, Burcu: sunucusuz sayfayla birer kayıt; sonuç ve ölçümler buraya.
+- [ ] Mehmet: gerçek kamerayla sunuculu bir oturum (yükleme yolu bununla sınanır).
 - [ ] Mehmet: JSON biçimini İrem'e bildir (DEC-85).
 - [ ] Ekip: güvenilirlik kuralları ve videoyu silme sorumluluğu.
 - [ ] Sonra: ekipten kişilerle webcam ile kod okuma; sonra analizi hızlandırma.
