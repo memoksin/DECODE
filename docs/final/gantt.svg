@@ -1,107 +1,170 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1520" viewBox="0 0 1320 1520"><rect width="100%" height="100%" fill="white"/><g font-family="Arial" fill="#162844" font-size="18">
-<rect x="458" y="48" width="70" height="1458" fill="#edf3fa"/><text x="461" y="34" font-size="16">07 Oct</text>
-<rect x="528" y="48" width="70" height="1458" fill="#f8fbff"/><text x="531" y="34" font-size="16">14 Oct</text>
-<rect x="598" y="48" width="70" height="1458" fill="#edf3fa"/><text x="601" y="34" font-size="16">21 Oct</text>
-<rect x="668" y="48" width="70" height="1458" fill="#f8fbff"/><text x="671" y="34" font-size="16">28 Oct</text>
-<rect x="738" y="48" width="70" height="1458" fill="#edf3fa"/><text x="741" y="34" font-size="16">04 Nov</text>
-<rect x="808" y="48" width="70" height="1458" fill="#f8fbff"/><text x="811" y="34" font-size="16">11 Nov</text>
-<rect x="878" y="48" width="70" height="1458" fill="#edf3fa"/><text x="881" y="34" font-size="16">18 Nov</text>
-<rect x="948" y="48" width="70" height="1458" fill="#f8fbff"/><text x="951" y="34" font-size="16">25 Nov</text>
-<rect x="1018" y="48" width="70" height="1458" fill="#edf3fa"/><text x="1021" y="34" font-size="16">02 Dec</text>
-<rect x="1088" y="48" width="70" height="1458" fill="#f8fbff"/><text x="1091" y="34" font-size="16">09 Dec</text>
-<rect x="1158" y="48" width="70" height="1458" fill="#edf3fa"/><text x="1161" y="34" font-size="16">16 Dec</text>
-<rect x="1228" y="48" width="70" height="1458" fill="#f8fbff"/><text x="1231" y="34" font-size="16">23 Dec</text>
-<text x="8" y="69" font-weight="bold">M1</text><text x="60" y="69" font-size="16">Meeting 1</text>
-<path fill="#b2471a" d="M458 53l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="100" font-weight="bold">T1</text><text x="60" y="100" font-size="16">Proposal papers</text>
-<rect rx="4" x="518" y="85" width="70" height="16" fill="#17638b"/>
-<text x="8" y="131" font-weight="bold">T2</text><text x="60" y="131" font-size="16">Team setup</text>
-<rect rx="4" x="518" y="116" width="90" height="16" fill="#17638b"/>
-<text x="8" y="162" font-weight="bold">T3</text><text x="60" y="162" font-size="16">Meet capture + gaze libraries</text>
-<rect rx="4" x="518" y="147" width="70" height="16" fill="#17638b"/>
-<text x="8" y="193" font-weight="bold">M2</text><text x="60" y="193" font-size="16">Meeting 2</text>
-<path fill="#b2471a" d="M598 177l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="224" font-weight="bold">T4</text><text x="60" y="224" font-size="16">Video platform choice</text>
-<rect rx="4" x="598" y="209" width="60" height="16" fill="#17638b"/>
-<text x="8" y="255" font-weight="bold">T5</text><text x="60" y="255" font-size="16">Public dataset list</text>
-<rect rx="4" x="618" y="240" width="30" height="16" fill="#17638b"/>
-<text x="8" y="286" font-weight="bold">T6</text><text x="60" y="286" font-size="16">SRS related work + references</text>
-<rect rx="4" x="618" y="271" width="40" height="16" fill="#17638b"/>
-<text x="8" y="317" font-weight="bold">T7</text><text x="60" y="317" font-size="16">SRS requirements + functions</text>
-<rect rx="4" x="618" y="302" width="40" height="16" fill="#17638b"/>
-<text x="8" y="348" font-weight="bold">T8</text><text x="60" y="348" font-size="16">SRS review + slides</text>
-<rect rx="4" x="648" y="333" width="10" height="16" fill="#17638b"/>
-<text x="8" y="379" font-weight="bold">M3</text><text x="60" y="379" font-size="16">SRS delivered</text>
-<path fill="#b2471a" d="M658 363l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="410" font-weight="bold">T11</text><text x="60" y="410" font-size="16">Literature surveys + dataset questions</text>
-<rect rx="4" x="668" y="395" width="290" height="16" fill="#17638b"/>
-<text x="8" y="441" font-weight="bold">M4</text><text x="60" y="441" font-size="16">Meeting 3</text>
-<path fill="#b2471a" d="M738 425l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="472" font-weight="bold">T9</text><text x="60" y="472" font-size="16">SRS presentation prep</text>
-<rect rx="4" x="738" y="457" width="40" height="16" fill="#17638b"/>
-<text x="8" y="503" font-weight="bold">M5</text><text x="60" y="503" font-size="16">SRS presentation</text>
-<path fill="#b2471a" d="M788 487l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="534" font-weight="bold">T10</text><text x="60" y="534" font-size="16">SRS feedback fixes</text>
-<rect rx="4" x="798" y="519" width="160" height="16" fill="#17638b"/>
-<text x="8" y="565" font-weight="bold">M6</text><text x="60" y="565" font-size="16">Meeting 4</text>
-<path fill="#b2471a" d="M888 549l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="596" font-weight="bold">T12</text><text x="60" y="596" font-size="16">Gaze test</text>
-<rect rx="4" x="888" y="581" width="70" height="16" fill="#17638b"/>
-<text x="8" y="627" font-weight="bold">T13</text><text x="60" y="627" font-size="16">MiroTalk setup + STA tool</text>
-<rect rx="4" x="888" y="612" width="70" height="16" fill="#17638b"/>
-<text x="8" y="658" font-weight="bold">T14</text><text x="60" y="658" font-size="16">Java code choice + AOI Mapper</text>
-<rect rx="4" x="888" y="643" width="30" height="16" fill="#17638b"/>
-<text x="8" y="689" font-weight="bold">T17</text><text x="60" y="689" font-size="16">Calibration UI</text>
-<rect rx="4" x="888" y="674" width="70" height="16" fill="#17638b"/>
-<text x="8" y="720" font-weight="bold">T15</text><text x="60" y="720" font-size="16">AOI lists</text>
-<rect rx="4" x="918" y="705" width="20" height="16" fill="#17638b"/>
-<text x="8" y="751" font-weight="bold">T18</text><text x="60" y="751" font-size="16">SDD diagrams and sections</text>
-<rect rx="4" x="928" y="736" width="30" height="16" fill="#17638b"/>
-<text x="8" y="782" font-weight="bold">T19</text><text x="60" y="782" font-size="16">SDD 5.1 + 5.2 + glossary + references</text>
-<rect rx="4" x="928" y="767" width="30" height="16" fill="#17638b"/>
-<text x="8" y="813" font-weight="bold">T16</text><text x="60" y="813" font-size="16">Trending paths + string matching</text>
-<rect rx="4" x="938" y="798" width="20" height="16" fill="#17638b"/>
-<text x="8" y="844" font-weight="bold">T20</text><text x="60" y="844" font-size="16">SDD merge + consistency check</text>
-<rect rx="4" x="948" y="829" width="10" height="16" fill="#17638b"/>
-<text x="8" y="875" font-weight="bold">M7</text><text x="60" y="875" font-size="16">SDD delivered</text>
-<path fill="#b2471a" d="M968 859l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="906" font-weight="bold">T21</text><text x="60" y="906" font-size="16">SDD slides</text>
-<rect rx="4" x="968" y="891" width="20" height="16" fill="#17638b"/>
-<text x="8" y="937" font-weight="bold">T22</text><text x="60" y="937" font-size="16">Video stream demo preparation</text>
-<rect rx="4" x="968" y="922" width="110" height="16" fill="#17638b"/>
-<text x="8" y="968" font-weight="bold">T23</text><text x="60" y="968" font-size="16">Recording and upload test</text>
-<rect rx="4" x="968" y="953" width="70" height="16" fill="#17638b"/>
-<text x="8" y="999" font-weight="bold">T24</text><text x="60" y="999" font-size="16">Webcam model comparison</text>
-<rect rx="4" x="968" y="984" width="70" height="16" fill="#17638b"/>
-<text x="8" y="1030" font-weight="bold">M8</text><text x="60" y="1030" font-size="16">SDD slides delivered</text>
-<path fill="#b2471a" d="M988 1014l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="1061" font-weight="bold">M9</text><text x="60" y="1061" font-size="16">Supervisor review</text>
-<path fill="#b2471a" d="M1028 1045l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="1092" font-weight="bold">T25</text><text x="60" y="1092" font-size="16">Repository checks and coding rules</text>
-<rect rx="4" x="1028" y="1077" width="30" height="16" fill="#17638b"/>
-<text x="8" y="1123" font-weight="bold">T28</text><text x="60" y="1123" font-size="16">Fixations, AOI export and video demo</text>
-<rect rx="4" x="1048" y="1108" width="140" height="16" fill="#17638b"/>
-<text x="8" y="1154" font-weight="bold">T26</text><text x="60" y="1154" font-size="16">Java snippets and group definitions</text>
-<rect rx="4" x="1088" y="1139" width="70" height="16" fill="#17638b"/>
-<text x="8" y="1185" font-weight="bold">T27</text><text x="60" y="1185" font-size="16">Consent, calibration and code view</text>
-<rect rx="4" x="1088" y="1170" width="70" height="16" fill="#17638b"/>
-<text x="8" y="1216" font-weight="bold">T30</text><text x="60" y="1216" font-size="16">Head motion and noise tests</text>
-<rect rx="4" x="1098" y="1201" width="140" height="16" fill="#17638b"/>
-<text x="8" y="1247" font-weight="bold">T29</text><text x="60" y="1247" font-size="16">Dataset conversion and STA comparison</text>
-<rect rx="4" x="1118" y="1232" width="110" height="16" fill="#17638b"/>
-<text x="8" y="1278" font-weight="bold">M10</text><text x="60" y="1278" font-size="16">Prototype review</text>
-<path fill="#b2471a" d="M1158 1262l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="1309" font-weight="bold">T31</text><text x="60" y="1309" font-size="16">Pilot protocol and dataset documentation</text>
-<rect rx="4" x="1158" y="1294" width="70" height="16" fill="#17638b"/>
-<text x="8" y="1340" font-weight="bold">T34</text><text x="60" y="1340" font-size="16">Final report sections and revision</text>
-<rect rx="4" x="1158" y="1325" width="100" height="16" fill="#17638b"/>
-<text x="8" y="1371" font-weight="bold">T32</text><text x="60" y="1371" font-size="16">Results view and demo rehearsal</text>
-<rect rx="4" x="1168" y="1356" width="40" height="16" fill="#17638b"/>
-<text x="8" y="1402" font-weight="bold">T33</text><text x="60" y="1402" font-size="16">Prototype acceptance review</text>
-<rect rx="4" x="1168" y="1387" width="40" height="16" fill="#17638b"/>
-<text x="8" y="1433" font-weight="bold">M11</text><text x="60" y="1433" font-size="16">PE-III week starts</text>
-<path fill="#b2471a" d="M1208 1417l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="1464" font-weight="bold">T35</text><text x="60" y="1464" font-size="16">Report integration and submission</text>
-<rect rx="4" x="1258" y="1449" width="30" height="16" fill="#17638b"/>
-<text x="8" y="1495" font-weight="bold">M12</text><text x="60" y="1495" font-size="16">Final report due</text>
-<path fill="#b2471a" d="M1288 1479l10 10 -10 10 -10 -10Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="1496" viewBox="0 0 1370 1496">
+<rect width="100%" height="100%" fill="white"/><g font-family="Arial" fill="#162844" font-size="18">
+<rect x="470" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="474" y="34" font-size="17">7 Oct</text>
+<rect x="544" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="548" y="34" font-size="17">14 Oct</text>
+<rect x="618" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="622" y="34" font-size="17">21 Oct</text>
+<rect x="692" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="696" y="34" font-size="17">28 Oct</text>
+<rect x="766" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="770" y="34" font-size="17">4 Nov</text>
+<rect x="840" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="844" y="34" font-size="17">11 Nov</text>
+<rect x="914" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="918" y="34" font-size="17">18 Nov</text>
+<rect x="988" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="992" y="34" font-size="17">25 Nov</text>
+<rect x="1062" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="1066" y="34" font-size="17">2 Dec</text>
+<rect x="1136" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="1140" y="34" font-size="17">9 Dec</text>
+<rect x="1210" y="48" width="74" height="1440" fill="#edf3fa"/>
+<text x="1214" y="34" font-size="17">16 Dec</text>
+<rect x="1284" y="48" width="74" height="1440" fill="#f8fbff"/>
+<text x="1288" y="34" font-size="17">23 Dec</text>
+<text x="8" y="69.0" font-weight="bold">M1</text>
+<text x="58" y="69.0">Meeting 1</text>
+<path fill="#b2471a" d="M470.0 53.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="99.0" font-weight="bold">T1</text>
+<text x="58" y="99.0">Proposal papers</text>
+<rect rx="4" x="533.4" y="84.0" width="74.0" height="18" fill="#17638b"/>
+<text x="8" y="129.0" font-weight="bold">T2</text>
+<text x="58" y="129.0">Team setup, roles and meeting notes</text>
+<rect rx="4" x="533.4" y="114.0" width="95.1" height="18" fill="#17638b"/>
+<text x="8" y="159.0" font-weight="bold">T3</text>
+<text x="58" y="159.0">Video capture and gaze library research</text>
+<rect rx="4" x="533.4" y="144.0" width="74.0" height="18" fill="#17638b"/>
+<text x="8" y="189.0" font-weight="bold">M2</text>
+<text x="58" y="189.0">Meeting 2</text>
+<path fill="#b2471a" d="M618.0 173.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="219.0" font-weight="bold">T4</text>
+<text x="58" y="219.0">Video platform choice</text>
+<rect rx="4" x="618.0" y="204.0" width="63.4" height="18" fill="#17638b"/>
+<text x="8" y="249.0" font-weight="bold">T5</text>
+<text x="58" y="249.0">Public dataset list</text>
+<rect rx="4" x="639.1" y="234.0" width="31.7" height="18" fill="#17638b"/>
+<text x="8" y="279.0" font-weight="bold">T6</text>
+<text x="58" y="279.0">SRS related work and references</text>
+<rect rx="4" x="639.1" y="264.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="309.0" font-weight="bold">T7</text>
+<text x="58" y="309.0">SRS requirements and functions</text>
+<rect rx="4" x="639.1" y="294.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="339.0" font-weight="bold">T8</text>
+<text x="58" y="339.0">SRS review and slides</text>
+<rect rx="4" x="670.9" y="324.0" width="10.6" height="18" fill="#17638b"/>
+<text x="8" y="369.0" font-weight="bold">M3</text>
+<text x="58" y="369.0">SRS delivered</text>
+<path fill="#b2471a" d="M681.4 353.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="399.0" font-weight="bold">T11</text>
+<text x="58" y="399.0">Literature surveys and dataset questions</text>
+<rect rx="4" x="692.0" y="384.0" width="306.6" height="18" fill="#17638b"/>
+<text x="8" y="429.0" font-weight="bold">M4</text>
+<text x="58" y="429.0">Meeting 3</text>
+<path fill="#b2471a" d="M766.0 413.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="459.0" font-weight="bold">T9</text>
+<text x="58" y="459.0">SRS presentation preparation</text>
+<rect rx="4" x="766.0" y="444.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="489.0" font-weight="bold">M5</text>
+<text x="58" y="489.0">SRS presentation</text>
+<path fill="#b2471a" d="M818.9 473.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="519.0" font-weight="bold">T10</text>
+<text x="58" y="519.0">SRS feedback fixes</text>
+<rect rx="4" x="829.4" y="504.0" width="169.1" height="18" fill="#17638b"/>
+<text x="8" y="549.0" font-weight="bold">T12</text>
+<text x="58" y="549.0">Gaze model test (MediaPipe, L2CS-Net)</text>
+<rect rx="4" x="914.0" y="534.0" width="137.4" height="18" fill="#17638b"/>
+<text x="8" y="579.0" font-weight="bold">M6</text>
+<text x="58" y="579.0">Meeting 4</text>
+<path fill="#b2471a" d="M924.6 563.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="609.0" font-weight="bold">T13</text>
+<text x="58" y="609.0">MiroTalk setup and STA tool</text>
+<rect rx="4" x="924.6" y="594.0" width="74.0" height="18" fill="#17638b"/>
+<text x="8" y="639.0" font-weight="bold">T14</text>
+<text x="58" y="639.0">SDD diagrams and sections</text>
+<rect rx="4" x="966.9" y="624.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="669.0" font-weight="bold">T15</text>
+<text x="58" y="669.0">SDD schedule, glossary and references</text>
+<rect rx="4" x="966.9" y="654.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="699.0" font-weight="bold">T16</text>
+<text x="58" y="699.0">SDD merge and consistency check</text>
+<rect rx="4" x="988.0" y="684.0" width="21.1" height="18" fill="#17638b"/>
+<text x="8" y="729.0" font-weight="bold">M7</text>
+<text x="58" y="729.0">SDD delivered</text>
+<path fill="#b2471a" d="M1009.1 713.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="759.0" font-weight="bold">T17</text>
+<text x="58" y="759.0">SDD slides</text>
+<rect rx="4" x="1009.1" y="744.0" width="21.1" height="18" fill="#17638b"/>
+<text x="8" y="789.0" font-weight="bold">M8</text>
+<text x="58" y="789.0">SDD slides delivered</text>
+<path fill="#b2471a" d="M1030.3 773.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="819.0" font-weight="bold">T18</text>
+<text x="58" y="819.0">Calibration page</text>
+<rect rx="4" x="1051.4" y="804.0" width="84.6" height="18" fill="#17638b"/>
+<text x="8" y="849.0" font-weight="bold">M9</text>
+<text x="58" y="849.0">Meeting 5</text>
+<path fill="#b2471a" d="M1072.6 833.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="879.0" font-weight="bold">T19</text>
+<text x="58" y="879.0">Upload of the webcam recording</text>
+<rect rx="4" x="1072.6" y="864.0" width="21.1" height="18" fill="#17638b"/>
+<text x="8" y="909.0" font-weight="bold">T20</text>
+<text x="58" y="909.0">Repository checks and coding rules</text>
+<rect rx="4" x="1072.6" y="894.0" width="31.7" height="18" fill="#17638b"/>
+<text x="8" y="939.0" font-weight="bold">T21</text>
+<text x="58" y="939.0">Fixations from webcam video</text>
+<rect rx="4" x="1083.1" y="924.0" width="52.9" height="18" fill="#17638b"/>
+<text x="8" y="969.0" font-weight="bold">T22</text>
+<text x="58" y="969.0">3×3 AOI grid</text>
+<rect rx="4" x="1093.7" y="954.0" width="105.7" height="18" fill="#17638b"/>
+<text x="8" y="999.0" font-weight="bold">T23</text>
+<text x="58" y="999.0">Webcam fixations to AOI sequence</text>
+<rect rx="4" x="1114.9" y="984.0" width="31.7" height="18" fill="#17638b"/>
+<text x="8" y="1029.0" font-weight="bold">T24</text>
+<text x="58" y="1029.0">Head movement test</text>
+<rect rx="4" x="1114.9" y="1014.0" width="52.9" height="18" fill="#17638b"/>
+<text x="8" y="1059.0" font-weight="bold">T25</text>
+<text x="58" y="1059.0">Java snippets and experience groups</text>
+<rect rx="4" x="1114.9" y="1044.0" width="84.6" height="18" fill="#17638b"/>
+<text x="8" y="1089.0" font-weight="bold">T26</text>
+<text x="58" y="1089.0">Dataset conversion to STA input</text>
+<rect rx="4" x="1114.9" y="1074.0" width="148.0" height="18" fill="#17638b"/>
+<text x="8" y="1119.0" font-weight="bold">T27</text>
+<text x="58" y="1119.0">Trending paths and leave-one-out test</text>
+<rect rx="4" x="1178.3" y="1104.0" width="84.6" height="18" fill="#17638b"/>
+<text x="8" y="1149.0" font-weight="bold">T28</text>
+<text x="58" y="1149.0">Consent screen and code view</text>
+<rect rx="4" x="1188.9" y="1134.0" width="31.7" height="18" fill="#17638b"/>
+<text x="8" y="1179.0" font-weight="bold">T30</text>
+<text x="58" y="1179.0">Prototype acceptance check</text>
+<rect rx="4" x="1199.4" y="1164.0" width="126.9" height="18" fill="#17638b"/>
+<text x="8" y="1209.0" font-weight="bold">M10</text>
+<text x="58" y="1209.0">Meeting 6</text>
+<path fill="#b2471a" d="M1210.0 1193.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="1239.0" font-weight="bold">T29</text>
+<text x="58" y="1239.0">Webcam noise and video stream demo</text>
+<rect rx="4" x="1210.0" y="1224.0" width="31.7" height="18" fill="#17638b"/>
+<text x="8" y="1269.0" font-weight="bold">T35</text>
+<text x="58" y="1269.0">Final report sections</text>
+<rect rx="4" x="1210.0" y="1254.0" width="116.3" height="18" fill="#17638b"/>
+<text x="8" y="1299.0" font-weight="bold">T31</text>
+<text x="58" y="1299.0">Result screen</text>
+<rect rx="4" x="1220.6" y="1284.0" width="74.0" height="18" fill="#17638b"/>
+<text x="8" y="1329.0" font-weight="bold">T32</text>
+<text x="58" y="1329.0">Dataset citation, licence and ethics note</text>
+<rect rx="4" x="1252.3" y="1314.0" width="21.1" height="18" fill="#17638b"/>
+<text x="8" y="1359.0" font-weight="bold">T33</text>
+<text x="58" y="1359.0">Baseline and statistical tests</text>
+<rect rx="4" x="1262.9" y="1344.0" width="52.9" height="18" fill="#17638b"/>
+<text x="8" y="1389.0" font-weight="bold">T34</text>
+<text x="58" y="1389.0">Pilot protocol and demo rehearsal</text>
+<rect rx="4" x="1273.4" y="1374.0" width="63.4" height="18" fill="#17638b"/>
+<text x="8" y="1419.0" font-weight="bold">T36</text>
+<text x="58" y="1419.0">Report integration and submission</text>
+<rect rx="4" x="1273.4" y="1404.0" width="74.0" height="18" fill="#17638b"/>
+<text x="8" y="1449.0" font-weight="bold">M11</text>
+<text x="58" y="1449.0">Progress Evaluation III</text>
+<path fill="#b2471a" d="M1336.9 1433.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="1479.0" font-weight="bold">M12</text>
+<text x="58" y="1479.0">Final report delivered</text>
+<path fill="#b2471a" d="M1347.4 1463.0l10 10 -10 10 -10 -10Z"/></g></svg>

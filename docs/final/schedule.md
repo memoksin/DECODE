@@ -1,12 +1,12 @@
 # 5 Project Scheduling
 
-For the CNG 491 supervisors. The Developer reads code during the interview. The Interviewer runs the session and need not work in HR.
+This section covers the first semester, CNG 491 (7 October to 29 December 2026). The work is organised in four sprints: Sprint 1 (7–27 October), Sprint 2 (28 October–27 November), Sprint 3 (27 November–8 December) and Sprint 4 (9–29 December).
 
-## 5.1 Milestones and tasks
+## 5.1 Milestones and Tasks
 
-### Milestones
+Milestones are dates set by the course or agreed with the supervisors.
 
-| Milestone | Date | Type |
+| **Milestone** | **Date** | **Type** |
 |---|---|---|
 | M1 Meeting 1 | 7 Oct | Supervisor meeting |
 | M2 Meeting 2 | 21 Oct | Supervisor meeting |
@@ -16,53 +16,58 @@ For the CNG 491 supervisors. The Developer reads code during the interview. The 
 | M6 Meeting 4 | 19 Nov | Supervisor meeting |
 | M7 SDD delivered | 27 Nov | Deliverable |
 | M8 SDD slides delivered | 29 Nov | Deliverable |
-| M9 Supervisor review | 3 Dec | Meeting |
-| M10 Prototype review | 16 Dec | Meeting |
-| M11 Progress Evaluation III week starts | 21 Dec | Planned |
-| M12 Final report due | 29 Dec | Planned |
+| M9 Meeting 5 | 3 Dec | Supervisor meeting |
+| M10 Meeting 6 | 16 Dec | Supervisor meeting |
+| M11 Progress Evaluation III | 28 Dec | Presentation |
+| M12 Final report delivered | 29 Dec | Deliverable |
 
-### Tasks
+Table: Milestones of the semester
 
-| Task | Duration (weeks) | Dependencies | Owner |
-|---|---|---|---|
-| T1 Proposal papers | 1 | M1 | Mehmet, İrem, Sude, Burcu |
-| T2 Team setup (Jira, Google Doc, LaTeX, roles, meeting notes) | 1.5 | M1, M2 | Mehmet |
-| T3 Meet capture + gaze libraries | 1 | M1 | Mehmet |
-| T4 Video platform choice | 1 | M2 | Burcu, Mehmet |
-| T5 Public dataset list | 0.5 | M2 | Sude |
-| T6 SRS related work + references | 1 | T1 | Burcu |
-| T7 SRS requirements + functions | 1 | T3, T4 | Mehmet, İrem, Sude, Burcu |
-| T8 SRS review + slides | 0.5 | T6, T7 | Mehmet, Sude |
-| T9 SRS presentation prep | 1 | M4, T5, T6 | Mehmet, Sude, Burcu |
-| T10 SRS feedback fixes | 3 | M5 | Burcu, Mehmet |
-| T11 Literature surveys + dataset questions | 4 | T1 | Sude, Burcu |
-| T12 Gaze test | 1 | T3 | İrem |
-| T13 MiroTalk setup + STA tool | 1 | M6, T4 | Mehmet |
-| T14 Java code choice + AOI Mapper | 0.5 | M6, T5, T11 | Sude |
-| T15 AOI lists | 0.5 | T14 | İrem |
-| T16 Trending paths + string matching | 0.5 | T13, T15 | Burcu |
-| T17 Calibration UI | 1 | M6 | İrem |
-| T18 SDD diagrams and sections | 0.5 | M6, T7 | Mehmet, İrem, Sude |
-| T19 SDD 5.1 + 5.2 + glossary + references | 0.5 | M6, T7 | Burcu |
-| T20 SDD merge + consistency check | 0.5 | T18, T19 | Mehmet |
-| T21 SDD slides | 0.5 | T20 | All |
-| T22 Video stream demo preparation | 1.5 | T13, T17 | Mehmet |
-| T23 Recording and upload test | 1 | T13 | Mehmet |
-| T24 Webcam model comparison | 1 | T3 | İrem |
-| T25 Repository checks and coding rules | 0.5 | M9 | Mehmet |
-| T26 Java snippets and group definitions | 1 | T14 | Sude |
-| T27 Consent, calibration and code view | 1 | T17 | İrem |
-| T28 Fixations, AOI export and video demo | 2 | T23 | Mehmet |
-| T29 Dataset conversion and STA comparison | 1.5 | T16, T26 | Burcu |
-| T30 Head motion and noise tests | 2 | T28 | Mehmet |
-| T31 Pilot protocol and dataset documentation | 1 | T26 | Sude |
-| T32 Results view and demo rehearsal | 0.5 | T27, M10 | İrem |
-| T33 Prototype acceptance review | 0.5 | T27, M10 | Burcu |
-| T34 Final report sections and revision | 1.5 | M10 | All |
-| T35 Report integration and submission | 0.5 | T34 | Mehmet |
+Durations are approximate and given in weeks. A task can start before the task it depends on is fully closed, when the input it needs is ready.
 
-## 5.2 Gantt chart
+| **Task** | **Dates** | **Duration (weeks)** | **Dependencies** | **Owner** |
+|---|---|---|---|---|
+| T1 Proposal papers | 13 Oct – 20 Oct | 1 | M1 | All |
+| T2 Team setup, roles and meeting notes | 13 Oct – 22 Oct | 1.5 | M1, M2 | Mehmet |
+| T3 Video capture and gaze library research | 13 Oct – 20 Oct | 1 | M1 | Mehmet |
+| T4 Video platform choice | 21 Oct – 27 Oct | 1 | M2 | Burcu, Mehmet |
+| T5 Public dataset list | 23 Oct – 26 Oct | 0.5 | M2 | Sude |
+| T6 SRS related work and references | 23 Oct – 27 Oct | 1 | T1 | Burcu |
+| T7 SRS requirements and functions | 23 Oct – 27 Oct | 1 | T3, T4 | All |
+| T8 SRS review and slides | 26 Oct – 27 Oct | 0.5 | T6, T7 | Mehmet, Sude |
+| T9 SRS presentation preparation | 4 Nov – 8 Nov | 1 | M4, T5, T6 | Mehmet, Sude, Burcu |
+| T10 SRS feedback fixes | 10 Nov – 26 Nov | 2.5 | M5 | Burcu, Mehmet |
+| T11 Literature surveys and dataset questions | 28 Oct – 26 Nov | 4 | T1 | Sude, Burcu |
+| T12 Gaze model test (MediaPipe, L2CS-Net) | 18 Nov – 1 Dec | 2 | T3 | İrem |
+| T13 MiroTalk setup and STA tool | 19 Nov – 26 Nov | 1 | M6, T4 | Mehmet |
+| T14 SDD diagrams and sections | 23 Nov – 27 Nov | 0.5 | M6, T7 | Mehmet, İrem, Sude |
+| T15 SDD schedule, glossary and references | 23 Nov – 27 Nov | 0.5 | M6, T7 | Burcu, Mehmet |
+| T16 SDD merge and consistency check | 25 Nov – 27 Nov | 0.5 | T14, T15 | Mehmet |
+| T17 SDD slides | 27 Nov – 29 Nov | 0.5 | T16 | All |
+| T18 Calibration page | 1 Dec – 9 Dec | 1 | M6 | İrem |
+| T19 Upload of the webcam recording | 3 Dec – 5 Dec | 0.5 | T13 | Mehmet |
+| T20 Repository checks and coding rules | 3 Dec – 6 Dec | 0.5 | M9 | Mehmet |
+| T21 Fixations from webcam video | 4 Dec – 9 Dec | 1 | T12, T13 | Mehmet |
+| T22 3×3 AOI grid | 5 Dec – 15 Dec | 1.5 | M6 | Burcu |
+| T23 Webcam fixations to AOI sequence | 7 Dec – 10 Dec | 0.5 | T21, T22 | Mehmet |
+| T24 Head movement test | 7 Dec – 12 Dec | 1 | T18, T21 | Mehmet |
+| T25 Java snippets and experience groups | 7 Dec – 15 Dec | 1 | T5, T11 | Sude |
+| T26 Dataset conversion to STA input | 7 Dec – 21 Dec | 2 | T22, T25 | Burcu |
+| T27 Trending paths and leave-one-out test | 13 Dec – 21 Dec | 1 | T13, T26 | Burcu |
+| T28 Consent screen and code view | 14 Dec – 17 Dec | 0.5 | T22, T25 | İrem |
+| T29 Webcam noise and video stream demo | 16 Dec – 19 Dec | 0.5 | T21, T27 | Mehmet |
+| T30 Prototype acceptance check | 15 Dec – 27 Dec | 2 | T18, T28 | Burcu |
+| T31 Result screen | 17 Dec – 24 Dec | 1 | T27 | İrem |
+| T32 Dataset citation, licence and ethics note | 20 Dec – 22 Dec | 0.5 | T25 | Sude |
+| T33 Baseline and statistical tests | 21 Dec – 26 Dec | 1 | T27 | Burcu |
+| T34 Pilot protocol and demo rehearsal | 22 Dec – 28 Dec | 1 | T28, T31 | Sude, İrem |
+| T35 Final report sections | 16 Dec – 27 Dec | 1.5 | M10 | All |
+| T36 Report integration and submission | 22 Dec – 29 Dec | 1 | T35 | Mehmet |
 
-[Gantt chart](gantt.svg) · [Chart source](gantt.mmd). Bars show estimated calendar windows. Dependencies identify inputs that can be shared before a task ends. The chart retains the SDD baseline through T22. T23–T25 cover Sprint 3 and T26–T35 cover Sprint 4, including work carried over from Sprint 3. M11 marks the start of the evaluation week. The presentation slot is unconfirmed.
+Table: Tasks of the semester with dates, durations, dependencies and owners
 
-Source: submitted SDD §5.1 and Linear cycles 3 and 4, reviewed 16 December 2026. December windows are planning estimates. No completion is implied.
+The longest dependent chain runs through the dataset: T5 → T25 → T26 → T27 → T33. A delay in this chain delays the evaluation of the classifier. The webcam chain (T12 → T21 → T23) runs in parallel and does not wait for it.
+
+## 5.2 Gantt Chart
+
+![Gantt chart of the milestones and tasks of the semester](gantt.svg)
