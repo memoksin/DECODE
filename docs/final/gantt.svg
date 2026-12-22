@@ -1,28 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="1496" viewBox="0 0 1370 1496">
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="1556" viewBox="0 0 1370 1556">
 <rect width="100%" height="100%" fill="white"/><g font-family="Arial" fill="#162844" font-size="18">
-<rect x="470" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="470" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="474" y="34" font-size="17">7 Oct</text>
-<rect x="544" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="544" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="548" y="34" font-size="17">14 Oct</text>
-<rect x="618" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="618" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="622" y="34" font-size="17">21 Oct</text>
-<rect x="692" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="692" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="696" y="34" font-size="17">28 Oct</text>
-<rect x="766" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="766" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="770" y="34" font-size="17">4 Nov</text>
-<rect x="840" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="840" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="844" y="34" font-size="17">11 Nov</text>
-<rect x="914" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="914" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="918" y="34" font-size="17">18 Nov</text>
-<rect x="988" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="988" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="992" y="34" font-size="17">25 Nov</text>
-<rect x="1062" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="1062" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="1066" y="34" font-size="17">2 Dec</text>
-<rect x="1136" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="1136" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="1140" y="34" font-size="17">9 Dec</text>
-<rect x="1210" y="48" width="74" height="1440" fill="#edf3fa"/>
+<rect x="1210" y="48" width="74" height="1500" fill="#edf3fa"/>
 <text x="1214" y="34" font-size="17">16 Dec</text>
-<rect x="1284" y="48" width="74" height="1440" fill="#f8fbff"/>
+<rect x="1284" y="48" width="74" height="1500" fill="#f8fbff"/>
 <text x="1288" y="34" font-size="17">23 Dec</text>
 <text x="8" y="69.0" font-weight="bold">M1</text>
 <text x="58" y="69.0">Meeting 1</text>
@@ -155,7 +155,7 @@
 <rect rx="4" x="1252.3" y="1314.0" width="21.1" height="18" fill="#17638b"/>
 <text x="8" y="1359.0" font-weight="bold">T33</text>
 <text x="58" y="1359.0">Baseline and statistical tests</text>
-<rect rx="4" x="1262.9" y="1344.0" width="52.9" height="18" fill="#17638b"/>
+<rect rx="4" x="1262.9" y="1344.0" width="10.6" height="18" fill="#17638b"/>
 <text x="8" y="1389.0" font-weight="bold">T34</text>
 <text x="58" y="1389.0">Pilot protocol and demo rehearsal</text>
 <rect rx="4" x="1273.4" y="1374.0" width="63.4" height="18" fill="#17638b"/>
@@ -163,8 +163,14 @@
 <text x="58" y="1419.0">Report integration and submission</text>
 <rect rx="4" x="1273.4" y="1404.0" width="74.0" height="18" fill="#17638b"/>
 <text x="8" y="1449.0" font-weight="bold">M11</text>
-<text x="58" y="1449.0">Progress Evaluation III</text>
-<path fill="#b2471a" d="M1336.9 1433.0l10 10 -10 10 -10 -10Z"/>
-<text x="8" y="1479.0" font-weight="bold">M12</text>
-<text x="58" y="1479.0">Final report delivered</text>
-<path fill="#b2471a" d="M1347.4 1463.0l10 10 -10 10 -10 -10Z"/></g></svg>
+<text x="58" y="1449.0">Meeting 7</text>
+<path fill="#b2471a" d="M1284.0 1433.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="1479.0" font-weight="bold">T37</text>
+<text x="58" y="1479.0">End-to-end prototype and webcam code reading test</text>
+<rect rx="4" x="1284.0" y="1464.0" width="42.3" height="18" fill="#17638b"/>
+<text x="8" y="1509.0" font-weight="bold">M12</text>
+<text x="58" y="1509.0">Progress Evaluation III</text>
+<path fill="#b2471a" d="M1336.9 1493.0l10 10 -10 10 -10 -10Z"/>
+<text x="8" y="1539.0" font-weight="bold">M13</text>
+<text x="58" y="1539.0">Final report delivered</text>
+<path fill="#b2471a" d="M1347.4 1523.0l10 10 -10 10 -10 -10Z"/></g></svg>
