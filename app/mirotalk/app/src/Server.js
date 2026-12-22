@@ -845,6 +845,11 @@ function startServer() {
     const appCors = cors(corsOptions);
     const whipCors = whipServer.getCorsMiddleware(corsOptions);
     app.use((req, res, next) => (whipServer.isWhipPath(req.path) ? whipCors : appCors)(req, res, next));
+    // DECODE (DEC-70): session pages on the same origin as the room. Only these folders: experiments/ also holds recordings.
+    const decodePages = { 'dec-70': 'dec-70/web', 'dec-83': 'dec-83', 'dec-90': 'dec-90' };
+    for (const [name, folder] of Object.entries(decodePages)) {
+        app.use(`/decode/${name}`, express.static(path.join(__dirname, '../../../../experiments', folder)));
+    }
     app.use(express.json({ limit: '50mb' })); // Handles JSON payloads
     app.use(express.urlencoded({ extended: true, limit: '50mb' })); // Handles URL-encoded payloads
     app.use(express.raw({ type: 'video/webm', limit: '50mb' })); // Handles raw binary data
@@ -1935,6 +1940,25 @@ function startServer() {
                 res.status(500).json({ error: 'Internal Server Error' });
             }
         }
+    });
+
+    // DECODE (DEC-70): store the session times and code panel bounds next to the recording they belong to.
+    app.post('/recSession', recSyncLimiter, checkRecUploadToken, async (req, res) => {
+        const { fileName } = checkXSS(req.query);
+        const denial = getRecUploadDenial(req, fileName);
+        if (denial) return res.status(403).json({ error: denial });
+        if (!Array.isArray(req.body?.events) || !req.body?.code) {
+            return res.status(400).json({ error: 'Invalid session data' });
+        }
+        const session = { ...req.body, session_id: req.recUpload.sessionId, recording: fileName };
+        const filePath = path.resolve(dir.rec, fileName.replace(/\.webm$/, '.json'));
+        try {
+            await fs.promises.writeFile(filePath, JSON.stringify(session, null, 2));
+        } catch (error) {
+            log.error('Session data not saved', error.message);
+            return res.status(500).json({ error: 'Session data not saved' });
+        }
+        return res.status(200).json({ status: 'saved' });
     });
 
     app.post('/recSyncFixWebm', recSyncLimiter, checkRecUploadToken, async (req, res) => {

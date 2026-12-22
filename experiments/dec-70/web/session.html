@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Session (DEC-70)</title>
+<!--
+  DEC-70: one Developer session from consent to upload.
+
+    consent (DEC-90) -> room + recording (MiroTalk, DEC-82) -> calibration -> check points
+    -> code reading (DEC-83) -> check points -> stop, upload the session JSON
+
+  The MiroTalk room opens the camera as soon as its page loads, so the room frame is created only
+  after Accept. Every time in the session JSON is in ms since the recorder was started.
+  The gaze error is not known here: analyze_session.py measures it later on the check points.
+
+  Served by MiroTalk (app/src/Server.js) at /decode/dec-70/session.html, so all frames share one origin.
+  URL options:  ?room=NAME   ?name=NAME   ?read=SECONDS (longest reading time)
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #fff; color: #111827;
+    font-family: "Inter", system-ui, "Segoe UI", sans-serif; }
+  iframe, .screen { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  #room { z-index: 0; }
+  .screen, #consent, #code { z-index: 1; }
+  .screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+  [hidden] { display: none !important; }
+  #message { max-width: 640px; text-align: center; font-size: 20px; line-height: 1.5; white-space: pre-line;
+    overflow-wrap: anywhere; }
+  button { font: inherit; font-weight: 600; color: #fff; background: #2563eb; border: 0; border-radius: 8px;
+    padding: 12px 24px; cursor: pointer; }
+  #points { cursor: none; }
+  #dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #111827; }
+  #dot::after { content: ""; position: absolute; left: 8px; top: 8px; width: 4px; height: 4px; border-radius: 50%;
+    background: #ef4444; }
+  #done { position: fixed; right: 24px; bottom: 14px; z-index: 2; }
+</style>
+</head>
+<body>
+<iframe id="consent" src="../dec-90/consent.html" title="Consent"></iframe>
+<div class="screen" id="info" hidden><p id="message" role="status"></p><button id="next" type="button" hidden></button></div>
+<div class="screen" id="points" hidden><div id="dot"></div></div>
+<button id="done" type="button" hidden>I have finished reading</button>
+
+<script>
+  "use strict";
+  // Point timing as in the DEC-39 pilot: 2 s per point, the first 0.5 s (eye still moving) is not used.
+  const POINT_MS = 2000;
+  const DISCARD_MS = 500;
+  const SETTLE_MS = 1500;  // blank screen before the first point
+  const ROOM_TIMEOUT_MS = 30000;
+  const CALIBRATION_FRACTIONS = [0.1, 0.5, 0.9];
+  // Never used to fit the calibration. Shown before and after reading, because the error grows with time (DEC-84).
+  const CHECK_POINTS = [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7]];
+
+  const params = new URLSearchParams(location.search);
+  const roomName = params.get("room") || "decode-demo";
+  const developerName = params.get("name") || "Developer";
+  const longestReadingMs = 1000 * (Number(params.get("read")) || 60);
+
+  const byId = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  let roomClient = null;  // MiroTalk's RoomClient inside the room frame
+  let recorderStart = 0;
+  let interruption = null;  // why the session cannot be used; set once
+  let measuring = false;
+
+  const recordingTime = () => Number((performance.now() - recorderStart).toFixed(1));
+
+  function showMessage(text, buttonText) {
+    byId("message").textContent = text;
+    byId("next").textContent = buttonText || "";
+    byId("next").hidden = !buttonText;
+    byId("info").hidden = false;
+  }
+
+  function interrupt(reason) {
+    if (measuring && !interruption) interruption = reason;
+  }
+
+  function stopIfInterrupted() {
+    if (interruption) throw new Error(interruption);
+  }
+
+  /** Loads the MiroTalk room and returns its client once the camera stream is live. */
+  async function openRoom() {
+    const query = new URLSearchParams({ room: roomName, name: developerName, audio: 0, video: 1, screen: 0, notify: 0 });
+    const frame = document.createElement("iframe");
+    frame.id = "room";
+    frame.title = "Meeting room";
+    // MiroTalk opens the microphone even with audio=0. The consent text covers the webcam only, so block it here.
+    frame.allow = "camera; microphone 'none'; autoplay";
+    frame.src = "/join?" + query;
+    document.body.prepend(frame);
+    const deadline = performance.now() + ROOM_TIMEOUT_MS;
+    while (performance.now() < deadline) {
+      await wait(250);
+      // `rc` is a top-level `let` in MiroTalk's Room.js, so it is not a property of the frame's window.
+      const client = frame.contentWindow.eval("typeof rc === 'undefined' ? null : rc");
+      const track = client?.localVideoStream?.getVideoTracks()[0];
+      if (track?.readyState === "live" && client.recording) return client;
+    }
+    frame.remove();  // closes the camera if it did open
+    throw new Error("The room did not deliver a camera stream");
+  }
+
+  /** Starts MiroTalk's recorder with server upload, video only: the consent text covers no sound. */
+  async function startRoomRecording() {
+    roomClient = await openRoom();
+    roomClient.recording.recSyncServerRecording = true;
+    // startRecording() would add the sound of the room, so its video part is called directly.
+    recorderStart = performance.now();
+    roomClient.startMobileRecording({ mimeType: roomClient.getSupportedMimeTypes()[0] }, []);
+    const recorder = roomClient.mediaRecorder;
+    if (!recorder) throw new Error("The recorder did not start");
+    await new Promise((resolve, reject) => {
+      recorder.addEventListener("start", resolve);
+      recorder.addEventListener("error", reject);
+    });
+    recorder.addEventListener("stop", () => interrupt("The recording stopped."));
+    roomClient.localVideoStream.getVideoTracks()[0].addEventListener("ended", () => interrupt("The camera stopped."));
+  }
+
+  /** Shows one point and returns its event, in the format of the DEC-39 pilot JSON. */
+  async function showPoint(set, round, idx, [fx, fy]) {
+    byId("dot").style.left = 100 * fx + "%";
+    byId("dot").style.top = 100 * fy + "%";
+    const onset = recordingTime();
+    await wait(POINT_MS);
+    stopIfInterrupted();
+    return { set, round, idx, fx, fy, onset_ms: onset, use_from_ms: onset + DISCARD_MS, offset_ms: recordingTime() };
+  }
+
+  async function showPoints(set, round, points) {
+    byId("dot").hidden = true;
+    byId("points").hidden = false;
+    await wait(SETTLE_MS);
+    byId("dot").hidden = false;
+    const events = [];
+    for (const [idx, point] of points.entries()) events.push(await showPoint(set, round, idx, point));
+    byId("points").hidden = true;
+    return events;
+  }
+
+  /** Loads the code page out of sight, so its layout is ready when reading starts. */
+  async function loadCode() {
+    const frame = document.createElement("iframe");
+    frame.id = "code";
+    frame.title = "Code to read";
+    frame.src = "../dec-83/code-view.html?code=A";  // the reference data covers Code A only
+    frame.style.visibility = "hidden";
+    const loaded = new Promise((resolve) => frame.addEventListener("load", resolve));
+    document.body.append(frame);
+    await loaded;
+    return frame;
+  }
+
+  /** Shows the code until the Developer finishes or time is up; returns when and where it was shown. */
+  async function readCode(frame) {
+    frame.style.visibility = "visible";
+    byId("done").hidden = false;
+    await new Promise(requestAnimationFrame);
+    const onset = recordingTime();
+    const finished = new Promise((resolve) => byId("done").addEventListener("click", resolve, { once: true }));
+    await Promise.race([finished, wait(longestReadingMs)]);
+    const offset = recordingTime();
+    byId("done").hidden = true;
+    stopIfInterrupted();
+    const view = frame.contentWindow.decodeCodeView;
+    frame.remove();
+    const { left, top, width, height } = view.panel;
+    const percentX = (x) => Number((100 * x / view.viewport.width).toFixed(3));
+    const percentY = (y) => Number((100 * y / view.viewport.height).toFixed(3));
+    return {
+      snippet: view.snippet,
+      onset_ms: onset,
+      offset_ms: offset,
+      // left, top, right, bottom in percent of the screen, as to_aoi.py --panel expects
+      panel_pct: [percentX(left), percentY(top), percentX(left + width), percentY(top + height)],
+      view,
+    };
+  }
+
+  /** Runs every timed step in full screen. Any interruption makes the session unusable and throws. */
+  async function measure() {
+    await document.documentElement.requestFullscreen();
+    byId("info").hidden = true;
+    const codeFrame = await loadCode();
+    await wait(600);  // full-screen layout
+    const viewport = { width: innerWidth, height: innerHeight };
+    measuring = true;
+    if (roomClient.mediaRecorder?.state !== "recording") interrupt("The recording stopped.");
+    stopIfInterrupted();
+    const grid = CALIBRATION_FRACTIONS.flatMap((y) => CALIBRATION_FRACTIONS.map((x) => [x, y]));
+    const calibration = await showPoints("calib", 1, grid);
+    const checksBefore = await showPoints("eval", 1, CHECK_POINTS);
+    const code = await readCode(codeFrame);
+    const checksAfter = await showPoints("eval", 2, CHECK_POINTS);
+    measuring = false;
+    return { viewport, events: [...calibration, ...checksBefore, ...checksAfter], code };
+  }
+
+  /** Stops the recorder, waits until MiroTalk has uploaded the last chunk, and returns when it stopped. */
+  async function finishRecording() {
+    const saved = roomClient._recordingSave.promise;
+    const stopped = recordingTime();
+    roomClient.stopRecording();
+    await saved;
+    return stopped;
+  }
+
+  async function uploadSession(session) {
+    const response = await fetch("/recSession?" + new URLSearchParams({ fileName: roomClient.recServerFileName }), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + roomClient.recUploadToken },
+      body: JSON.stringify(session),
+    });
+    if (!response.ok) throw new Error("The session data was not saved: " + (await response.text()));
+  }
+
+  async function runSession(consentAnsweredAt) {
+    try {
+      const camera = roomClient.localVideoStream.getVideoTracks()[0];
+      const measured = await measure();
+      showMessage("Uploading the recording…");
+      const recordingStopped = await finishRecording();
+      await uploadSession({
+        issue: "DEC-70",
+        version: 1,
+        created: new Date().toISOString(),
+        consent: { answer: "accepted", answered_at: consentAnsweredAt },
+        clock: "ms since MediaRecorder.start() was called",
+        recording_stopped_ms: recordingStopped,  // ties this clock to the last video frame (analyze_session.py)
+        camera: { label: camera.label, settings: camera.getSettings() },
+        browser: navigator.userAgent,
+        device_pixel_ratio: devicePixelRatio,
+        ...measured,
+      });
+      showMessage("Finished. Thank you.\n\nRecording: " + roomClient.recServerFileName);
+    } catch (error) {
+      measuring = false;
+      console.error("DEC-70 session", error);
+      if (roomClient.mediaRecorder?.state === "recording") roomClient.stopRecording();
+      for (const id of ["points", "done"]) byId(id).hidden = true;
+      byId("code")?.remove();
+      showMessage("This session cannot be used. " + error.message + "\nReload the page to start again.");
+    } finally {
+      byId("room").remove();  // leaves the room and closes the camera
+      if (document.fullscreenElement) await document.exitFullscreen();
+    }
+  }
+
+  byId("consent").addEventListener("load", () => {
+    const consentWindow = byId("consent").contentWindow;
+    // consent.html calls startRecording() only from Accept. Its own version records locally without
+    // upload, so the room's recorder takes its place here.
+    consentWindow.startRecording = async () => {
+      consentWindow.decodeConsent.cameraRequested = true;
+      await startRoomRecording();
+      consentWindow.decodeConsent.recording = true;
+      const answeredAt = new Date().toISOString();
+      showMessage("Sit still, about 60 cm from the screen.\n" +
+        "Look at the red centre of each point. Then read the code until you understand what it does.\n" +
+        "Points appear once more at the end.", "Start");
+      byId("next").addEventListener("click", () => runSession(answeredAt), { once: true });
+      byId("consent").hidden = true;
+    };
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) interrupt("Full screen was closed.");
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) interrupt("The page was hidden."); });
+  addEventListener("resize", () => interrupt("The window size changed."));
+</script>
+</body>
+</html>
