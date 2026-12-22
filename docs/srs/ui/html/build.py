@@ -156,7 +156,7 @@ UI3 = page(
   <div class="row">Gaze quality <span class="warn dot">Low</span></div>
   <div class="alert"><b>Gaze quality is low</b>The candidate may have moved. Recalibrate to keep results reliable.</div>
   <div class="spacer"></div>
-  <div class="hint">Recording stays in the candidate's browser until the session ends.</div>
+  <div class="hint">The recording is uploaded in 4-second parts while the Developer reads.</div>
   <div class="actions"><div class="btn secondary">Recalibrate</div><div class="btn primary">End Analysis</div></div>
 </div></div>""",
 )

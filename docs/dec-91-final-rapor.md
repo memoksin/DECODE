@@ -38,11 +38,11 @@ Uygulanan düzeltmeler:
 - MiroTalk SFU'nun neden seçildiği 1.5.1'e eklendi (4 Kasım toplantısı; kaynak DEC-16, DEC-44).
 - Tahmin bölümü COCOMO II yerine Function Point + Basic COCOMO + Jones kullanıyor (DEC-61).
 - Limitations ve Assumptions güncel: L2CS-Net seçildi, veri seti Peitek vd. (2022), MiroTalk 2.8.68'e (`363cbe2`) sabit.
-- UI-3 ekranında blok kutuları yerine 3×3 grid var (`docs/srs/ui/`).
+- UI-3 ekranında blok kutuları yerine 3×3 grid var (`docs/srs/ui/`). Component Diagram metni ve UI-3, videonun kayıt sürerken 4 saniyelik parçalarla yüklendiğini söylüyor (DEC-82).
 
 ## Ölçümler
 
-Yeni ölçüm yok. Rapordaki sayılar DEC-39, DEC-45, DEC-62, DEC-84, DEC-101, DEC-102 ve DEC-115 dosyalarından geliyor.
+Yeni ölçüm yok. Rapordaki sayılar DEC-39, DEC-45, DEC-62, DEC-84, DEC-101, DEC-103, DEC-108, DEC-109 ve DEC-115 dosyalarından geliyor.
 
 ## Sınırlamalar
 
