@@ -1,6 +1,6 @@
 # DEC-66: Webcam fixation → 3×3 AOI dizisi → STA girdisi
 
-Durum: kod hazır, gerçek bir pilot kaydında uçtan uca çalıştı (7 Aralık 2026, Mehmet + agent). Grid, DEC-64'ün hücre koordinatları gelene kadar eşit hücreli. Şükrü Hoca'ya gösterilmedi.
+Durum: kod hazır, gerçek bir pilot kaydında uçtan uca çalıştı (7 Aralık 2026, Mehmet + agent). Varsayılan eşit grid korunuyor. DEC-104 uyumu için --image-size kullanılabilir. Şükrü Hoca'ya gösterilmedi.
 
 ## Sonuç
 
@@ -51,16 +51,20 @@ Codex, Mehmet’in 5 Aralık [DEC-84](dec-84-fixation.md) kayıtlarında saklana
 
 İki oturum aynı kişiye ait. Kalibrasyon dahil tüm kayıt kullanıldığı için yalnız dosya uyumu sınandı.
 
+### 19 Aralık 2026 • DEC-104 uyumu
+
+Codex, M4 Max, macOS 27.2.1, Python 3.12.14. Yerel DEC-83 aoi-grid.json içindeki LengthOfLast 747×435 ve Palindrome 791×210 için --panel 10 20 90 80 ve --image-size ile sınırları sınadım. Her görselde 35 sentetik örnekten 20 satır yazıldı, 15 dışarıda kaldı. İki TSV de DEC-104 convert.py ile bayt bayt aynı. Gerçek okumada panel konumu ayrıca kaydedilmeli.
+
 ## Sınırlamalar
 
-- **Grid eşit hücreli.** DEC-64 (Burcu) ortak Java kodunun hücre koordinatlarını verince hücre sınırları değişecek. Kod şu an yalnız eşit bölme yapıyor.
+- Varsayılan grid sağ ve alt kenarı içerir. DEC-104 için --image-size genişlik yükseklik verildiğinde sınırlar tam piksele yuvarlanır ve sağ/alt kenar dışarıda kalır. --panel, görüntünün gerçek ekran dikdörtgeni olmalı.
 - **Kod panelinin ekrandaki yeri bilinmiyor.** Prototipte Code View (DEC-83) gelince `--panel` değeri ondan okunmalı. Panel küçüldükçe aynı gaze hatası daha çok hücre kaçırır (DEC-84 Sınırlamalar).
 - Test kaydı kod okuma değil, nokta takibi. Gerçek kod okuma kaydı yok.
 - Panel dışı fixation'lar atılıyor. Kenara yakın gaze hatası (DEC-84) bunların bir kısmını yanlışlıkla dışarıda bırakabilir; sayısı her çalıştırmada yazılır.
 
 ## Todo
 
-- [ ] DEC-64 hücre koordinatları gelince eşit bölme yerine onları kullan.
+- [x] DEC-83 görsel boyutlarıyla DEC-104 piksel sınırlarını doğrula.
 - [ ] Code View (DEC-83) panel konumunu kayda yazsın; `--panel` oradan gelsin.
 - [ ] Mehmet: çıktıyı Şükrü Hoca'ya göster, biçim uygun mu sor (issue'daki adım).
 

@@ -9,7 +9,7 @@ The grid covers the code panel (--panel left top right bottom, screen %; default
 and is split into equal cells, AOI 0..8 = A..I row by row, as in experiments/dec-63.
 Fixations outside the panel are dropped and counted. Consecutive fixations in one cell are kept as
 separate rows: STA-DS merges them itself (getNumberedSequence gives them one number and sums durations).
-TODO(DEC-64): equal cells until Burcu's cell coordinates for the shared Java code are ready.
+Use --image-size WIDTH HEIGHT to match DEC-104 rounded pixel boundaries and half-open image bounds.
 """
 
 import argparse
@@ -40,7 +40,25 @@ def cell_of(x_pct, y_pct, panel, rows=3, cols=3):
     return row * cols + col
 
 
-def aoi_sequence(fixations, panel):
+def image_band(position, start, end, size):
+    """Match DEC-104 rounded third-pixel boundaries in screen coordinates."""
+    for band in (1, 2):
+        boundary = start + (end - start) * round(band * size / 3) / size
+        if position < boundary:
+            return band - 1
+    return 2
+
+
+def image_cell(x_pct, y_pct, panel, image_size):
+    """Use the displayed code rectangle and the original image size to match DEC-104."""
+    left, top, right, bottom = panel
+    if not (left <= x_pct < right and top <= y_pct < bottom):
+        return None
+    width, height = image_size
+    return 3 * image_band(y_pct, top, bottom, height) + image_band(x_pct, left, right, width)
+
+
+def aoi_sequence(fixations, panel, image_size=None):
     """Map fixation dicts (x_pct, y_pct, dur_ms) to [(aoi, dur_ms)]; returns (sequence, dropped count).
 
     Raises:
@@ -53,7 +71,7 @@ def aoi_sequence(fixations, panel):
             duration = round(float(fixation["dur_ms"]))
         except (KeyError, TypeError, ValueError) as error:
             raise ValueError(f"row {row_number}: {error!r}") from error
-        aoi = cell_of(x_pct, y_pct, panel)
+        aoi = image_cell(x_pct, y_pct, panel, image_size) if image_size else cell_of(x_pct, y_pct, panel)
         if aoi is None:
             dropped += 1
         else:
@@ -113,6 +131,15 @@ def self_test():
     assert cell_of(29, 21, offset_panel) == 0 and cell_of(31, 41, offset_panel) == 4
     assert cell_of(70, 80, offset_panel) == 8
 
+    image = (791, 210)
+    assert image_cell(100, 50, full, image) is None
+    assert image_cell(50, 100, full, image) is None
+    assert image_cell(263.9 * 100 / 791, 0, full, image) == 0
+    assert image_cell(264 * 100 / 791, 0, full, image) == 1
+    assert image_cell(527 * 100 / 791, 50, full, image) == 5
+    assert image_cell(10, 20, offset_panel, image) == 0
+    assert image_cell(69, 79, offset_panel, image) == 8
+
     fixations = [
         {"x_pct": "10", "y_pct": "10", "dur_ms": "200.0"},
         {"x_pct": "-5", "y_pct": "50", "dur_ms": "150"},
@@ -149,7 +176,10 @@ def main():
     parser.add_argument("output", type=Path, help="STA-DS input file to write (.tsv)")
     parser.add_argument("inputs", nargs="+", type=parse_input, help="PARTICIPANT=fixations.csv")
     parser.add_argument("--panel", nargs=4, type=float, default=(0, 0, 100, 100), metavar=("L", "T", "R", "B"))
+    parser.add_argument("--image-size", nargs=2, type=int, metavar=("WIDTH", "HEIGHT"), help="DEC-104 image pixels")
     args = parser.parse_args()
+    if args.image_size and min(args.image_size) < 3:
+        parser.error("--image-size needs at least 3 pixels on each axis")
     left, top, right, bottom = args.panel
     if not (left < right and top < bottom):
         parser.error("--panel needs left < right and top < bottom")
@@ -161,7 +191,7 @@ def main():
     sequences = {}
     for participant, path in args.inputs:
         try:
-            sequence, dropped = aoi_sequence(read_fixations(path), args.panel)
+            sequence, dropped = aoi_sequence(read_fixations(path), args.panel, args.image_size)
         except ValueError as error:
             sys.exit(f"{path}: {error}")
         sequences[participant] = sequence
