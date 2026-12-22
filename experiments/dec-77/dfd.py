@@ -5,6 +5,7 @@ One element list -> docs/sdd/dfd-level-0.drawio (edit in draw.io)
 Layout: Sude's vertical draft (27 Nov 2026): processes in one centre column,
 entities and stores on both sides, orthogonal flows, font 20 for the report.
 Notation: Gane-Sarson style boxes. Stdlib only.
+The drawing functions take a diagram (name, nodes, edges, size), so DEC-95 reuses them.
 
 Run: python3 experiments/dec-77/dfd.py  (self-check: --test)
 """
@@ -19,13 +20,14 @@ OUT = os.path.join(ROOT, "docs", "sdd")
 FONT = "Arial"
 FS = 20
 PFILL = "#E3EAF5"
+STROKE = 'stroke="#222" stroke-width="1.6"'
 
 # columns (centre x) and rows (centre y)
 LX, PX, RX = 205, 700, 1205
 ROW = {k: v for k, v in zip(["int", 1, 2, 3, 4, 5, 6, 7], [50, 220, 390, 560, 730, 900, 1070, 1240], strict=True)}
 L1, L2, R1, R2 = 22, 58, 1370, 1408  # outer lanes
 PW, PH = 300, 110  # process box
-W, H = 1430, 1320
+W, H = 1430, 1350
 
 # id: (kind, label, cx, cy, w, h)
 NODES = {
@@ -77,8 +79,16 @@ def mid_y(n, d=0):
 # points: full polyline from src boundary to dst boundary.
 EDGES = [
     ("p1", "int", "Join Link", [(PX - 60, top("p1")), (PX - 60, bottom("int"))], 0.5, (-10, 0), "end"),
-    ("int", "p1", "Session Details", [(PX + 60, bottom("int")), (PX + 60, top("p1"))], 0.5, (10, 0), "start"),
-    ("p1", "d1", "Session Info", [(left("p1"), mid_y("p1")), (right("d1"), mid_y("d1"))], 0.5, (0, -16), "middle"),
+    ("int", "p1", "Session Details,\nE-mail", [(PX + 60, bottom("int")), (PX + 60, top("p1"))], 0.5, (10, 0), "start"),
+    (
+        "p1",
+        "d1",
+        "Session Info,\nE-mail",
+        [(left("p1"), mid_y("p1")), (right("d1"), mid_y("d1"))],
+        0.5,
+        (0, -30),
+        "middle",
+    ),
     ("p1", "p2", "Session Info", [(PX, bottom("p1")), (PX, top("p2"))], 0.5, (10, 0), "start"),
     (
         "p2",
@@ -156,7 +166,7 @@ EDGES = [
     (
         "d1",
         "p6",
-        "Session Data",
+        "Session Data, E-mail",
         [(left("d1"), mid_y("d1")), (L2, mid_y("d1")), (L2, mid_y("p6", -20)), (left("p6"), mid_y("p6", -20))],
         0.85,
         (0, -16),
@@ -165,9 +175,9 @@ EDGES = [
     (
         "p6",
         "int",
-        "Classification Report",
+        "Classification Report (PDF, E-mail)",
         [(left("p6"), mid_y("p6", 25)), (L1, mid_y("p6", 25)), (L1, mid_y("int")), (left("int"), mid_y("int"))],
-        0.93,
+        0.9,
         (0, -16),
         "middle",
     ),
@@ -197,13 +207,17 @@ EDGES = [
     (
         "ds",
         "p7",
-        "Raw\nGaze Data",
+        "Raw Gaze Data,\nExperience Years,\nCode Images",
         [(left("ds"), mid_y("ds", 15)), (right("p7"), mid_y("p7", 15))],
         0.5,
-        (25, -26),
+        (0, 44),
         "middle",
     ),
 ]
+
+
+# One diagram = output file name, title, boxes, flows and page size.
+LEVEL_0 = {"name": "dfd-level-0", "title": "DFD level 0", "nodes": NODES, "edges": EDGES, "size": (W, H)}
 
 
 def length(pts):
@@ -223,39 +237,49 @@ def at(pts, f):
     return pts[-1]
 
 
-def box(n):
-    """Box (x, y, w, h) of a node."""
-    _, _, cx, cy, w, h = NODES[n]
+def box(nodes, n):
+    """Box (x, y, w, h) of node n."""
+    _, _, cx, cy, w, h = nodes[n]
     return cx - w / 2, cy - h / 2, w, h
 
 
-def rel(n, p):
+def rel(nodes, n, p):
     """Point p as 0..1 fractions of node n (draw.io exit/entry)."""
-    x, y, w, h = box(n)
+    x, y, w, h = box(nodes, n)
     return round((p[0] - x) / w, 4), round((p[1] - y) / h, 4)
 
 
-def drawio():
-    """Write the editable draw.io file to docs/sdd/."""
-    cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
-    for nid, (kind, label, cx, cy, w, h) in NODES.items():
-        x, y = cx - w / 2, cy - h / 2
-        if kind == "proc":
-            num, name = label.split("|")
-            val = f"{num}<hr>{name}"
-            style = f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={PFILL};verticalAlign=top;spacingTop=2;"
-        else:
-            val = label
-            style = "rounded=0;whiteSpace=wrap;html=1;"
-        style += f"fontFamily={FONT};fontSize={FS};"
-        cells.append(
-            f'<mxCell id="{nid}" value="{html.escape(val, quote=True)}" style="{style}" '
-            f'vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" '
-            'as="geometry"/></mxCell>'
+def node_cell(nid, node):
+    """Return the draw.io cell of one box."""
+    kind, label, cx, cy, w, h = node
+    x, y = cx - w / 2, cy - h / 2
+    val = label
+    if kind == "proc":
+        num, name = label.split("|")
+        val = f"{num}<hr>{name}"
+        style = f"rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor={PFILL};verticalAlign=top;spacingTop=2;"
+    elif kind == "frame":
+        style = (
+            "rounded=0;dashed=1;html=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=6;"
         )
-    for i, (s, t, label, pts, f, (dx, dy), _) in enumerate(EDGES):
-        ex, ey = rel(s, pts[0])
-        nx, ny = rel(t, pts[-1])
+    else:
+        style = "rounded=0;whiteSpace=wrap;html=1;"
+    style += f"fontFamily={FONT};fontSize={FS};"
+    return (
+        f'<mxCell id="{nid}" value="{html.escape(val, quote=True)}" style="{style}" '
+        f'vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" '
+        'as="geometry"/></mxCell>'
+    )
+
+
+def drawio(diagram):
+    """Write the editable draw.io file to docs/sdd/."""
+    nodes = diagram["nodes"]
+    cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
+    cells += [node_cell(nid, node) for nid, node in nodes.items()]
+    for i, (s, t, label, pts, f, (dx, dy), _) in enumerate(diagram["edges"]):
+        ex, ey = rel(nodes, s, pts[0])
+        nx, ny = rel(nodes, t, pts[-1])
         style = (
             "endArrow=block;endFill=1;html=1;rounded=0;edgeStyle=none;"
             f"exitX={ex};exitY={ey};exitDx=0;exitDy=0;"
@@ -271,10 +295,10 @@ def drawio():
             f'as="geometry"><mxPoint x="{dx}" y="{dy}" as="offset"/>{way}</mxGeometry></mxCell>'
         )
     xml = (
-        '<mxfile><diagram name="DFD level 0" id="dfd0">'
+        f'<mxfile><diagram name="{diagram["title"]}" id="{diagram["name"]}">'
         '<mxGraphModel grid="0" page="0"><root>' + "".join(cells) + "</root></mxGraphModel></diagram></mxfile>\n"
     )
-    with open(os.path.join(OUT, "dfd-level-0.drawio"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(OUT, diagram["name"] + ".drawio"), "w", encoding="utf-8") as fh:
         fh.write(xml)
 
 
@@ -309,58 +333,69 @@ def wrap(s, n):
     return lines + [cur]
 
 
-def svg():
-    """Render the DFD as SVG next to this script."""
+def svg_node(nodes, nid):
+    """Return the SVG parts of one box."""
+    kind, label, cx, cy, _, _ = nodes[nid]
+    x, y, w, h = box(nodes, nid)
+    if kind == "frame":
+        frame = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#666" stroke-dasharray="8 6"/>'
+        return [frame, text(x + 10, y + 18, label, "start")]
+    if kind != "proc":
+        return [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#fff" {STROKE}/>', text(cx, cy, label)]
+    num, name = label.split("|")
+    return [
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{PFILL}" {STROKE}/>',
+        text(cx, y + 18, num),
+        f'<line x1="{x + 30}" y1="{y + 36}" x2="{x + w - 30}" y2="{y + 36}" stroke="#666" stroke-width="1"/>',
+        text(cx, y + 36 + (h - 36) / 2, "\n".join(wrap(name, 24))),
+    ]
+
+
+def svg(diagram, folder):
+    """Render the diagram as SVG into folder and return the file path."""
+    width, height = diagram["size"]
     p = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="{FONT}">',
+        (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+            f'viewBox="0 0 {width} {height}" font-family="{FONT}">'
+        ),
         '<rect width="100%" height="100%" fill="#fff"/>',
         (
             '<defs><marker id="a" markerWidth="12" markerHeight="10" refX="11" refY="5" '
             'orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,5 L0,10 z"/></marker></defs>'
         ),
     ]
-    sk = 'stroke="#222" stroke-width="1.6"'
-    for e in EDGES:
-        pts = e[3]
-        p.append(f'<polyline points="{" ".join(f"{x},{y}" for x, y in pts)}" fill="none" {sk} marker-end="url(#a)"/>')
-    for nid, (kind, label, cx, cy, w, h) in NODES.items():
-        x, y, _, _ = box(nid)
-        if kind == "proc":
-            num, name = label.split("|")
-            p.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{PFILL}" {sk}/>')
-            p.append(text(cx, y + 18, num))
-            p.append(
-                f'<line x1="{x + 30}" y1="{y + 36}" x2="{x + w - 30}" y2="{y + 36}" stroke="#666" stroke-width="1"/>'
-            )
-            p.append(text(cx, y + 36 + (h - 36) / 2, "\n".join(wrap(name, 24))))
-        else:
-            p.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#fff" {sk}/>')
-            p.append(text(cx, cy, label))
-    for _s, _t, label, pts, f, (dx, dy), anchor in EDGES:
+    for edge in diagram["edges"]:
+        points = " ".join(f"{x},{y}" for x, y in edge[3])
+        p.append(f'<polyline points="{points}" fill="none" {STROKE} marker-end="url(#a)"/>')
+    for nid in diagram["nodes"]:
+        p += svg_node(diagram["nodes"], nid)
+    for _s, _t, label, pts, f, (dx, dy), anchor in diagram["edges"]:
         lx, ly = at(pts, f)
         p.append(text(lx + dx, ly + dy, label, anchor, bg=True))
     p.append("</svg>")
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dfd-level-0.svg")
+    path = os.path.join(folder, diagram["name"] + ".svg")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("".join(p))
     return path
 
 
-def self_test():
-    """Check that every flow starts and ends on its own boxes and is orthogonal."""
-    for s, t, _label, pts, *_ in EDGES:
-        assert s in NODES and t in NODES, (s, t)
+def check(diagram):
+    """Assert that every flow is orthogonal and starts and ends on the border of its boxes."""
+    nodes = diagram["nodes"]
+    for s, t, _label, pts, *_ in diagram["edges"]:
+        assert s in nodes and t in nodes, (s, t)
         for n, p in ((s, pts[0]), (t, pts[-1])):
-            fx, fy = rel(n, p)
+            fx, fy = rel(nodes, n, p)
             assert 0 <= fx <= 1 and 0 <= fy <= 1 and (fx in (0, 1) or fy in (0, 1)), (n, p)
         for a, b in itertools.pairwise(pts):
             assert a[0] == b[0] or a[1] == b[1], (s, t, a, b)
-    print("ok")
 
 
 if __name__ == "__main__":
     if "--test" in sys.argv:
-        self_test()
+        check(LEVEL_0)
+        print("ok")
     else:
-        drawio()
-        print(svg(), W, H)
+        drawio(LEVEL_0)
+        print(svg(LEVEL_0, os.path.dirname(os.path.abspath(__file__))), W, H)
