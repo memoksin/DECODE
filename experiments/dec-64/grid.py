@@ -2,6 +2,7 @@
 
   grid.py snippet.png                  writes snippet_grid.csv and snippet_grid.png next to the image
   grid.py snippet.png --out out_dir    writes them to out_dir instead
+  grid.py snippet.png --grid 4         4x4 cells (A-P) instead of 3x3; files are named snippet_grid4x4.csv (DEC-110)
   grid.py --test                       self-check (stdlib only, no files kept)
 
 Cells are named row by row: A B C / D E F / G H I.
@@ -19,7 +20,8 @@ import tempfile
 from pathlib import Path
 
 N = 3
-NAMES = "ABCDEFGHI"
+NAMES = "ABCDEFGHIJKLMNOP"  # enough for the largest grid (4x4)
+GRID_SIZES = (2, 3, 4)
 LINE_COLOR = (220, 20, 60)
 LABEL_COLOR = (220, 20, 60)
 
@@ -29,13 +31,13 @@ def edges(size: int, n: int = N) -> list[int]:
     return [round(i * size / n) for i in range(n + 1)]
 
 
-def cells(width: int, height: int) -> list[tuple[str, int, int, int, int]]:
-    """(name, x1, y1, x2, y2) for the 9 cells, row by row."""
-    xs, ys = edges(width), edges(height)
+def cells(width: int, height: int, grid: int = N) -> list[tuple[str, int, int, int, int]]:
+    """(name, x1, y1, x2, y2) for the grid x grid cells, row by row."""
+    xs, ys = edges(width, grid), edges(height, grid)
     out = []
-    for r in range(N):
-        for c in range(N):
-            out.append((NAMES[r * N + c], xs[c], ys[r], xs[c + 1], ys[r + 1]))
+    for r in range(grid):
+        for c in range(grid):
+            out.append((NAMES[r * grid + c], xs[c], ys[r], xs[c + 1], ys[r + 1]))
     return out
 
 
@@ -60,16 +62,20 @@ def draw_overlay(img, rows: list[tuple[str, int, int, int, int]]):
     return out
 
 
-def run(image_path: Path, out_dir: Path) -> tuple[Path, Path]:
-    """Split one image into the grid, write <stem>_grid.csv and <stem>_grid.png, return their paths."""
+def run(image_path: Path, out_dir: Path, grid: int = N) -> tuple[Path, Path]:
+    """Split one image into the grid, write <stem>_grid.csv and <stem>_grid.png, return their paths.
+
+    Other grid sizes get the size in the name (<stem>_grid4x4.csv) so the 3x3 files keep their names.
+    """
     from PIL import Image
 
     img = Image.open(image_path)
-    rows = cells(*img.size)
+    rows = cells(*img.size, grid)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = image_path.stem
-    csv_path = out_dir / f"{stem}_grid.csv"
-    png_path = out_dir / f"{stem}_grid.png"
+    suffix = "grid" if grid == N else f"grid{grid}x{grid}"
+    csv_path = out_dir / f"{stem}_{suffix}.csv"
+    png_path = out_dir / f"{stem}_{suffix}.png"
     write_csv(csv_path, rows)
     draw_overlay(img, rows).save(png_path)
     print(f"{image_path.name}: {img.size[0]}x{img.size[1]} px")
@@ -87,7 +93,7 @@ def self_test() -> int:
     # 9 cells, names A-I, no gap, no overlap, whole image covered
     for w, h in [(99, 99), (100, 101), (1280, 720), (7, 5)]:
         rows = cells(w, h)
-        assert [r[0] for r in rows] == list(NAMES)
+        assert [r[0] for r in rows] == list(NAMES[: N * N])
         area = sum((x2 - x1) * (y2 - y1) for _, x1, y1, x2, y2 in rows)
         assert area == w * h, (w, h, area)
         assert rows[0][1:3] == (0, 0) and rows[-1][3:5] == (w, h)
@@ -97,6 +103,13 @@ def self_test() -> int:
         for r in range(N - 1):
             for c in range(N):
                 assert rows[r * N + c][4] == rows[(r + 1) * N + c][2]
+    # other grid sizes (DEC-110): 2x2 has 4 cells, 4x4 has 16, both tile the image
+    for grid in (2, 4):
+        rows = cells(747, 435, grid)
+        assert [r[0] for r in rows] == list(NAMES[: grid * grid])
+        assert sum((x2 - x1) * (y2 - y1) for _, x1, y1, x2, y2 in rows) == 747 * 435
+        assert rows[-1][3:5] == (747, 435)
+    assert cells(100, 60) == cells(100, 60, 3)
     # CSV round trip
     with tempfile.TemporaryDirectory() as tmp:
         csv_path = Path(tmp) / "t_grid.csv"
@@ -113,13 +126,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("image", nargs="?", type=Path)
     ap.add_argument("--out", type=Path, help="output folder (default: next to the image)")
+    ap.add_argument("--grid", type=int, default=N, choices=GRID_SIZES, help="cells per side (default: 3)")
     ap.add_argument("--test", action="store_true")
     args = ap.parse_args()
     if args.test:
         return self_test()
     if args.image is None:
         ap.error("image path required (or --test)")
-    run(args.image, args.out or args.image.parent)
+    run(args.image, args.out or args.image.parent, args.grid)
     return 0
 
 
