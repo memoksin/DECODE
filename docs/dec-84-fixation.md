@@ -86,6 +86,16 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 
 **Kare düzeyinde model karşılaştırması (aynı kayıt, `analyze.py`).** eval, medyan: L2CS 2,2°, MediaPipe 5,9°. Ayrıntı: `experiments/dec-39/results-pilot-2026-12-05T16-26-22.md`. DEC-39'da (İrem) L2CS 1,3° idi; kişi ve koşullar farklı.
 
+**Magnetic gaze ilk deneme: sabit kayma düzeltmesi (7 Aralık 2026, agent, `magnetic.py`).** 3×3 grid'de "en yakın hücreye yapıştırma" tek başına bir şey değiştirmez: fixation zaten en yakın hücrededir. Kazanç ancak hücre bakılmadan önce öğrenilmiş bir kayma çıkarılırsa gelir. Pilot kayıtlarda hedefler bilindiği için kayma diğer eval noktalarından öğrenildi: `loo` = diğer tüm noktaların medyan hatası (sonraki noktaları da kullanır; gerçekte elde olmayan bilgi); `online` = yalnız önceki noktaların medyan hatası (ara kalibrasyon noktası varmış gibi).
+
+| Kayıt | Puanlanan | Ham | loo | online |
+|---|---|---|---|---|
+| 16:26 | 16 | 12 | 13 | 11 |
+| 18:12 | 16 | 13 | 12 | 13 |
+
+- Sabit kayma düzeltmesi kazanç vermiyor (±1 nokta, gürültü düzeyinde). Neden: kaymanın yönü kayıttan kayda ve turdan tura değişiyor (yukarıda). 2. turda `loo` ham sonuçtan kötü (6 → 4, iki kayıtta da).
+- STA etkisi bu kayıtlarla ölçülemez: pilotta kod okuma yok.
+
 **Donanım ve sürümler:** Apple M4 Max (MacBook Pro, 36 GB), macOS 27.2.1, yalnızca CPU (L2CS `torch.device("cpu")`). Kamera MacBook Pro dahili kamerası (DEC-41). Python 3.12.14, torch 2.5.1, opencv-python 4.11.0, numpy 1.26.4, L2CS-Net `edavalosanaya/L2CS-Net@main`, ağırlık `l2cs_gaze360_resnet50.safetensors` (huggingface.co/py-feat/l2cs).
 
 ## Sınırlamalar
@@ -95,7 +105,7 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - **3×3 grid ekranın tamamına kuruldu.** Gerçek kullanımda grid kod paneline kurulur; panel ekrandan küçükse hücreler de küçülür ve aynı hata daha çok hücre kaçırır.
 - Mesafe karışla ölçüldü (~59 cm); derece değerleri buna bağlı. Yüzde değerleri bağlı değil.
 - **Eşikler L2CS gürültüsüne göre seçildi.** Literatürdeki ~1° yerine 3° kullanıldı. 3°'den küçük hareketler aynı fixation'a girer; bir kod satırı ~0,5° olduğu için satır düzeyi zaten mümkün değil (DEC-39). Grid hücresi ~11°×6°, bu eşikten büyük.
-- **Yavaş hareket bölünür:** ~30°/s'den yavaş sürekli hareket (ör. satır boyunca kayan göz) birkaç kısa fixation'a bölünebilir. Bu I-DT'nin bilinen sınırı. Ardışık aynı AOI'ler DEC-66'da birleşir.
+- **Yavaş hareket bölünür:** ~30°/s'den yavaş sürekli hareket (ör. satır boyunca kayan göz) birkaç kısa fixation'a bölünebilir. Bu I-DT'nin bilinen sınırı. Ardışık aynı AOI'leri STA-DS kendisi birleştirir (`getNumberedSequence`: aynı numara, süreler toplanır).
 - **Kalibrasyondan sonra baş hareketi:** kişi kalibrasyondan sonra yerini değiştirirse ekran eşlemesi kayar. Bu, DEC-39'daki MediaPipe 2. tur kötüleşmesiyle aynı tür bir risk.
 - **Makineye bağımlı:** L2CS süresi tamamen bu CPU'ya bağlı. Burada 344 ms/kare; İrem'in i7-1355U'sunda 745 ms/kare (DEC-39). 1 dakikalık bir kayıt burada ~10 dk, orada ~22 dk sürer. Gerçek zamanlı değil, ama analiz kayıttan sonra yapılıyor (DEC-44). `--step 2` süreyi yarıya indirir.
 - Kare zamanı OpenCV'nin WebM zaman damgasından alınır. MediaRecorder kaydı değişken kare hızlı olabilir; I-DT gerçek zamanı kullandığı için bundan etkilenmez.
@@ -107,7 +117,8 @@ uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-
 - [x] Doğruluğu bilinen noktalarda ölç (`accuracy.py`, Mehmet'in kaydı, 5 Aralık).
 - [ ] Kenar/köşe noktalarıyla yeni kayıt (`pilot.html` güncel): kenarda hata artıyor mu?
 - [ ] Gürültü koşulları (gözlük, baş hareketi, zaman): DEC-113.
-- [ ] Magnetic gaze: ham / yapıştırılmış / düzeltilmiş veride STA sonucunu karşılaştır; kazancı pilot kaydındaki bilinen noktalarla ölç. Kod bloğu AOI'si için Al Madi (2024) Warp + Attach yöntemi aday (Mehmet, 5 Aralık).
+- [x] Magnetic gaze, sabit kayma düzeltmesi: pilot kayıtlarında kazanç yok (`magnetic.py`, 7 Aralık).
+- [ ] Magnetic gaze: zamanla değişen kayma (HMM / Warp); STA'ya etkisi kod okuma kaydı gelince. Kod bloğu AOI'si için Al Madi (2024) Warp + Attach yöntemi aday (Mehmet, 5 Aralık).
 - [ ] DEC-66: fixation konumlarını (kod paneline göre %) 3×3 grid'e çevir.
 
 ## Fikir: "magnetic gaze" (Mehmet, 5 Aralık; araştırıldı, denenmedi)
