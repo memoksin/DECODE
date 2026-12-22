@@ -1,19 +1,19 @@
 # 6 Conclusion
 
-For the CNG 491 supervisors, the central question is whether a Developer’s gaze during code reading gives the Interviewer reliable evidence of programming experience. The Interviewer conducts the session and need not work in HR. The current evidence supports recording and processing a session. It does not yet support using an individual classification in a hiring decision.
+The prototype can recover fixation intervals from a recorded interview. Whether those intervals let an Interviewer distinguish novice from experienced Developers remains unresolved. The strongest limitation appears even with laboratory eye tracking, before webcam error enters the comparison.
 
 ## Critical evaluation
 
-A 35.6-second MiroTalk recording yielded 1,069 gaze samples and 123 fixations. In two separate calibrated target sessions, 188 of 192 and 205 of 219 fixations fell within the screen. STA-DS read both files. This establishes that the stages exchange data. A fixation can still fall in the wrong code region.
+In the team’s leave-one-out evaluation, each reader was excluded from both reference paths. With clean input, the method issued decisions for 34 of 37 readers on LengthOfLast and 26 of 36 on Palindrome. Balanced accuracy among those classified was 59.72% and 51.52%. Counting abstentions as failures reduced these figures to 55.85% and 38.89%. Omitting undecided readers would hide ten missing decisions on Palindrome.
 
-In a single Developer’s target test, the initial stationary round placed all 16 targets in the correct grid cell. The next four rounds, with changes in head position, placed 31 of 64 correctly. Time and pose changed together. A longer stationary control is needed to separate their effects.
+Adding simulated error with a radial median of 1.8° reduced balanced accuracy among decided cases to 57.53% and 48.33%, respectively. The 30 repetitions per condition reuse the same readers. Independent coordinate noise cannot reproduce tracking loss or sustained drift. These results do not establish accuracy on webcam recordings.
 
-Even with reference eye tracking, the result depended on the snippet. We held out each Developer from both group paths and tolerance selection. At a fixed 75-pixel dispersion threshold, STA classified 35 of 37 readers on LengthOfLast and 25 of 36 on Palindrome. Balanced accuracy among those classified was 64.5% and 44.2%, respectively. Counting abstentions as failures reduced these figures to 61.7% and 30.6%. A system that reports only decided cases can hide a substantial share of readers.
+A 35.6-second MiroTalk recording yielded 1,069 gaze samples and 123 fixations. In two separate calibrated target sessions, STA-DS accepted 188 of 192 and 205 of 219 fixations after screen filtering. File compatibility alone says little about location accuracy. With one initial calibration, one reader hit 16 of 16 cells while stationary and 31 of 64 in four later poses. Time and posture varied together.
 
 ## Semester retrospective
 
-Separating video capture, fixation extraction and path comparison let us test each stage before completing the interview interface. Keeping calibration timestamps and raw measurements made it possible to repeat the analysis with only the first calibration round. The main weakness was testing stationary targets before measuring the effect of posture and the smaller code panel. That made early full-screen results a poor guide to performance during code reading.
+Keeping the recording, target log and gaze estimates separate let us replay calibration choices without recording anyone again. Our initial full-screen tests made it easy to overlook the smaller size of a code panel. Comparing implementations also revealed that they handle consecutive visits to the same cell differently. We need a shared rule before comparing results across pipelines.
 
 ## Work for CNG 492
 
-We will need paired recordings with and without glasses, repeated stationary checks and code-reading sessions from multiple Developers. We should fix the calibration acceptance rule using development data, then evaluate it on unseen people. The comparison should include a simple baseline, per-group errors and the proportion of sessions with no decision. The integrated prototype should record video-processing time separately from the interval between an analysis request and a ready report.
+Fix the panel geometry and repeat-handling rule, then compare STA with a simple baseline on unseen readers. Record coverage and errors for each group. With consent, pair stationary and moving trials at matched times and repeat them with and without glasses. Finally, test actual code reading and measure video processing separately from request-to-report time. Until then, the prototype cannot support individual hiring decisions.
