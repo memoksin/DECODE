@@ -1,6 +1,6 @@
 """DEC-109: how much does the accuracy change when the start of the code window moves a little?
 
-  sensitivity.py [--rec rec]
+  sensitivity.py [--rec rec] [--code B]
   sensitivity.py --test                          self-check (numpy only)
 
 The moment the code appeared is known only to a fraction of a second: the DEC-104 windows and the event
@@ -25,7 +25,6 @@ import extract_fixations
 import permutation
 import psychopy_log
 
-SNIPPET = "LengthOfLast"
 SHIFTS_S = [step / 20 for step in range(-10, 11)]
 MARGIN_S = 0.9  # samples read around the window; fetch_windows.py keeps at least 1 s
 
@@ -36,14 +35,15 @@ def cut(samples: dict[str, np.ndarray], first_ms: float, last_ms: float) -> dict
     return {name: values[keep] for name, values in samples.items()}
 
 
-def load_recordings(rec: Path) -> list[dict]:
+def load_recordings(rec: Path, code: str) -> list[dict]:
     """Samples around the code window of every Developer that has gaze data."""
+    snippet = permutation.select_code(code)
     recordings = []
-    for person in batch.load_participants(batch.DEFAULT_PARTICIPANTS, "A"):
+    for person in batch.load_participants(batch.DEFAULT_PARTICIPANTS, code):
         log, gaze = batch.find_files(rec / f"Participant{person['number']:02d}")
         if log is None or gaze is None:
             continue
-        window = psychopy_log.find_window(log, gaze, SNIPPET)
+        window = psychopy_log.find_window(log, gaze, snippet)
         samples = extract_fixations.read_window(gaze, window.start_s - MARGIN_S, window.end_s + MARGIN_S)
         recordings.append(
             {
@@ -67,9 +67,9 @@ def shifted_fixations(recordings: list[dict], shift_s: float) -> list[dict]:
     return rows
 
 
-def run(rec: Path) -> None:
+def run(rec: Path, code: str) -> None:
     """Print the correct answers per shift, then the range of every method."""
-    recordings = load_recordings(rec)
+    recordings = load_recordings(rec, code)
     columns = [(variant, method) for variant in permutation.VARIANTS for method in permutation.METHODS]
     print("| Shift (s) | " + " | ".join(f"{variant}, {method}" for variant, method in columns) + " |")
     print("|---|" + "---|" * len(columns))
@@ -101,12 +101,13 @@ def main() -> None:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rec", type=Path, default=HERE / "rec")
+    parser.add_argument("--code", choices=permutation.CODES, default="A", help="code letter (DEC-87)")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if args.test:
         self_test()
     else:
-        run(args.rec)
+        run(args.rec, args.code)
 
 
 if __name__ == "__main__":

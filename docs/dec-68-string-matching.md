@@ -69,6 +69,8 @@ python experiments/dec-68/compare.py --test
 | E2 | experienced | AEHEDI | 45,45 | 100,00 | experienced |
 | E3 | experienced | ADEHEI | 54,55 | 66,67 | experienced |
 
+Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında (A varyantı, 18 experienced ve 16 novice; `predict.py --code Code_B --paths ...`). Code B'de yöntem şanstan iyi çıkmadığı için (DEC-102) bu yollarla yapılan tahmin güvenilir değil.
+
 ## Sınırlamalar
 
 - Gerçek veri yalnız Code A; 36 Developer'ın karşılaştırmasında yollar kendi verilerini içerir, doğruluk DEC-102'de ölçüldü (şans düzeyinden anlamlı farklı değil).

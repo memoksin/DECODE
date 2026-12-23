@@ -33,6 +33,24 @@ DEC-101'in geometrisi (HP ProBook 15.6", 60 cm, Code A görseli ekranın %76 × 
 - **4×4 webcam'de anlamsız:** L2CS fixation hatası (1,8–2,2°, DEC-84) yarım hücreyi (1,8°) aşıyor veya ona eşit; fixation komşu hücreye kayabilir. 2×2 ve 3×3'te hata yarım hücreden küçük.
 - Hata değerleri yeni ölçülmedi, DEC-84'ten alındı. Bu hesap yalnız HP ProBook 15.6" ekranı ve 60 cm mesafe için.
 
+## Code B (InsertSort), 23 Aralık 2026
+
+34 Developer (18 experienced, 16 novice; P61 indirilemedi). Aynı hat, görsel 615×385 px. 3×3 satırları DEC-102'den.
+
+| Grid | Varyant | Experienced | Novice | Toplam | Dengeli doğruluk | p (şans, iki yönlü) |
+|---|---|---|---|---|---|---|
+| 2×2 | A | 2/18 | 12/16 | 14/34 | %43,1 | 0,392 |
+| 3×3 | A | 3/18 | 12/16 | 15/34 | %45,8 | 0,608 |
+| 4×4 | A | 6/18 | 3/16 | 9/34 | %26,0 | 0,009 |
+| 2×2 | B | 5/18 | 3/16 | 8/34 | %23,3 | 0,003 |
+| 3×3 | B | 5/18 | 5/16 | 10/34 | %29,5 | 0,024 |
+| 4×4 | B | 5/18 | 11/16 | 16/34 | %48,3 | 0,864 |
+
+- **Hiçbir grid boyutu Code B'de şanstan iyi değil;** en yüksek sonuç 16/34, çoğunluk sınıfının (18/34) altında.
+- Küçük p değerleri şans **altı** sonuçlara ait; "ters ayırıyor" diye yorumlanmaz (bkz. `docs/dec-108-baseline.md`).
+- En iyi boyut kodlar ve varyantlar arasında değişiyor, yani bu veride bir grid boyutu seçilemiyor.
+- Kayıt: Burcu Baran'ın isteğiyle agent çalıştırdı; Dell G15 5510, Windows 11, Python 3.14.0; süre ölçülmedi. Komutlar aşağıdakilerle aynı, `--size "Code B=615x385"` ve `rec/out/codeb/fixations.csv` ile.
+
 ## Yöntem
 
 - **Kod değişikliği:** `experiments/dec-104/convert.py` ve `experiments/dec-64/grid.py` grid boyutunu `--grid N` ile alıyor (2, 3 veya 4; varsayılan 3). `--grid 3` çıktısı, DEC-102'de kullanılan dosyalarla bayt bayt aynı (`cmp` ile dört dosyada kontrol edildi), yani önceki sonuçlar değişmedi. Hücre adları: 2×2 A–D, 3×3 A–I, 4×4 A–P, satır satır. Her iki betiğin `--test` self-check'i yeni boyutları da sınıyor.

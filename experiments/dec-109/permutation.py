@@ -1,6 +1,6 @@
 """DEC-109: permutation test of the DEC-102 and DEC-108 classifiers.
 
-  permutation.py <fixations.csv> [--permutations 2000]
+  permutation.py <fixations.csv> [--permutations 2000] [--code B]
   permutation.py --test                          self-check (stdlib only)
 
 The group labels are shuffled (group sizes stay the same) and the whole leave-one-out run is repeated.
@@ -26,8 +26,9 @@ import fast_sta
 import leave_one_out as loo
 from compare import classify
 
-CODE_NAME = "Code A"
-IMAGE_SIZE = (747, 435)  # LengthOfLast.png, DEC-87
+# code letter -> name in the fixations file, snippet name and image size in pixels (DEC-87)
+CODES = {"A": ("Code A", "LengthOfLast", (747, 435)), "B": ("Code B", "InsertSort", (615, 385))}
+CODE_NAME, _, IMAGE_SIZE = CODES["A"]
 # DEC-104: gaze above the image is dropped, or counted in the top row up to 100 px
 VARIANTS = {"drop": 0, "snap100": 100}
 SEED = 109
@@ -36,6 +37,14 @@ SEED = 109
 Groups = dict[str, dict[str, list[str]]]
 # Returns one dict per Developer: developer, group, predicted
 Method = Callable[[Groups], list[dict]]
+
+
+def select_code(letter: str) -> str:
+    """Switch the code that is analysed and return its snippet name."""
+    # only the parent process reads these two, the workers receive ready-made groups
+    global CODE_NAME, IMAGE_SIZE
+    CODE_NAME, snippet, IMAGE_SIZE = CODES[letter]
+    return snippet
 
 
 def load_groups(fixations: list[dict], snap_top: int) -> Groups:
@@ -169,6 +178,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("fixations", nargs="?", type=Path, help="CSV from DEC-104 batch_fixations.py")
     parser.add_argument("--permutations", type=int, default=2000)
+    parser.add_argument("--code", choices=CODES, default="A", help="code letter (DEC-87)")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if args.test:
@@ -176,6 +186,7 @@ def main() -> None:
     elif args.fixations is None:
         parser.error("give a fixations file (or --test)")
     else:
+        select_code(args.code)
         run(args.fixations, args.permutations)
 
 
