@@ -1,0 +1,125 @@
+/*
+  DEC-116: shared look of the DECODE screens (Liquid Glass, approved preview: docs/ui/liquid-glass/).
+
+  Colours and sizes come from the preview. The preview draws its glass with WebGL; here it is plain CSS
+  (backdrop-filter), so the screens need no library and no build step.
+
+  Code panels must stay opaque: glass behind code would reduce readability.
+*/
+:root {
+  color-scheme: dark;
+  --text: #fff;
+  --text-soft: #e3edff;
+  --accent: #79eee7;
+  --blue: #0877eb;
+  --glass-edge: inset 1px 1px 1px #ffffff80, inset -1px -1px 1px #e0ffff40, 0 30px 60px #0315354d;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background: #081329 url("wall.svg") center / cover no-repeat fixed;
+}
+
+/* page frame: header, scene in the middle, one status line at the bottom */
+.app { display: flex; flex-direction: column; width: min(94%, 1170px); min-height: 100vh; margin: auto; }
+.app > header { display: flex; justify-content: space-between; align-items: center; padding: 26px 0; }
+.logo { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: .16em; }
+.room { display: flex; justify-content: flex-end; align-items: center; gap: 14px; font-size: 15px; color: #dcebf7; }
+.scene { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.note { padding: 24px 0; text-align: center; font-size: 13px; color: #dcf4ff; text-shadow: 0 1px 4px #081633; }
+
+/* glass surfaces */
+.glass { position: relative; border-radius: 28px; background: #1c1f2aa8; box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
+.panel { display: flex; flex-direction: column; gap: 21px; padding: clamp(23px, 3vw, 42px); }
+.eyebrow { color: #95f8ef; font-size: 12px; font-weight: 650; letter-spacing: .15em; }
+.panel h1 { font-size: clamp(26px, 2.4vw, 36px); font-weight: 600; line-height: 1.14; letter-spacing: -.03em; }
+.panel p { color: var(--text-soft); font-size: 17px; line-height: 1.45; }
+.panel ul, .panel ol { display: grid; gap: 14px; padding: 4px 0 6px; list-style: none; }
+.panel li { display: flex; align-items: baseline; gap: 14px; font-size: 15px; line-height: 1.45; }
+.panel ul li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 9px #57ece580; }
+
+.panel ol { counter-reset: step; }
+.panel ol li::before { counter-increment: step; content: counter(step); color: #93fff6; font-size: 14px; font-weight: 700; }
+.card { width: 100%; max-width: 530px; margin: 0 auto; }
+.numbers { display: flex; justify-content: space-between; padding: 15px 0; border-block: 1px solid #fff3; }
+.numbers dt { font-size: 13px; color: #dcebf7; }
+.numbers dd { margin-top: 4px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* controls */
+.check { display: flex; align-items: center; gap: 12px; width: fit-content; font-size: 14px; font-weight: 600; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--blue); cursor: inherit; }
+.actions { display: flex; justify-content: space-between; gap: 14px; margin-top: auto; padding-top: 10px; }
+.actions.end { justify-content: flex-end; }
+.button { height: 48px; padding: 0 24px; border: none; border-radius: 99px; background: #0a1024cc; color: var(--text);
+  box-shadow: inset 0 1px 2px #fffa, 0 4px 12px #06112440; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.button.small { height: 38px; padding: 0 18px; font-size: 14px; }
+.button.primary { min-width: 128px; background: var(--blue); }
+.button:hover:enabled { filter: brightness(1.15); }
+.button:disabled { opacity: .42; cursor: not-allowed; }
+.button:focus-visible, .check input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* answer messages: opaque enough to read on any part of the background */
+.message { padding: 14px 16px; border-radius: 16px; background: #0a1430d9; border-left: 3px solid #8095af; font-size: 15px; line-height: 1.5; }
+.message.ok { border-left-color: var(--accent); }
+
+/* call tiles */
+.call { display: grid; place-items: center; min-height: 420px; overflow: hidden; background: linear-gradient(140deg, #152f5899, #3472a444); }
+.tile-name { position: absolute; left: 28px; bottom: 24px; font-size: 16px; }
+.person { display: grid; place-items: center; width: 142px; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(140deg, #7fdef56b, #9b9ff350); box-shadow: inset 0 2px 2px #fff8, 0 16px 42px #02254d50; }
+.self { position: absolute; right: 16px; bottom: 16px; display: grid; place-content: center; justify-items: center; gap: 8px; width: 32%; aspect-ratio: 16 / 10;
+  border-radius: 20px; overflow: hidden; background: #0b1a3dcc; box-shadow: inset 0 1px 1px #ffffff8a; font-size: 13px; }
+.self .person { width: 52px; font-size: 21px; font-weight: 600; }
+.self video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.self video:not([hidden]) + .self-name { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 99px; background: #0a1430d9; }
+
+.rec { display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; background: #0a1430d9; font-size: 13px; font-weight: 700; }
+.rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; }
+
+/* consent: call on the left, panel on the right */
+.consent { display: grid; grid-template-columns: 1.26fr 1fr; gap: 24px; }
+
+/* calibration dots: plain dark background, nothing else to look at */
+.dots-view { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; background: #071328; }
+.dots-bar { display: flex; align-items: center; gap: 20px; padding: 14px 24px; }
+.dots-bar strong { min-width: 150px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.progress { flex: 1; height: 5px; border-radius: 99px; background: #ffffff24; overflow: hidden; }
+.progress i { display: block; width: 0; height: 100%; background: var(--accent); transition: width .3s; }
+/* the whole window, under the bar: the dots are at the same places as on the DEC-70 recording page */
+.dots-area { position: absolute; inset: 0; }
+.dots-bar, .dots-view p { position: relative; z-index: 1; }
+.dots-view p { padding: 12px 0 18px; text-align: center; font-size: 15px; color: #dcebf7; }
+.place, .target { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
+.place { width: 12px; height: 12px; background: #283956; }
+.place.done { background: #647591; }
+.target { left: 50%; top: 50%; width: 48px; height: 48px; box-shadow: 0 0 0 8px #43aaff2e;
+  background: radial-gradient(circle, #fff 0 10%, #57acff 16%, #0975ec 60%, #86ddff); transition: left .45s, top .45s; }
+.target.validation { background: radial-gradient(circle, #fff 0 10%, #c9a2ff 16%, #8a3ffc 60%, #d9bcff); box-shadow: 0 0 0 8px #a66bff2e; }
+.target.shrink { animation: shrink var(--dot-ms) linear forwards; }
+@keyframes shrink { to { width: 26px; height: 26px; } }
+
+/* code: glass only in the frame; the paper is plain white, like the images of the lab study */
+.code-view { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 0 12px 12px; background: #081329 url("wall.svg") center / cover no-repeat; }
+.code-bar { display: flex; align-items: center; gap: 20px; padding: 9px 12px; }
+.code-bar strong { flex: 1; font-size: 15px; text-shadow: 0 1px 4px #081633; }
+.code-paper { position: relative; flex: 1; min-height: 0; border-radius: 18px; background: #fff; }
+.code-panel { position: absolute; }
+.code-panel img { display: block; width: 100%; height: 100%; }
+.cell { position: absolute; padding: 4px 6px; border: 1px dashed #dc2626b3; color: #dc2626; font-size: 14px; font-weight: 700; pointer-events: none; }
+
+@media (max-width: 850px) {
+  .consent { grid-template-columns: 1fr; gap: 12px; }
+  .app > header { padding: 18px 0 24px; }
+  .panel { gap: 15px; }
+  .panel p, .panel li { font-size: 14px; }
+  .call { min-height: 170px; }
+  .self { gap: 4px; }
+  .self .person { width: 38px; }
+  .call > .person { width: 76px; }
+  .call > .person svg { width: 50px; }
+}

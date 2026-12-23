@@ -18,6 +18,12 @@
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8090", "--directory", "experiments/dec-90"],
       "port": 8090
+    },
+    {
+      "name": "dec-116-screens",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8116", "--directory", "experiments/dec-116"],
+      "port": 8116
     }
   ]
 }

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 950" preserveAspectRatio="xMidYMid slice">
+  <!-- DEC-116 background: same waves as docs/ui/liquid-glass/liquid-glass-preview.html -->
+  <defs>
+    <radialGradient id="glow-right" cx=".93" cy=".2" r=".5"><stop offset="0" stop-color="#2ecaba" stop-opacity=".4"/><stop offset="1" stop-color="#2ecaba" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow-left" cx=".1" cy=".76" r=".55"><stop offset="0" stop-color="#4574ee" stop-opacity=".4"/><stop offset="1" stop-color="#4574ee" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1440" height="950" fill="#081329"/>
+  <rect width="1440" height="950" fill="url(#glow-right)"/>
+  <rect width="1440" height="950" fill="url(#glow-left)"/>
+  <defs><radialGradient id="wave0" cx="0.84" cy="0.28" r=".62"><stop offset="0" stop-color="#c2fff5"/><stop offset="0.16" stop-color="#16d8d2"/><stop offset="0.54" stop-color="#005478"/><stop offset="1" stop-color="#172349"/></radialGradient><path id="line0" d="M-100 770 C390 -180 900 860 1510 -90 V1150 H-100Z"/></defs>
+  <use href="#line0" fill="url(#wave0)" stroke="#c9fcff" stroke-opacity=".52"/>
+  <g fill="none" stroke="#fff">
+    <use href="#line0" y="1.0" opacity="0.180"/>
+    <use href="#line0" y="2.8" opacity="0.119"/>
+    <use href="#line0" y="5.2" opacity="0.093"/>
+    <use href="#line0" y="8.0" opacity="0.078"/>
+    <use href="#line0" y="11.2" opacity="0.069"/>
+    <use href="#line0" y="14.7" opacity="0.061"/>
+    <use href="#line0" y="18.5" opacity="0.056"/>
+    <use href="#line0" y="22.6" opacity="0.052"/>
+    <use href="#line0" y="27.0" opacity="0.048"/>
+    <use href="#line0" y="31.6" opacity="0.045"/>
+    <use href="#line0" y="36.5" opacity="0.043"/>
+    <use href="#line0" y="41.6" opacity="0.041"/>
+    <use href="#line0" y="46.9" opacity="0.039"/>
+    <use href="#line0" y="52.4" opacity="0.037"/>
+    <use href="#line0" y="58.1" opacity="0.035"/>
+    <use href="#line0" y="64.0" opacity="0.034"/>
+    <use href="#line0" y="70.1" opacity="0.033"/>
+    <use href="#line0" y="76.4" opacity="0.032"/>
+    <use href="#line0" y="82.8" opacity="0.031"/>
+    <use href="#line0" y="89.4" opacity="0.030"/>
+    <use href="#line0" y="96.2" opacity="0.029"/>
+    <use href="#line0" y="103.2" opacity="0.028"/>
+    <use href="#line0" y="110.3" opacity="0.027"/>
+    <use href="#line0" y="117.6" opacity="0.027"/>
+    <use href="#line0" y="125.0" opacity="0.026"/>
+    <use href="#line0" y="132.6" opacity="0.025"/>
+    <use href="#line0" y="140.3" opacity="0.025"/>
+    <use href="#line0" y="148.2" opacity="0.024"/>
+    <use href="#line0" y="156.2" opacity="0.024"/>
+    <use href="#line0" y="164.3" opacity="0.023"/>
+    <use href="#line0" y="172.6" opacity="0.023"/>
+    <use href="#line0" y="181.0" opacity="0.022"/>
+    <use href="#line0" y="189.6" opacity="0.022"/>
+    <use href="#line0" y="198.3" opacity="0.022"/>
+    <use href="#line0" y="207.1" opacity="0.021"/>
+  </g>
+  <defs><radialGradient id="wave1" cx="0.12" cy="0.32" r=".62"><stop offset="0" stop-color="#b5baff"/><stop offset="0.16" stop-color="#756bf1"/><stop offset="0.54" stop-color="#303889"/><stop offset="1" stop-color="#0c1130"/></radialGradient><path id="line1" d="M-120 210 C420 1230 870 -60 1600 670 V1130 H-120Z"/></defs>
+  <use href="#line1" fill="url(#wave1)" stroke="#c9fcff" stroke-opacity=".52"/>
+  <g fill="none" stroke="#fff">
+    <use href="#line1" y="1.0" opacity="0.180"/>
+    <use href="#line1" y="2.8" opacity="0.119"/>
+    <use href="#line1" y="5.2" opacity="0.093"/>
+    <use href="#line1" y="8.0" opacity="0.078"/>
+    <use href="#line1" y="11.2" opacity="0.069"/>
+    <use href="#line1" y="14.7" opacity="0.061"/>
+    <use href="#line1" y="18.5" opacity="0.056"/>
+    <use href="#line1" y="22.6" opacity="0.052"/>
+    <use href="#line1" y="27.0" opacity="0.048"/>
+    <use href="#line1" y="31.6" opacity="0.045"/>
+    <use href="#line1" y="36.5" opacity="0.043"/>
+    <use href="#line1" y="41.6" opacity="0.041"/>
+    <use href="#line1" y="46.9" opacity="0.039"/>
+    <use href="#line1" y="52.4" opacity="0.037"/>
+    <use href="#line1" y="58.1" opacity="0.035"/>
+    <use href="#line1" y="64.0" opacity="0.034"/>
+    <use href="#line1" y="70.1" opacity="0.033"/>
+    <use href="#line1" y="76.4" opacity="0.032"/>
+    <use href="#line1" y="82.8" opacity="0.031"/>
+    <use href="#line1" y="89.4" opacity="0.030"/>
+    <use href="#line1" y="96.2" opacity="0.029"/>
+    <use href="#line1" y="103.2" opacity="0.028"/>
+    <use href="#line1" y="110.3" opacity="0.027"/>
+    <use href="#line1" y="117.6" opacity="0.027"/>
+    <use href="#line1" y="125.0" opacity="0.026"/>
+    <use href="#line1" y="132.6" opacity="0.025"/>
+    <use href="#line1" y="140.3" opacity="0.025"/>
+    <use href="#line1" y="148.2" opacity="0.024"/>
+    <use href="#line1" y="156.2" opacity="0.024"/>
+    <use href="#line1" y="164.3" opacity="0.023"/>
+    <use href="#line1" y="172.6" opacity="0.023"/>
+    <use href="#line1" y="181.0" opacity="0.022"/>
+    <use href="#line1" y="189.6" opacity="0.022"/>
+    <use href="#line1" y="198.3" opacity="0.022"/>
+    <use href="#line1" y="207.1" opacity="0.021"/>
+  </g>
+  <defs><radialGradient id="wave2" cx="0.87" cy="0.5" r=".62"><stop offset="0" stop-color="#96cdff"/><stop offset="0.16" stop-color="#357deb"/><stop offset="0.54" stop-color="#11389d"/><stop offset="1" stop-color="#100e39"/></radialGradient><path id="line2" d="M-70 1030 C330 330 1050 1500 1510 190 V1320 H-70Z"/></defs>
+  <use href="#line2" fill="url(#wave2)" stroke="#c9fcff" stroke-opacity=".52"/>
+  <g fill="none" stroke="#fff">
+    <use href="#line2" y="1.0" opacity="0.180"/>
+    <use href="#line2" y="2.8" opacity="0.119"/>
+    <use href="#line2" y="5.2" opacity="0.093"/>
+    <use href="#line2" y="8.0" opacity="0.078"/>
+    <use href="#line2" y="11.2" opacity="0.069"/>
+    <use href="#line2" y="14.7" opacity="0.061"/>
+    <use href="#line2" y="18.5" opacity="0.056"/>
+    <use href="#line2" y="22.6" opacity="0.052"/>
+    <use href="#line2" y="27.0" opacity="0.048"/>
+    <use href="#line2" y="31.6" opacity="0.045"/>
+    <use href="#line2" y="36.5" opacity="0.043"/>
+    <use href="#line2" y="41.6" opacity="0.041"/>
+    <use href="#line2" y="46.9" opacity="0.039"/>
+    <use href="#line2" y="52.4" opacity="0.037"/>
+    <use href="#line2" y="58.1" opacity="0.035"/>
+    <use href="#line2" y="64.0" opacity="0.034"/>
+    <use href="#line2" y="70.1" opacity="0.033"/>
+    <use href="#line2" y="76.4" opacity="0.032"/>
+    <use href="#line2" y="82.8" opacity="0.031"/>
+    <use href="#line2" y="89.4" opacity="0.030"/>
+    <use href="#line2" y="96.2" opacity="0.029"/>
+    <use href="#line2" y="103.2" opacity="0.028"/>
+    <use href="#line2" y="110.3" opacity="0.027"/>
+    <use href="#line2" y="117.6" opacity="0.027"/>
+    <use href="#line2" y="125.0" opacity="0.026"/>
+    <use href="#line2" y="132.6" opacity="0.025"/>
+    <use href="#line2" y="140.3" opacity="0.025"/>
+    <use href="#line2" y="148.2" opacity="0.024"/>
+    <use href="#line2" y="156.2" opacity="0.024"/>
+    <use href="#line2" y="164.3" opacity="0.023"/>
+    <use href="#line2" y="172.6" opacity="0.023"/>
+    <use href="#line2" y="181.0" opacity="0.022"/>
+    <use href="#line2" y="189.6" opacity="0.022"/>
+    <use href="#line2" y="198.3" opacity="0.022"/>
+    <use href="#line2" y="207.1" opacity="0.021"/>
+  </g>
+</svg>
