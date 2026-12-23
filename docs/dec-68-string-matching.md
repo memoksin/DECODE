@@ -71,8 +71,8 @@ python experiments/dec-68/compare.py --test
 
 ## Sınırlamalar
 
-- Diziler, grupların okuma biçimine benzesin diye elle yazıldı (E2 yolun aynısı). 6/6 yalnız script'in beklendiği gibi çalıştığını gösterir.
-- Görev "birkaç dataset katılımcısıyla dene" diyor; fixation listesi olmadığı için yapılamadı.
+- Gerçek veri yalnız Code A; 36 Developer'ın karşılaştırmasında yollar kendi verilerini içerir, doğruluk DEC-102'de ölçüldü (şans düzeyinden anlamlı farklı değil).
+- 16 Aralık'taki sentetik denemede diziler elle yazıldı (E2 yolun aynısı); 6/6 yalnız script'in beklendiği gibi çalıştığını gösterir.
 - Benzerlik ölçüsü seçimi henüz ekip kararı değil (`docs/sdd/sdd-inatci-sorular.md`, T7).
 - Güven yüzdesi ve güvenilirlik uyarısı (SRS F8) bu script'te yok.
 - Makineye bağlı değil: saf Python, rastgelelik yok, aynı girdi aynı çıktıyı verir. Böyle olması da gerekir.
