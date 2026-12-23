@@ -22,6 +22,20 @@ Her Developer'ın birleştirilmiş AOI dizisi, DEC-67'nin gerçek trending path'
 - Dizi uzunlukları çok değişken (A'da 12–209, B'de 23–230 harf); normalize edilmiş Levenshtein benzerliği çok kısa ve çok uzun dizilerde farklı davranır, bu incelenmedi.
 - Çıktı tabloları yerelde: `experiments/dec-104/rec/out/results/sta_drop_dec68.txt`, `sta_snap100_dec68.txt` (git'e girmiyor).
 
+## Kayıtlı yollar ve yeni Developer için sınıflandırma (23 Aralık 2026, Burcu Baran'ın isteğiyle agent yazdı)
+
+- `experiments/dec-68/predict.py`, iki trending path'i bir kez STA ile kurup `trending_paths.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu). Uygulamanın (sonuç ekranı, DEC-85) okuyabileceği biçim budur; uygulamaya henüz bağlanmadı.
+- Kayıtlı yollar: Code A, 3×3, 19 experienced ve 17 novice, varyant A (görsel dışı fixation atıldı; ekip kararı bekliyor). DEC-67'deki A yollarıyla aynı.
+- `--tsv` girdisi DEC-66 `to_aoi.py` çıktısıdır; art arda aynı hücre, yollar kurulurken olduğu gibi birleştirilir.
+- Sınırlamalar: yalnız Code A; yöntem şans düzeyinden ayrılmıyor (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok. Webcam verisiyle denenmedi.
+- Donanım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0; STA-DS commit `8c3939e`.
+
+```
+python experiments/dec-68/predict.py --save experiments/dec-104/rec/out/sta --sta <STA>
+python experiments/dec-68/predict.py ABACBADEDB
+python experiments/dec-68/predict.py --tsv out.tsv
+```
+
 ## Sonuç (sentetik veri, 16 Aralık 2026)
 
 - `experiments/dec-68/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
