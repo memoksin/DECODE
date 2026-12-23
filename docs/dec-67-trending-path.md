@@ -41,6 +41,8 @@ Trending path'ler:
 
 ## Yöntem
 
+Gerçek veri adımları `docs/dec-104-converter.md` içindeki "Gerçek veriyle DEC-67 / 68 / 102 çalıştırma sırası" bölümünde. Aşağısı 16 Aralık'taki sentetik denemedir. 23 Aralık 2026'da A varyantının iki yolu `experiments/dec-68/predict.py --save` ile yeniden kuruldu ve aynı çıktı.
+
 1. Araç: STA-DS `sta-ds/sta-ds-custom-participantbased.py`, commit `8c3939e` [1]. Tek dosya indirildi (15.882 B), repoya konmadı (depoda lisans görünmüyor). Yalnız stdlib kullanıyor.
 2. Girdi: DEC-63'ün sentetik dosyaları (`experiments/dec-63/synthetic_experienced.tsv`, `synthetic_novice.tsv`), her grupta 4 dizi. Biçim DEC-104 converter'ının çıktısıyla aynı.
 3. `experiments/dec-63/run_sta.py` ile çalıştırıldı (tolerance 0.50–0.99 arasında en iyisi seçilir):
@@ -71,10 +73,20 @@ python experiments/dec-68/compare.py AEI --novice ABDEFGAHEGI --experienced AEHE
 
 ## Sınırlamalar
 
-- Veri sentetik (elle yazılmış diziler, yapay süreler); deneyim farkı veya doğruluk hakkında bir şey söylemez.
-- Gerçek veri için fixation listesi gerekiyor (DEC-104).
-- Makineye bağlı değil: saf Python, rastgelelik yok; macOS (DEC-63) ve Windows aynı sonucu verdi. Böyle olması da gerekir.
-- Art arda aynı AOI birleştirilmiyor; STA tekrar bakışları ayrı sayıyor (DEC-63).
+Gerçek veri (21 Aralık 2026):
+
+- Tek kod (Code A); yollar 19 ve 17 Developer'dan kuruldu. QC'de işaretli 19 Developer dahil.
+- Üst kenar kuralı (A / B) ekip kararı bekliyor; yollar kurala göre değişiyor.
+- Art arda aynı AOI birleştirildi; STA, bir hücreye geri dönüşleri yine ayrı sayıyor (DEC-63).
+- Seçilen tolerance aralığın kenarında; benzerlik ölçüsü ve tekrar bakışların etkisi incelenmedi.
+
+Sentetik deneme (16 Aralık 2026):
+
+- Elle yazılmış diziler ve yapay süreler; deneyim farkı veya doğruluk hakkında bir şey söylemez. Art arda aynı AOI bu denemede birleştirilmedi.
+
+Genel:
+
+- Makineye bağlı olmaması beklenir ve olmamalı (saf Python, rastgelelik yok). Sentetik dosyalarda macOS (DEC-63) ve Windows aynı sonucu verdi; gerçek veri yolları yalnız Windows'ta kuruldu.
 - Upstream script 13 ve 14 numaralı AOI'leri birleştiriyor; 3×3 grid (0–8) bundan etkilenmiyor.
 
 ## Todo
