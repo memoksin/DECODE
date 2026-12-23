@@ -38,7 +38,7 @@ python experiments/dec-104/convert.py --test
 
 ## Sınırlamalar
 
-- Gerçek veri yalnız Code A; Code B ve ek kodlar için dosya üretilmedi.
+- Gerçek veri Code A ve Code B (P61 eksik, `docs/dec-102-leave-one-out.md`); ek kodlar için dosya üretilmedi.
 - Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); kural ekip kararı bekliyor.
 - Makineye bağlı değil: saf Python, rastgelelik yok; aynı girdi her makinede aynı dosyaları verir. Böyle olması da gerekir.
 - Converter görsel pikseli bekler; ekran koordinatından çevirmeyi `batch_fixations.py` yapar.
