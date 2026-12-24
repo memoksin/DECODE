@@ -68,6 +68,8 @@ Pejic, M. (n.d.). *MiroTalk SFU* [Computer software]. GitHub. https://github.com
 
 QSM. (n.d.). *Function point languages table* (Version 5.0). https://www.qsm.com/resources/function-point-languages-table
 
+Rescorla, E. (2021). *WebRTC security architecture* (RFC 8827). Internet Engineering Task Force. https://doi.org/10.17487/RFC8827
+
 Wallace, R., Bansal, A., Karas, Z., Tang, N., Huang, Y., Li, T. J.-J., & McMillan, C. (2025). Programmer visual attention during context-aware code summarization. *IEEE Transactions on Software Engineering, 51*(5), 1524–1537. https://doi.org/10.1109/TSE.2025.3554990. Data: https://zenodo.org/records/14873017
 
 Westerlund, M., & Wenger, S. (2015). *RTP topologies* (RFC 7667). Internet Engineering Task Force. https://doi.org/10.17487/RFC7667
