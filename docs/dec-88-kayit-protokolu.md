@@ -5,7 +5,7 @@ Kayıt: 24 Aralık 2026, Sude (agent yardımıyla).
 ## Sonuç
 
 - Kayıt adımları, geçerlilik şartları, yazılı onay metni (Türkçe ve İngilizce) ve kayıt planı bu dosyada.
-- **Bu dosya ilk kayıtlardan sonra yazıldı.** 22 Aralık kayıtlarında onay sözlü/yazışmayla ve kayıt sayfasındaki onay ekranıyla alındı. Kayıt veren herkes aşağıdaki metni sonradan okuyup kabul etmeli; kabul etmeyenin kaydı silinir.
+- **Bu dosya ilk kayıtlardan sonra yazıldı.** Sude'ye kayıttan önce neyin kaydedildiği ve videonun kime gideceği anlatıldı, kabul etti; kayıt sayfasında da onay ekranı var. Diğerlerinin onayı: not recorded. Kayıt veren herkes aşağıdaki metni sonradan okuyup kabul etmeli; kabul etmeyenin kaydı silinir.
 - **Saklama süresi (Sude, 24 Aralık 2026):** videolar en geç **30 Haziran 2027**'de silinir. Dosyalar Mehmet'te olduğu için onun da onayı gerekiyor (Todo).
 
 ## Yöntem
@@ -91,7 +91,7 @@ Kayıt günü: 22 Aralık 2026 (Mehmet'in isteği, DEC-70). Herkes kendi bilgisa
 
 | Kişi | Kayıt | Mehmet'e gönderildi | Dosya kontrolü | Yazılı onay |
 |---|---|---|---|---|
-| Sude | 23 Aralık (gece) | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Bekliyor |
+| Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Bekliyor |
 | İrem | not recorded | not recorded | not recorded | Bekliyor |
 | Burcu | not recorded | not recorded | not recorded | Bekliyor |
 | Mehmet | not recorded | – | not recorded | Bekliyor |
