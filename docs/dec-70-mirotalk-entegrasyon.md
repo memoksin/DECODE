@@ -91,6 +91,7 @@ Yaklaşık 113 saniyelik video için 29,5 dakika: kaydedilen her dakika için ya
 
 - Kontrol eklemeleri bitmeden önceki sürümle 7 tekrar: 5'i hatasız (12/12 kontrol), 2'si yarıda kaldı.
 - Yarıda kalanların nedeni sahte kameranın kopması. Aynı kopma MiroTalk ve DECODE olmadan, boş bir sayfada da oldu: farklı çözünürlükle ikinci açılışta 38 denemenin 13'ü, aynı çözünürlükte 45'in 7'si, tek açılış + kopyada 44'ün 11'i sorunlu. Yani test aracının sorunu; gerçek kamera için bir şey söylemez.
+- `main` ile birleştirdikten sonra yerleşik sahte kamerayla 4 tekrarın 4'ü yarıda kaldı; ekran görüntüsüne bakılan ilkinde neden kamera kopmasıydı. Boş sayfada yerleşik kamera 40 denemenin 10'unda koptu, dosyadan beslenen kamera 48 denemenin hiçbirinde kopmadı. Test artık kendi ürettiği video dosyasını kullanıyor: 3 tekrarın 3'ü hatasız (14/14 kontrol).
 - Son sürümle analizli tam deneme (`--analyse`, İrem'in kaydından yapılmış kamera görüntüsü): bütün kontroller geçti. Rapor PDF olarak yereldeki sahte posta sunucusuna ulaştı, video silindi. Toplam 1024 s. Görüntü noktalarla eşleşmediği için sınıf sonucu anlamsız; bu deneme yalnız hattın çalıştığını gösterir.
 - Bu denemenin bulduğu ve düzeltilen hata: MiroTalk'ın kendi `screen` değişkeni tarayıcınınkini gizliyordu, ekran boyutu kayda boş yazılıyor ve analiz duruyordu.
 

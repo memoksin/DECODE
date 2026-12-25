@@ -13,10 +13,11 @@
 
     node session-test.js [--analyse] [--camera face.mjpeg] [--shots folder]
 
-  Each person has a browser of their own: Chrome runs all fake cameras of one browser in one process, and that
-  process stopped under load. The Interviewer has no camera, to keep the load low.
+  The camera is a video file, not Chrome's built-in test picture: that one stopped in 10 of 40 tries on an empty
+  page, a file in 0 of 48 (docs/dec-70-mirotalk-entegrasyon.md). Each person has a browser of their own, and the
+  Interviewer has no camera, to keep the load low.
 
-  Without --camera Chrome's test picture is the webcam: no face, so an analysis cannot succeed.
+  Without --camera the video is a moving grey bar: no face, so an analysis cannot succeed.
   No real e-mail is sent: a small mail server in this file receives the report.
 */
 const { spawn } = require('child_process');
@@ -39,6 +40,19 @@ const shots = option('--shots');
 function check(condition, text) {
     console.log(`${condition ? 'ok  ' : 'FAIL'} ${text}`);
     if (!condition) process.exitCode = 1;
+}
+
+/** Writes a short video for the camera: a light bar that moves over a dark background (Y4M, not compressed). */
+function writeTestCamera(file) {
+    const [width, height, frames] = [640, 360, 60];
+    const parts = [`YUV4MPEG2 W${width} H${height} F30:1 Ip A1:1 C420jpeg\n`];
+    for (let frame = 0; frame < frames; frame++) {
+        const row = Buffer.alloc(width, 60);
+        row.fill(200, frame * 10, frame * 10 + 40);
+        const colour = Buffer.alloc((width * height) / 2, 128);
+        parts.push('FRAME\n', ...Array(height).fill(row), colour);
+    }
+    fs.writeFileSync(file, Buffer.concat(parts.map((part) => Buffer.from(part))));
 }
 
 /** Accepts mails and keeps them as text. Just enough SMTP for nodemailer. */
@@ -278,9 +292,14 @@ async function runComplete(openBrowser, mails) {
     const browsers = [];
     try {
         await waitForServer();
-        const camera = option('--camera');
-        const fakeCamera = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
-        if (camera) fakeCamera.push(`--use-file-for-fake-video-capture=${path.resolve(camera)}`);
+        const testCamera = path.join(__dirname, 'rec', 'test-camera.y4m');
+        if (!option('--camera')) writeTestCamera(testCamera);
+        const camera = path.resolve(option('--camera') || testCamera);
+        const fakeCamera = [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+            `--use-file-for-fake-video-capture=${camera}`,
+        ];
         const openBrowser = async () => {
             const browser = await chromium.launch({ channel: 'chrome', headless: true, args: fakeCamera });
             browsers.push(browser);
