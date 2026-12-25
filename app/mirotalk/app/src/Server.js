@@ -103,6 +103,7 @@ const { assignFallbackPresenter, isConfiguredPresenter, isOidcConfiguredPresente
 const ServerApi = require('./ServerApi');
 const { getForcedExitTargets, scheduleForcedDisconnect } = require('./ForcedExit');
 const { getJwtKeys } = require('./JwtSecret');
+const { DecodeSessions } = require('./Decode'); // DECODE (DEC-70)
 const Logger = require('./Logger');
 const Validator = require('./Validator');
 const RoomPassword = require('./RoomPassword');
@@ -828,6 +829,20 @@ function startServer() {
     app.get('/sitemap.xml', (req, res) => {
         if (OIDC.enabled || hostCfg.protected) return res.status(404).sendFile(views.notFound);
         res.type('application/xml').send(buildSitemapXml(seoBaseUrl));
+    });
+    // DECODE (DEC-70)
+    const decodeSessions = new DecodeSessions({
+        recDir: dir.rec,
+        canRecord: serverRecordingEnabled,
+        issueUpload: issueDecodeUpload,
+        isPresenter: (room, peer) =>
+            isPeerPresenter(room.id, peer.id, peer.peer_info?.peer_name, peer.peer_info?.peer_uuid),
+        log,
+    });
+    // Runs before MiroTalk's own upload route: an ended session must not get its video back
+    app.use('/recSync', (req, res, next) => {
+        if (decodeSessions.isClosed(req.query.fileName)) return res.status(403).json({ error: 'Recording closed' });
+        next();
     });
     // Use all static files from the public folder
     app.use(
@@ -5596,6 +5611,29 @@ function startServer() {
             callback({ fileName, token });
         });
 
+        // DECODE (DEC-70): eye-tracking session; the rules are in Decode.js. A thrown error is the answer.
+        const onDecode = (event, handler) => {
+            socket.on(event, (dataObject, cb) => {
+                const callback = typeof cb === 'function' ? cb : () => {};
+                try {
+                    if (!roomExists(socket)) throw new Error('Room not found');
+                    const { room, peer } = getRoomAndPeer(socket);
+                    if (!peer) throw new Error('Not allowed');
+                    callback(handler(room, peer, dataObject || {}));
+                } catch (error) {
+                    log.warn('[DECODE] Refused', { event, peer_id: socket.id, error: error.message });
+                    callback({ error: error.message });
+                }
+            });
+        };
+        onDecode('decodeState', (room, peer) => decodeSessions.getState(room, peer));
+        onDecode('decodeStart', (room, peer, data) => decodeSessions.start(room, peer, data));
+        onDecode('decodeStop', (room, peer) => decodeSessions.stop(room, peer));
+        onDecode('decodeEndReading', (room, peer) => decodeSessions.endReading(room, peer));
+        onDecode('decodeUpload', (room, peer) => decodeSessions.grantUpload(room, peer));
+        onDecode('decodeStage', (room, peer, data) => decodeSessions.reportStage(room, peer, data));
+        onDecode('decodeFinish', (room, peer, data) => decodeSessions.finish(room, peer, data));
+
         socket.on('serverRecording', (dataObject, cb) => {
             const callback = typeof cb === 'function' ? cb : () => {};
 
@@ -6829,6 +6867,7 @@ function startServer() {
             }
 
             room.removePeer(socket.id);
+            decodeSessions.leave(room, socket.id); // DECODE (DEC-70)
 
             // Sockets that never joined (e.g. rejected by a lock) are not announced to the room
             if (peer) room.broadCast(socket.id, 'removeMe', removeMeData(room, peer_name, isPresenter));
@@ -6914,6 +6953,7 @@ function startServer() {
             }
 
             room.removePeer(socket.id);
+            decodeSessions.leave(room, socket.id); // DECODE (DEC-70)
 
             room.broadCast(socket.id, 'removeMe', removeMeData(room, peer_name, isPresenter));
 
@@ -7191,6 +7231,24 @@ function startServer() {
             log.error('isPeerPresenter Check error', err);
             return false;
         }
+    }
+
+    // DECODE (DEC-70): permission to upload the video of one session. Not limited to the host, unlike MiroTalk's
+    // own recording: here the Interviewer has started the session and the Developer has accepted it.
+    function issueDecodeUpload(room, peer) {
+        const sessionId = room.getSessionId();
+        const fileName = createRecFileName(room.id, sessionId, null, peer.peer_name);
+        if (sanitizeFilename(fileName) !== fileName || !Validator.isValidRecFileNameFormat(fileName)) {
+            throw new Error('Recording is not supported for this room name');
+        }
+        const token = createRecUploadToken({
+            roomId: room.id,
+            sessionId,
+            fileName,
+            peerUuid: peer.peer_info?.peer_uuid,
+            authUser: peer.authUser,
+        });
+        return { fileName, token };
     }
 
     async function isAuthPeer(username, password) {

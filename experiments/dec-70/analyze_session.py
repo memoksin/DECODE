@@ -1,352 +1,440 @@
-"""DEC-70: one session recording + its session JSON -> similarity to both group paths, as a result JSON.
+"""DEC-70: one recorded session -> gaze -> fixations -> AOI sequence -> classification report.
 
-  analyze_session.py app/mirotalk/app/rec/Rec_X.webm           writes Rec_X-gaze.csv and Rec_X-result.json
-  analyze_session.py app/mirotalk/app/rec/Rec_X.webm --reuse   use the gaze CSV of an earlier run
-  analyze_session.py --test                                    self-check (numpy only, SYNTHETIC gaze)
+  analyze_session.py rec/X.webm                 full analysis; X.json (the events) must sit next to it
+  analyze_session.py rec/X.webm --reuse         skip the gaze model, use the cached X-gaze.csv
+  analyze_session.py --test                     self-check (numpy only, no models)
 
-Needs no server: only the video, the JSON written by web/session.html next to it, and the reference
-fixations. Run from the repo root with the DEC-45 environment:
-  uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_session.py <video>
+Input is the recording of the DEC-116 screens, made inside MiroTalk (docs/dec-70-mirotalk-entegrasyon.md).
+Each step is the existing one: gaze and fixations DEC-84, screen mapping DEC-39, 3x3 cells DEC-66,
+trending paths and string matching DEC-68, report page DEC-85. This file only connects them.
+Output next to the video: X-gaze.csv, X-fixations.csv, X-result.json, X-report.html.
 
-Steps: gaze per frame (DEC-84, L2CS-Net) -> calibration on the 9 points -> error on the check points ->
-fixations while the code was shown -> 3x3 cells (DEC-66) -> similarity (DEC-68) to the two trending paths
-of the reference readers (DEC-109). The result is "unreliable" when the measured gaze error is above half
-a grid cell (DEC-101) or the reading is too short to compare. It is not a validated classification: see DISCLAIMER.
+Run with the DEC-45 env (models + weights, see experiments/dec-45/README.md):
+  uv run --project ../dec-45 --python 3.12 python analyze_session.py rec/X.webm
 """
 
 import argparse
 import json
+import math
 import sys
-import time
-from itertools import groupby
 from pathlib import Path
 
 import numpy as np
 
 EXPERIMENTS = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(EXPERIMENTS / folder) for folder in ("dec-66", "dec-68", "dec-84", "dec-109")]
+for folder in ("dec-39", "dec-84", "dec-66", "dec-68"):
+    sys.path.insert(0, str(EXPERIMENTS / folder))
 
-import accuracy
-import compare
-import fast_sta
 import fixations as dec84
-import permutation
-import to_aoi
+from analyze import fit, px_to_deg
+from predict import predict
+from to_aoi import image_cell
 
-REFERENCE = EXPERIMENTS / "dec-109" / "rec" / "out" / "fixations.csv"  # local only, see docs/dec-109-robustness.md
-CODE_NAME = "LengthOfLast"  # Code A, the only snippet with reference readers
-REFERENCE_VARIANT = "drop"  # fixations outside the code are dropped, as to_aoi.py does for the session
-CHECK_PHASES = {1: "before_reading", 2: "after_reading"}  # event round -> name in the result
-DISCLAIMER = (
-    "Research prototype. The similarities describe one reading and do not classify the Developer: on the reference "
-    "data the method is not better than chance and its answers change with small time shifts (DEC-109)."
-)
+REPORT_PAGE = EXPERIMENTS / "dec-85" / "report.html"
+REPORT_DATA_TAG = '<script type="application/json" id="embedded-results">'
+CELL_NAMES = "ABCDEFGHI"
+DISCARD_MS = 500  # the eyes still travel to a new dot; same value as the DEC-39 pilot
+MIN_DOTS = 6  # fewer calibration dots with a face: no fit (DEC-39)
+CALIBRATION_LIMIT_DEG = 2.0  # placeholder: the team has not decided it yet (DEC-69)
 
-
-def rows_between(rows, start_ms, end_ms):
-    """Gaze rows whose time is in [start_ms, end_ms)."""
-    return [row for row in rows if start_ms <= float(row["t_ms"]) < end_ms]
-
-
-def count_faces(rows):
-    """Number of gaze rows in which a face was found."""
-    return sum(row["yaw"] not in ("", None) for row in rows)
+# Snippets of the code screen: size in the dataset's own pixels, and the trending paths of that code.
+SNIPPETS = {
+    "LengthOfLast": {"size": (747, 435), "paths": EXPERIMENTS / "dec-68" / "trending_paths.json"},
+    "InsertSort": {"size": (615, 385), "paths": EXPERIMENTS / "dec-68" / "trending_paths_code_b.json"},
+}
 
 
-def check_error(rows, events, to_screen):
-    """Gaze error on one phase of check points, which were not used to fit the calibration.
+# ---------- what was on the screen, and when ----------
+
+
+def times_of(events, event_type):
+    """Times (ms) of every event of one type."""
+    return [event["t_ms"] for event in events if event["type"] == event_type]
+
+
+def latest(events, event_type, time_ms):
+    """Last event of one type at or before a time, or None."""
+    found = [event for event in events if event["type"] == event_type and event["t_ms"] <= time_ms]
+    return found[-1] if found else None
+
+
+def reading_window(events):
+    """(start, end) of the code reading in ms.
+
+    Raises:
+        ValueError: the code was not shown, or reading has no end.
+    """
+    starts, ends = times_of(events, "code_start"), times_of(events, "code_end")
+    if not starts or not ends or ends[-1] <= starts[0]:
+        raise ValueError("the recording has no finished code reading")
+    return starts[0], ends[-1]
+
+
+def dot_windows(events):
+    """Dots of the last calibration try and of both validation rounds, with the time they can be used.
 
     Returns:
-        points shown, points with a fixation, and the median error in percent of the screen (None without fixations).
+        [{group, x_px, y_px, from_ms, to_ms}]; group is "calibration", "before_reading" or "after_reading".
     """
-    scores = []
+    runs = times_of(events, "calibration_start")
+    last_run = runs[-1] if runs else 0.0
+    dots, shown = [], None
     for event in events:
-        # Fixations are found per point, so none can bridge the frames skipped between two points.
-        window = rows_between(rows, event["use_from_ms"], event["offset_ms"])
-        scores.append(accuracy.score_point(dec84.fixations(window, to_screen), event))
-    scored = [score for score in scores if score["n_fix"]]
-    result = {"points": len(events), "points_with_fixation": len(scored), "error_x_pct": None, "error_y_pct": None}
-    if scored:
-        result["error_x_pct"] = round(float(np.median([score["err_x_pct"] for score in scored])), 1)
-        result["error_y_pct"] = round(float(np.median([score["err_y_pct"] for score in scored])), 1)
-    return result
+        if event["t_ms"] < last_run:
+            continue  # an earlier try, replaced by a newer one
+        if event["type"] == "dot_start":
+            shown = event
+        elif event["type"] == "dot_end" and shown is not None:
+            dots.append(
+                {
+                    "group": shown.get("round", "before_reading") if shown["set"] == "validation" else "calibration",
+                    "x_px": shown["x_px"],
+                    "y_px": shown["y_px"],
+                    "from_ms": shown["t_ms"] + DISCARD_MS,
+                    "to_ms": event["t_ms"],
+                }
+            )
+            shown = None
+    return dots
 
 
-def error_problem(name, check, limit_x, limit_y):
-    """Why one phase of check points makes the session unreliable, or None."""
-    if check["points_with_fixation"] <= check["points"] / 2:
-        return f"{name}: gaze was found on only {check['points_with_fixation']} of {check['points']} check points"
-    if check["error_x_pct"] > limit_x or check["error_y_pct"] > limit_y:
-        return (
-            f"{name}: gaze error {check['error_x_pct']}% x {check['error_y_pct']}% of the screen "
-            f"is above half a cell ({limit_x}% x {limit_y}%)"
-        )
-    return None
+def window_at(events, time_ms):
+    """(width, height) of the page in CSS px at a time."""
+    size = latest(events, "window_size", time_ms)
+    if size is None:
+        raise ValueError("the recording has no window size")
+    return size["width"], size["height"]
 
 
-def cell_letters(fixations, panel, image_size):
-    """Grid cell letter of each fixation, None outside the code panel."""
-    letters = []
-    for fixation in fixations:
-        cell = to_aoi.image_cell(fixation["x_pct"], fixation["y_pct"], panel, image_size)
-        letters.append(None if cell is None else fast_sta.LETTERS[cell])
-    return letters
+# ---------- calibration ----------
 
 
-def reference_paths(fixations_path):
-    """Trending path of each group, built from all reference readers of Code A."""
-    fixations = permutation.convert.read_fixations(fixations_path)
-    groups = permutation.load_groups(fixations, permutation.VARIANTS[REFERENCE_VARIANT])
-    paths = {}
-    for group, members in groups.items():
-        readers = [permutation.visits_of(rows) for rows in members.values()]
-        numbered = [fast_sta.number_visits(visits) for visits in readers]
-        paths[group] = fast_sta.best_path(numbered, [fast_sta.sequence_of(visits) for visits in readers])
-    return paths
-
-
-def analyse(rows, session, paths):
-    """Turn gaze rows and the session JSON into the result dict (see docs/dec-70-video-demosu.md for the fields)."""
-    events, code = session["events"], session["code"]
-    reading = rows_between(rows, code["onset_ms"], code["offset_ms"])
-    left, top, right, bottom = code["panel_pct"]
-    limit_x, limit_y = round((right - left) / 6, 1), round((bottom - top) / 6, 1)
-    result = {
-        "version": 1,
-        "session_id": session.get("session_id"),
-        "recording": session.get("recording"),
-        "code": code["snippet"],
-        "status": "unreliable",
-        "reasons": [],
-        "closer_to": None,
-        "similarity_pct": None,
-        "sequence": "",
-        "trending_paths": paths,
-        "gaze_error": {"limit_x_pct": limit_x, "limit_y_pct": limit_y},
-        "reading": {
-            "duration_ms": round(code["offset_ms"] - code["onset_ms"]),
-            "frames": len(reading),
-            "frames_with_face": count_faces(reading),
-        },
-        "panel_pct": code["panel_pct"],
-        "fixations": [],
-        "disclaimer": DISCLAIMER,
-    }
-    calibration_rows = [
-        row
-        for event in events
-        if event["set"] == "calib"
-        for row in rows_between(rows, event["use_from_ms"], event["offset_ms"])
+def samples_in(rows, start_ms, end_ms):
+    """Gaze angles (n, 2) of the frames with a face between two times."""
+    angles = [
+        [float(row["yaw"]), float(row["pitch"])]
+        for row in rows
+        if start_ms <= float(row["t_ms"]) < end_ms and row["yaw"] not in ("", None)
     ]
-    if count_faces(calibration_rows) < dec84.MIN_CALIB_FRAMES:
-        result["reasons"].append(f"calibration: a face was found in only {count_faces(calibration_rows)} frames")
-        return result
-    to_screen, _ = accuracy.fit_calibration(rows, events)
-
-    for phase, name in CHECK_PHASES.items():
-        points = [event for event in events if event["set"] == "eval" and event["round"] == phase]
-        check = check_error(rows, points, to_screen)
-        result["gaze_error"][name] = check
-        problem = error_problem(name, check, limit_x, limit_y)
-        if problem:
-            result["reasons"].append(problem)
-
-    found = dec84.fixations(reading, to_screen)
-    letters = cell_letters(found, code["panel_pct"], permutation.IMAGE_SIZE)
-    result["fixations"] = [
-        {
-            "start_ms": round(fixation["start_ms"] - code["onset_ms"], 1),
-            "dur_ms": fixation["dur_ms"],
-            "x_pct": float(fixation["x_pct"]),
-            "y_pct": float(fixation["y_pct"]),
-            "aoi": letter,
-        }
-        for fixation, letter in zip(found, letters, strict=True)
-    ]
-    result["reading"]["fixations"] = len(found)
-    result["reading"]["fixations_outside_code"] = letters.count(None)
-    # The reference sequences have repeated cells merged, so the session's sequence must have too.
-    result["sequence"] = "".join(letter for letter, _ in groupby(letter for letter in letters if letter))
-    if not result["sequence"]:
-        result["reasons"].append("reading: no fixation on the code")
-        return result
-
-    closer_to, novice, experienced = compare.classify(result["sequence"], paths["novice"], paths["experienced"])
-    result["similarity_pct"] = {"novice": round(novice, 1), "experienced": round(experienced, 1)}
-    shortest_path = min(len(path) for path in paths.values())
-    if len(result["sequence"]) < shortest_path:
-        # Edit distance favours the path of closer length: cut to 10 visits, all 36 reference readers look "novice".
-        result["reasons"].append(
-            f"reading: {len(result['sequence'])} cell visits, fewer than the shorter trending path ({shortest_path})"
-        )
-    if not result["reasons"]:
-        result.update(status="ok", closer_to=closer_to)
-    return result
+    return np.array(angles).reshape(-1, 2)
 
 
-def load_session(video):
-    """Read the session JSON next to the video; stop when it is missing or about another snippet."""
-    path = video.with_suffix(".json")
-    if not path.exists():
-        sys.exit(f"missing {path.name} next to the video: the session was not completed")
-    session = json.loads(path.read_text(encoding="utf-8"))
-    if session["code"]["snippet"] != CODE_NAME:
-        sys.exit(f"{path.name}: no reference readers for {session['code']['snippet']}, only for {CODE_NAME}")
-    return session
+def fit_screen(rows, dots, window):
+    """Fit gaze angles -> percent of the page on the calibration dots (DEC-39 ridge regression).
 
-
-def last_frame_ms(video):
-    """Time of the last video frame, counted from the first one as gaze_of does."""
-    import cv2
-
-    capture = cv2.VideoCapture(str(video))
-    first_ms, last_ms = None, None
-    while capture.grab():
-        last_ms = capture.get(cv2.CAP_PROP_POS_MSEC)
-        if first_ms is None:
-            first_ms = last_ms
-    capture.release()
-    if first_ms is None:
-        sys.exit(f"could not read any frame from {video}")
-    return last_ms - first_ms
-
-
-def on_video_clock(session, last_ms):
-    """Move the session times to the video clock.
-
-    Chrome's first video frame can be up to 0.17 s away from the moment the recorder was started, and the gap
-    differs per session. The last frame stays within 0.06 s of the moment it was stopped (session-test.js),
-    so both clocks are joined there.
+    Raises:
+        ValueError: too few dots have frames with a face.
     """
-    shift = last_ms - session["recording_stopped_ms"]
-
-    def moved(item):
-        """Copy of an event or of the code entry with its times shifted."""
-        return {key: value + shift if key.endswith("_ms") else value for key, value in item.items()}
-
-    return {**session, "events": [moved(event) for event in session["events"]], "code": moved(session["code"])}
-
-
-def session_gaze(video, session, reuse):
-    """Gaze rows of the frames the analysis needs, computed or read from the CSV of an earlier run."""
-    gaze_csv = video.with_name(video.stem + "-gaze.csv")
-    if reuse:
-        return dec84.read_gaze_csv(gaze_csv), {}
-    windows = [(event["use_from_ms"], event["offset_ms"]) for event in session["events"]]
-    windows.append((session["code"]["onset_ms"], session["code"]["offset_ms"]))
-
-    def is_needed(time_ms):
-        """True inside a point window or while the code was shown; L2CS is too slow for the other frames."""
-        return any(start <= time_ms < end for start, end in windows)
-
-    rows, info = dec84.gaze_of(video, keep=is_needed)
-    dec84.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
-    return rows, info
+    angles, targets, used_dots = [], [], 0
+    for dot in dots:
+        samples = samples_in(rows, dot["from_ms"], dot["to_ms"])
+        if dot["group"] != "calibration" or not len(samples):
+            continue
+        used_dots += 1
+        angles.append(samples)
+        targets.append(np.tile([100 * dot["x_px"] / window[0], 100 * dot["y_px"] / window[1]], (len(samples), 1)))
+    if used_dots < MIN_DOTS:
+        raise ValueError(f"the face was visible on only {used_dots} calibration dots, {MIN_DOTS} are needed")
+    return fit(np.concatenate(angles), np.concatenate(targets))
 
 
-def synthetic_session(reading_targets, check_shift=0.0):
-    """Gaze that is linear in screen position, with known targets (SYNTHETIC, no recording).
+def validation_error(rows, dots, group, to_percent, geometry):
+    """Mean error of one validation round in degrees, or None when a dot has no frame with a face.
+
+    Each dot counts once: the median of its frames is compared with the place of the dot.
 
     Args:
-        reading_targets: screen fractions looked at during reading, 500 ms each.
-        check_shift: gaze offset on the check points after reading, as a fraction of the screen height.
+        rows: gaze rows.
+        dots: result of dot_windows().
+        group: "before_reading" or "after_reading".
+        to_percent: result of fit_screen().
+        geometry: {window, px_per_cm, distance_cm}.
     """
-    rng = np.random.default_rng(70)
-    rows, events, time_ms = [], [], 0.0
+    predicted, targets = [], []
+    window = np.array(geometry["window"], float)
+    for dot in dots:
+        if dot["group"] != group:
+            continue
+        samples = samples_in(rows, dot["from_ms"], dot["to_ms"])
+        if not len(samples):
+            return None
+        predicted.append(np.median(to_percent(samples), axis=0) / 100 * window)
+        targets.append([dot["x_px"], dot["y_px"]])
+    if not targets:
+        return None
+    errors = px_to_deg(
+        np.array(predicted), np.array(targets), geometry["px_per_cm"], geometry["distance_cm"], window / 2
+    )
+    return round(float(errors.mean()), 2)
 
-    def look_at(fx, fy, duration_ms):
-        """Append the gaze rows of one target at 30 fps."""
-        nonlocal time_ms
-        for _ in range(round(duration_ms / 33.3)):
-            yaw, pitch = 40 * fx - 20 + rng.normal(0, 0.3), 12 - 25 * fy + rng.normal(0, 0.3)
-            rows.append({"t_ms": time_ms, "yaw": yaw, "pitch": pitch})
-            time_ms += 33.3
 
-    def show(point_set, phase, points, shift=0.0):
-        """Show points for 2 s each and log their events."""
-        for idx, (fx, fy) in enumerate(points):
-            onset = time_ms
-            look_at(fx, fy + shift, 2000)
-            event = {"set": point_set, "round": phase, "idx": idx, "fx": fx, "fy": fy}
-            events.append({**event, "use_from_ms": onset + 500, "offset_ms": time_ms})
+# ---------- reading ----------
 
-    checks = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
-    show("calib", 1, [(x, y) for y in (0.1, 0.5, 0.9) for x in (0.1, 0.5, 0.9)])
-    show("eval", 1, checks)
-    reading_start = time_ms
-    for fx, fy in reading_targets:
-        look_at(fx, fy, 500)
-    code = {"snippet": CODE_NAME, "onset_ms": reading_start, "offset_ms": time_ms, "panel_pct": [10, 10, 90, 90]}
-    show("eval", 2, checks, check_shift)
-    return rows, {"events": events, "code": code}
+
+def layout_at(events, time_ms):
+    """Code panel (left, top, right, bottom) in percent of the page at a time, and the snippet name."""
+    layout = latest(events, "code_layout", time_ms) or next(event for event in events if event["type"] == "code_layout")
+    panel, page = layout["panel"], layout["viewport"]
+    bounds = (
+        100 * panel["left"] / page["width"],
+        100 * panel["top"] / page["height"],
+        100 * (panel["left"] + panel["width"]) / page["width"],
+        100 * (panel["top"] + panel["height"]) / page["height"],
+    )
+    return bounds, layout["snippet"]
+
+
+def cells_of(found, events, image_size):
+    """Add the 3x3 cell name to each fixation ("" outside the code) and return the AOI sequence."""
+    for fixation in found:
+        panel, _ = layout_at(events, fixation["start_ms"])
+        cell = image_cell(fixation["x_pct"], fixation["y_pct"], panel, image_size)
+        fixation["cell"] = "" if cell is None else CELL_NAMES[cell]
+    return "".join(fixation["cell"] for fixation in found)
+
+
+def unreliable_reasons(errors, window_changed):
+    """Plain sentences that say why a result is unreliable; empty when it is reliable."""
+    reasons = []
+    for error, when in ((errors["before_reading"], "before"), (errors["after_reading"], "after")):
+        if error is None:
+            reasons.append(f"The gaze error {when} reading could not be measured.")
+        elif error > CALIBRATION_LIMIT_DEG:
+            reasons.append(
+                f"The gaze error {when} reading is {error:.1f}°, above the {CALIBRATION_LIMIT_DEG:.1f}° limit."
+            )
+    if window_changed:
+        reasons.append("The window size changed after calibration.")
+    return reasons
+
+
+def analyse(rows, recording, screen_inch, distance_cm):
+    """Everything after the gaze model: calibration, fixations, AOI sequence, classification.
+
+    Args:
+        rows: gaze rows (t_ms, yaw, pitch) of the whole recording.
+        recording: content of the events JSON.
+        screen_inch: assumed screen diagonal; only used to turn the error into degrees.
+        distance_cm: assumed distance to the screen; same use.
+
+    Returns:
+        (result dict, fixation list).
+    """
+    events = recording["events"]
+    start_ms, end_ms = reading_window(events)
+    dots = dot_windows(events)
+    calibration_dots = [dot for dot in dots if dot["group"] == "calibration"]
+    if not calibration_dots:
+        raise ValueError("the recording has no calibration")
+    window = window_at(events, calibration_dots[-1]["to_ms"])
+    to_percent = fit_screen(rows, dots, window)
+
+    screen = recording["screen"]
+    if not screen.get("width") or not screen.get("height"):
+        raise ValueError("the recording has no screen size")
+    geometry = {
+        "window": window,
+        "px_per_cm": math.hypot(screen["width"], screen["height"]) / (screen_inch * 2.54),
+        "distance_cm": distance_cm,
+    }
+    errors = {}
+    for group in ("before_reading", "after_reading"):
+        errors[group] = validation_error(rows, dots, group, to_percent, geometry)
+
+    reading_rows = [row for row in rows if start_ms <= float(row["t_ms"]) <= end_ms]
+    with_face = sum(row["yaw"] not in ("", None) for row in reading_rows)
+    found = dec84.fixations(reading_rows, to_screen=to_percent)
+    snippet = layout_at(events, start_ms)[1]
+    sequence = cells_of(found, events, SNIPPETS[snippet]["size"])
+
+    prediction = None
+    if sequence:
+        paths = json.loads(SNIPPETS[snippet]["paths"].read_text(encoding="utf-8"))
+        prediction = predict(sequence, paths)
+    sizes = {(e["width"], e["height"]) for e in events if e["type"] == "window_size" and start_ms < e["t_ms"] <= end_ms}
+    window_changed = window_at(events, start_ms) != window or bool(sizes - {window})
+    reasons = unreliable_reasons(errors, window_changed)
+    return {
+        "snippet": snippet,
+        "sequence": sequence,
+        "prediction": prediction["prediction"] if prediction else None,
+        "similarity_percent": prediction["similarity_percent"] if prediction else None,
+        "reliable": not reasons,
+        "unreliable_reasons": reasons,
+        "gaze_error_deg": errors,
+        "gaze_error_limit_deg": CALIBRATION_LIMIT_DEG,
+        "assumed_screen_inch": screen_inch,
+        "assumed_distance_cm": distance_cm,
+        "reading_seconds": round((end_ms - start_ms) / 1000, 1),
+        "reading_frames": len(reading_rows),
+        "reading_frames_with_face": with_face,
+        "fixations": len(found),
+        "fixations_on_code": len(sequence),
+    }, found
+
+
+# ---------- report ----------
+
+
+def report_data(result, recording):
+    """The result in the shape that the DEC-85 report page reads."""
+    errors = [error for error in result["gaze_error_deg"].values() if error is not None]
+    similarity = result["similarity_percent"]
+    developer = {
+        "name": recording.get("developer", "Developer"),
+        "predicted_class": result["prediction"],
+        "similarity_pct": similarity,
+        "calibration_error_deg": max(errors) if errors else None,
+        "reliable": result["reliable"],
+        "reasons": result["unreliable_reasons"],
+    }
+    session = {
+        "name": recording.get("room", "Session"),
+        "started_at": recording["started_at"][:16].replace("T", " ") + " UTC",
+        "duration_min": round(recording["duration_ms"] / 60000, 1),
+        "language": "Java",
+        "developers": [developer],
+    }
+    return {"synthetic": False, "calibration_limit_deg": CALIBRATION_LIMIT_DEG, "sessions": [session]}
+
+
+def report_html(data):
+    """The DEC-85 report page with the data inside, so it opens without a server."""
+    page = REPORT_PAGE.read_text(encoding="utf-8")
+    if REPORT_DATA_TAG not in page:
+        raise ValueError(f"{REPORT_PAGE.name} has no place for the data")
+    # "<" would let a name such as "</script>" end the data block
+    text = json.dumps(data).replace("<", "\\u003c")
+    return page.replace(REPORT_DATA_TAG, REPORT_DATA_TAG + text, 1)
+
+
+# ---------- self-check ----------
+
+
+def synthetic_recording():
+    """A session with known gaze: angles are a linear function of the place on a 1000 x 500 page."""
+    events = [{"t_ms": 0.0, "type": "window_size", "width": 1000, "height": 500}]
+    rows = []
+
+    def look_at(x_px, y_px, start_ms, duration_ms):
+        for time_ms in np.arange(start_ms, start_ms + duration_ms, 1000 / 30):
+            rows.append({"t_ms": round(float(time_ms), 1), "yaw": (x_px - 500) / 25, "pitch": (250 - y_px) / 25})
+
+    def show_dots(places, start_ms, **label):
+        for x_share, y_share in places:
+            place = {"x_px": 1000 * x_share, "y_px": 500 * y_share}
+            events.append({"t_ms": start_ms, "type": "dot_start", **label, **place})
+            look_at(place["x_px"], place["y_px"], start_ms, 1000)
+            events.append({"t_ms": start_ms + 1000, "type": "dot_end"})
+            start_ms += 1000
+
+    grid = [(x, y) for y in (0.1, 0.5, 0.9) for x in (0.1, 0.5, 0.9)]
+    checks = [(x, y) for y in (0.3, 0.7) for x in (0.3, 0.7)]
+    events.append({"t_ms": 0.0, "type": "calibration_start"})
+    show_dots(grid, 0.0, set="calibration")
+    show_dots(checks, 9000.0, set="validation", round="before_reading")
+    panel = {"left": 100, "top": 50, "width": 800, "height": 400}
+    layout = {"snippet": "LengthOfLast", "panel": panel, "viewport": {"width": 1000, "height": 500}}
+    events += [{"t_ms": 13000.0, "type": "code_layout", **layout}, {"t_ms": 13000.0, "type": "code_start"}]
+    # cells A, E, I, then the white margin outside the code
+    for index, (x_px, y_px) in enumerate([(200, 100), (500, 250), (800, 400), (30, 20)]):
+        look_at(x_px, y_px, 13000 + 500 * index, 500)
+    events.append({"t_ms": 15000.0, "type": "code_end"})
+    show_dots(checks, 15000.0, set="validation", round="after_reading")
+    recording = {
+        "started_at": "2026-12-25T01:02:03.000Z",
+        "duration_ms": 19000,
+        "screen": {"width": 1000, "height": 500},
+        "developer": "</script>",
+        "events": events,
+    }
+    return rows, recording
 
 
 def self_test():
-    """Check the cells, the measured error and every way a session becomes unreliable (SYNTHETIC)."""
-    paths = {"novice": "ABC", "experienced": "AEI"}
-    # A, A again on another spot, E, outside the panel, I
-    targets = [(0.2, 0.2), (0.3, 0.3), (0.5, 0.5), (0.02, 0.5), (0.8, 0.8)]
-    rows, session = synthetic_session(targets)
-    result = analyse(rows, session, paths)
-    assert result["status"] == "ok" and result["reasons"] == [], result
-    assert result["sequence"] == "AEI" and result["closer_to"] == "experienced", result
-    assert result["similarity_pct"]["experienced"] == 100.0
-    assert result["reading"]["fixations_outside_code"] == 1
-    assert result["gaze_error"]["after_reading"]["error_y_pct"] < 2
-    json.dumps(result)
+    """Check the sequence, the error, the reliability rules and the report on a session with known gaze."""
+    rows, recording = synthetic_recording()
+    result, found = analyse(rows, recording, 15.6, 60)
+    assert result["sequence"] == "AEI" and len(found) == 4, (result, found)
+    assert result["gaze_error_deg"]["before_reading"] < 0.1 and result["reliable"], result
+    assert result["prediction"] in ("novice", "experienced", "undecided")
 
-    # The gaze moved by 20% of the height after calibration: more than half a cell (13.3%)
-    result = analyse(*synthetic_session(targets, check_shift=0.2), paths)
-    assert result["status"] == "unreliable" and result["closer_to"] is None, result
-    assert len(result["reasons"]) == 1 and result["reasons"][0].startswith("after_reading"), result
+    # the head moved during reading: the check after reading must catch it
+    shifted = [dict(row, yaw=row["yaw"] + 8) if row["t_ms"] >= 15000 else row for row in rows]
+    result, _ = analyse(shifted, recording, 15.6, 60)
+    assert not result["reliable"] and "after reading" in result["unreliable_reasons"][0], result
 
-    result = analyse(*synthetic_session(targets[:3]), paths)
-    assert result["sequence"] == "AE" and result["closer_to"] is None, result
-    assert result["reasons"] == ["reading: 2 cell visits, fewer than the shorter trending path (3)"], result
+    # an older, bad calibration try must not be used
+    old_try = [
+        {"t_ms": -2000.0, "type": "calibration_start"},
+        {"t_ms": -2000.0, "type": "dot_start", "set": "calibration", "x_px": 1, "y_px": 1},
+        {"t_ms": -1000.0, "type": "dot_end"},
+    ]
+    assert len(dot_windows(old_try + recording["events"])) == 17
 
-    result = analyse(*synthetic_session([(0.02, 0.5)]), paths)
-    assert result["reasons"] == ["reading: no fixation on the code"], result
+    no_face = [dict(row, yaw="", pitch="") for row in rows]
+    for bad_rows, bad_recording in ((no_face, recording), (rows, dict(recording, events=recording["events"][:5]))):
+        try:
+            analyse(bad_rows, bad_recording, 15.6, 60)
+        except ValueError:
+            continue
+        raise AssertionError("a recording without calibration or reading must be refused")
 
-    moved = on_video_clock({**session, "recording_stopped_ms": 1000.0}, 1150.0)
-    assert moved["code"]["onset_ms"] == session["code"]["onset_ms"] + 150
-    assert moved["events"][0]["use_from_ms"] == 650 and moved["events"][0]["fx"] == 0.1
-    assert session["events"][0]["use_from_ms"] == 500
+    page = report_html(report_data(result, recording))
+    assert "\\u003c/script>" in page and '"synthetic": false' in page
+    print("ok")
 
-    no_face = [{**row, "yaw": "", "pitch": ""} for row in rows]
-    result = analyse(no_face, session, paths)
-    assert result["status"] == "unreliable" and "only 0 frames" in result["reasons"][0], result
-    print("self-test ok")
+
+def parse_args():
+    """Command line arguments; see the module docstring for usage."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("video", nargs="?", type=Path)
+    parser.add_argument("--reuse", action="store_true", help="use the cached gaze CSV")
+    parser.add_argument("--step", type=int, default=1, help="use every Nth frame (the gaze model is slow on CPU)")
+    parser.add_argument("--screen-inch", type=float, default=15.6, help="assumed screen diagonal")
+    parser.add_argument("--distance-cm", type=float, default=60, help="assumed distance to the screen")
+    parser.add_argument("--test", action="store_true", help="run the self-check")
+    args = parser.parse_args()
+    if not args.test and not args.video:
+        parser.error("video path required")
+    if args.step < 1:
+        parser.error("--step must be >= 1")
+    return args
 
 
 def main():
-    """Command-line entry point."""
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("video", nargs="?", type=Path)
-    parser.add_argument("--reference", type=Path, default=REFERENCE, help="fixations.csv of the reference readers")
-    parser.add_argument("--reuse", action="store_true", help="use the gaze CSV of an earlier run")
-    parser.add_argument("--test", action="store_true")
-    args = parser.parse_args()
+    """Command line entry: writes the gaze, the fixations, the result and the report next to the video."""
+    args = parse_args()
     if args.test:
         self_test()
         return
-    if args.video is None:
-        parser.error("video path required")
     video = args.video.resolve()
-    session = load_session(video)
-    if not args.reference.exists():
-        sys.exit(f"missing {args.reference}: see docs/dec-109-robustness.md for how to build it")
-    paths = reference_paths(args.reference)
+    recording = json.loads(video.with_suffix(".json").read_text(encoding="utf-8"))
+    windows = [(dot["from_ms"], dot["to_ms"]) for dot in dot_windows(recording["events"])]
+    windows.append(reading_window(recording["events"]))
 
-    started = time.perf_counter()
-    session = on_video_clock(session, last_frame_ms(video))
-    rows, info = session_gaze(video, session, args.reuse)
-    result = analyse(rows, session, paths)
-    result["processing"] = {**info, "seconds": round(time.perf_counter() - started, 1)}
-    out = video.with_name(video.stem + "-result.json")
-    out.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(json.dumps({key: value for key, value in result.items() if key != "fixations"}, indent=2))
-    print(f"written {out}")
+    def is_needed(time_ms):
+        return any(start <= time_ms <= end for start, end in windows)
+
+    gaze_csv = video.with_name(video.stem + "-gaze.csv")
+    if args.reuse:
+        rows, info = dec84.read_gaze_csv(gaze_csv), {}
+    else:
+        rows, info = dec84.gaze_of(video, keep=is_needed, step=args.step)
+        dec84.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
+    result, found = analyse(rows, recording, args.screen_inch, args.distance_cm)
+    result.update(info)
+    columns = ["start_ms", "dur_ms", "yaw", "pitch", "n", "x_pct", "y_pct", "cell"]
+    dec84.write_csv(video.with_name(video.stem + "-fixations.csv"), found, columns)
+    text = json.dumps(result, indent=2)
+    video.with_name(video.stem + "-result.json").write_text(text + "\n", encoding="utf-8")
+    report = report_html(report_data(result, recording))
+    video.with_name(video.stem + "-report.html").write_text(report, encoding="utf-8")
+    print(text)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as error:
+        sys.exit(f"analysis not possible: {error}")

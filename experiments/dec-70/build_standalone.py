@@ -19,7 +19,7 @@ CODE_IMAGE = "code/LengthOfLast.png"
 
 # The consent page describes the upload to the server. Here the video stays on the computer until it is sent.
 CONSENT_CHANGES = {
-    "Your video is recorded in your browser and uploaded after the session.": (
+    "Your video is recorded and uploaded in small parts during the session.": (
         "Your video is recorded in your browser and stays on this computer. You send it to Mehmet yourself."
     ),
     "The video is deleted after analysis.": "Mehmet keeps the video on his computer, only for this research.",
@@ -54,7 +54,7 @@ def self_test():
     start = html.index('id="embedded">') + len('id="embedded">')
     pages = json.loads(html[start : html.index("</script>", start)])
     assert pages["code"].endswith("</html>\n") and CODE_IMAGE not in pages["code"]
-    assert "uploaded after the session" not in pages["consent"]
+    assert "uploaded in small parts" not in pages["consent"]
     try:
         replace_once("aa", "a", "b")
     except ValueError:

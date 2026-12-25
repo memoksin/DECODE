@@ -10,8 +10,9 @@
   One report covers one session, with one block per Developer: predicted class, similarity to both trending
   paths and calibration error. Above the error limit the result stays but is marked "Unreliable" with the reason.
 
-  The page calculates nothing: results.py writes results.json from the DEC-68 string matching. The data is
-  synthetic for now, and the report says so.
+  The page calculates nothing. The data comes from one of two places:
+    - embedded-results below: filled by experiments/dec-70/analyze_session.py for a real session
+    - results.json, written by results.py: synthetic data, and the report says so
 
   SRS UI-4 also shows a confidence percentage. It is left out: how to calculate it is not decided yet
   (docs/sdd/sdd-inatci-sorular.md, T6).
@@ -65,6 +66,7 @@
   <footer>Extra insight only. Not a hiring decision.</footer>
 </main>
 
+<script type="application/json" id="embedded-results"></script>
 <script>
   const CLASS_NAMES = { experienced: "Experienced", novice: "Novice", undecided: "Undecided" };
   const sessionNumber = Number(new URLSearchParams(location.search).get("session") || 1);
@@ -93,22 +95,33 @@
     return row;
   }
 
+  /** Why a result is unreliable. A real session lists its reasons; the synthetic data has only the error. */
+  function unreliableReason(developer, error, limit) {
+    if (developer.reasons) return developer.reasons.join(" ");
+    return `Calibration error ${error} is above the ${limit} limit.`;
+  }
+
   /** One Developer: class, warning when the result is unreliable, similarities, calibration error. */
   function makeDeveloper(developer, limitDeg) {
     const block = makeElement("section", "developer");
     const head = makeElement("div", "developer-head");
     const predicted = developer.predicted_class;
-    head.append(makeElement("h2", "", developer.name), makeElement("span", "class " + predicted, CLASS_NAMES[predicted]));
+    head.append(makeElement("h2", "", developer.name), makeElement("span", "class " + predicted, CLASS_NAMES[predicted] || "No result"));
     block.append(head);
 
-    const error = developer.calibration_error_deg.toFixed(1) + "°";
+    const measured = developer.calibration_error_deg !== null;
+    const error = measured ? developer.calibration_error_deg.toFixed(1) + "°" : "not measured";
     const limit = limitDeg.toFixed(1) + "°";
     if (!developer.reliable) {
-      block.append(makeElement("p", "warning", `Unreliable result. Calibration error ${error} is above the ${limit} limit. ` +
+      block.append(makeElement("p", "warning", `Unreliable result. ${unreliableReason(developer, error, limit)} ` +
         "Gaze points may be matched to the wrong part of the code."));
     }
-    block.append(makeSimilarity("experienced", developer.similarity_pct.experienced));
-    block.append(makeSimilarity("novice", developer.similarity_pct.novice));
+    if (developer.similarity_pct) {
+      block.append(makeSimilarity("experienced", developer.similarity_pct.experienced));
+      block.append(makeSimilarity("novice", developer.similarity_pct.novice));
+    } else {
+      block.append(makeElement("p", "", "No gaze point was found on the code, so there is nothing to compare."));
+    }
 
     const errorRow = makeElement("div", "error");
     errorRow.append(makeElement("span", "", `Calibration error (limit ${limit})`), makeElement("b", "", error));
@@ -132,6 +145,11 @@
 
   async function loadReport() {
     try {
+      const embedded = document.getElementById("embedded-results").textContent;
+      if (embedded) {
+        showReport(JSON.parse(embedded));
+        return;
+      }
       const response = await fetch("results.json", { cache: "no-store" });
       if (!response.ok) throw new Error("HTTP " + response.status);
       showReport(await response.json());

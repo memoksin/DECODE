@@ -12,7 +12,7 @@
 
   The MiroTalk room opens the camera as soon as its page loads, so the room frame is created only
   after Accept. Every time in the session JSON is in ms since the recorder was started.
-  The gaze error is not known here: analyze_session.py measures it later on the check points.
+  The gaze error is not known here: analyze_video_demo.py measures it later on the check points.
 
   Two ways to run it:
     - served by MiroTalk (app/src/Server.js) at /decode/dec-70/session.html: records in the room and uploads
@@ -373,7 +373,7 @@
         person,
         consent: { answer: "accepted", answered_at: consentAnsweredAt },
         clock: "ms since MediaRecorder.start() was called",
-        recording_stopped_ms: recordingStopped,  // ties this clock to the last video frame (analyze_session.py)
+        recording_stopped_ms: recordingStopped,  // ties this clock to the last video frame (analyze_video_demo.py)
         camera: { label: camera.label, settings: camera.getSettings() },
         browser: navigator.userAgent,
         hardware_concurrency: navigator.hardwareConcurrency,

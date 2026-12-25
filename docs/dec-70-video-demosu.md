@@ -5,7 +5,7 @@ Durum: akış bağlandı ve sentetik kamerayla baştan sona geçti (22 Aralık 2
 ## Sonuç
 
 - **Tek akış:** `experiments/dec-70/web/session.html`. Onay (DEC-90) → oda ve kayıt (MiroTalk, DEC-82) → 9 kalibrasyon noktası → 4 kontrol noktası → kod okuma (DEC-83) → 4 kontrol noktası → yükleme.
-- **Tek komutla analiz:** `experiments/dec-70/analyze_session.py`. Yalnız video, yanındaki JSON ve referans fixation'lar gerekir; sunucu gerekmez.
+- **Tek komutla analiz:** `experiments/dec-70/analyze_video_demo.py`. Yalnız video, yanındaki JSON ve referans fixation'lar gerekir; sunucu gerekmez.
 - **Ortak kimlik:** oturum JSON'u videoyla aynı ada sahip (`Rec_….webm`, `Rec_….json`). MiroTalk oturum kimliğini (`session_id`) sunucu yazar.
 - **Kalibrasyon hatası artık ölçülüyor**, simüle değil. Kalibrasyona girmeyen 4 noktada, okumadan önce ve sonra.
 - **Kısa okuma sonucu yanıltıyor:** referans okuyucuların dizisi ilk 10 ziyarete kırpılınca 36 kişinin 36'sı "novice" çıkıyor, 19 experienced dahil. Neden dizi uzunluğu. Bu yüzden kısa dizi `unreliable` sayılıyor.
@@ -39,7 +39,7 @@ JWT_SECRET=$(openssl rand -hex 32) RECORDING_ENABLED=true STATS_ENABLED=false HO
 Chrome'da `https://localhost:3010/decode/dec-70/session.html`. Seçenekler: `?read=SANİYE` (en uzun okuma, varsayılan 60), `?room=`, `?name=`. Sonra repo kökünde:
 
 ```
-uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_session.py app/mirotalk/app/rec/Rec_X.webm
+uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm
 ```
 
 ### Sunucusuz kayıt (ekip için)
@@ -50,7 +50,7 @@ uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/anal
 - Kod 60 saniyenin tamamında görünür, erken bitirme düğmesi yok (dizi uzunluğu etkisi).
 - Onay metninin iki maddesi bu duruma göre değişir: video bilgisayarda kalır ve Mehmet'e elle gönderilir; Mehmet onu yalnız bu araştırma için saklar. İrem'in sayfası değişmedi.
 
-ZIP'i `experiments/dec-70/rec/` içine çıkar, `analyze_session.py`'ye WebM'i ver.
+ZIP'i `experiments/dec-70/rec/` içine çıkar, `analyze_video_demo.py`'ye WebM'i ver.
 
 ### Sonuç JSON'u (DEC-85 için öneri)
 
@@ -73,7 +73,7 @@ ZIP'i `experiments/dec-70/rec/` içine çıkar, `analyze_session.py`'ye WebM'i v
 
 22 Aralık 2026, agent. MacBook Pro M4 Max, 36 GB, macOS 27.3, Chrome 159.0.8154.113 (headless), Node 24.19.0, MiroTalk SFU 2.8.68, FFmpeg 9.1, Python 3.12, numpy 1.26.4.
 
-**Tarayıcı akışı** (`session-test.js`, sunuculu ve `file` ile tek dosya; kamera yerine her saniye renk değiştiren canvas, 640×360). *Decline* sonrası ve *Accept* öncesi kamera isteği 0; mikrofon açılmadı; kayıtta yalnız video var; 17 nokta ve kod zamanları JSON'da; oda sonda kapandı. Tek dosyada ZIP bir kez indi, açıldı ve analizden geçti (yüz yok: `unreliable`).
+**Tarayıcı akışı** (`video-demo-test.js`, sunuculu ve `file` ile tek dosya; kamera yerine her saniye renk değiştiren canvas, 640×360). *Decline* sonrası ve *Accept* öncesi kamera isteği 0; mikrofon açılmadı; kayıtta yalnız video var; 17 nokta ve kod zamanları JSON'da; oda sonda kapandı. Tek dosyada ZIP bir kez indi, açıldı ve analizden geçti (yüz yok: `unreliable`).
 
 **Saat hatası** (videodaki renk değişimi ile JSON saati arasındaki medyan fark):
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Live Session</title>
+<!--
+  DEC-96: what the Interviewer sees while the Developer reads the code (final report, UI-3).
+
+  The Developer shares their screen in the call and the Interviewer watches it. DECODE adds one control,
+  "End analysis". The 3x3 grid is used only in the analysis, so nobody sees it here.
+
+  Design only: the shared screen is a picture and nothing is connected to a session. "End analysis" opens
+  interviewer-end.html. The code is the unchanged snippet image (code/README.md).
+-->
+<link rel="stylesheet" href="glass.css">
+<style>
+  .live { width: min(100%, 940px); margin: auto; display: flex; flex-direction: column; gap: 16px; padding: 18px; }
+  .live-bar { display: flex; align-items: center; justify-content: space-between; padding-left: 6px; }
+  .live-bar p { font-size: 15px; color: var(--text-soft); }
+  .shared { padding: 14px 24px; border-radius: 16px; background: #fff; }
+  .shared img { display: block; height: 440px; max-width: 100%; margin: auto; object-fit: contain; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 20Q20 -5 36 20Q20 45 4 20Z"/><circle cx="20" cy="20" r="6"/></svg>
+      DECODE
+    </div>
+    <div class="room"><span class="rec">REC</span>Room 7F3K</div>
+  </header>
+
+  <main class="scene">
+    <section class="glass live">
+      <div class="shared"><img src="code/LengthOfLast.png" alt="Shared screen of the Developer with Java code"></div>
+      <div class="live-bar">
+        <p>Developer 1 is sharing their screen</p>
+        <button class="button primary" id="end-analysis" type="button">End analysis</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="note">Design preview &nbsp;·&nbsp; Not connected to a session yet</div>
+</div>
+<script>
+  document.getElementById("end-analysis").addEventListener("click", () => {
+    location.href = "interviewer-end.html";
+  });
+</script>
+</body>
+</html>
