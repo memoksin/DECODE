@@ -1,0 +1,72 @@
+{
+  "synthetic": true,
+  "calibration_limit_deg": 2.0,
+  "sessions": [
+    {
+      "name": "Demo session 1",
+      "started_at": "2026-12-17 14:05",
+      "duration_min": 42,
+      "language": "Java",
+      "developers": [
+        {
+          "name": "Developer 1",
+          "predicted_class": "experienced",
+          "similarity_pct": {
+            "experienced": 66.7,
+            "novice": 36.4
+          },
+          "calibration_error_deg": 1.2,
+          "reliable": true
+        },
+        {
+          "name": "Developer 2",
+          "predicted_class": "novice",
+          "similarity_pct": {
+            "experienced": 37.5,
+            "novice": 54.5
+          },
+          "calibration_error_deg": 1.6,
+          "reliable": true
+        },
+        {
+          "name": "Developer 3",
+          "predicted_class": "experienced",
+          "similarity_pct": {
+            "experienced": 66.7,
+            "novice": 54.5
+          },
+          "calibration_error_deg": 2.7,
+          "reliable": false
+        }
+      ]
+    },
+    {
+      "name": "Demo session 2",
+      "started_at": "2026-12-16 10:30",
+      "duration_min": 35,
+      "language": "Java",
+      "developers": [
+        {
+          "name": "Developer 1",
+          "predicted_class": "undecided",
+          "similarity_pct": {
+            "experienced": 54.5,
+            "novice": 54.5
+          },
+          "calibration_error_deg": 1.4,
+          "reliable": true
+        },
+        {
+          "name": "Developer 2",
+          "predicted_class": "novice",
+          "similarity_pct": {
+            "experienced": 57.1,
+            "novice": 63.6
+          },
+          "calibration_error_deg": 2.0,
+          "reliable": true
+        }
+      ]
+    }
+  ]
+}

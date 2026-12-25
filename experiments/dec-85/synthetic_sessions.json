@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "trending_paths": { "novice": "ABDEFGAHEGI", "experienced": "AEHEDI" },
+  "sessions": [
+    {
+      "name": "Demo session 1",
+      "started_at": "2026-12-17 14:05",
+      "duration_min": 42,
+      "language": "Java",
+      "developers": [
+        { "name": "Developer 1", "sequence": "AEHI", "calibration_error_deg": 1.2 },
+        { "name": "Developer 2", "sequence": "ABCDEFHI", "calibration_error_deg": 1.6 },
+        { "name": "Developer 3", "sequence": "ADEHEI", "calibration_error_deg": 2.7 }
+      ]
+    },
+    {
+      "name": "Demo session 2",
+      "started_at": "2026-12-16 10:30",
+      "duration_min": 35,
+      "language": "Java",
+      "developers": [
+        { "name": "Developer 1", "sequence": "AHEHGABHEDI", "calibration_error_deg": 1.4 },
+        { "name": "Developer 2", "sequence": "ABEFHEI", "calibration_error_deg": 2.0 }
+      ]
+    }
+  ]
+}

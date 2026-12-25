@@ -1,6 +1,6 @@
 # DEC-116 — Onaylanan Liquid Glass tasarımını ekranlara uygula
 
-Durum: 3/5 ekran hazır (23 Aralık 2026, İrem + agent). Developer akışı (Consent, Calibration, Code) baştan sona çalışıyor; sonuç ekranı (DEC-85) ve Replay sırada.
+Durum: 4/5 ekran hazır (23 Aralık 2026, İrem + agent). Developer akışı (Consent, Calibration, Code) baştan sona çalışıyor; Replay sırada. Canlı sonuç ekranı yapılmıyor; yerine Interviewer bitiş ekranı ve örnek PDF rapor var (25 Aralık, `docs/dec-85-sonuc-raporu.md`).
 
 ## Sonuç
 
@@ -97,7 +97,7 @@ Gerçek kamera denemesi (23 Aralık, İrem, HP HD Camera, HP ProBook 450 G10, Ch
 - [x] Calibration
 - [x] Code View: yalnız çerçeve; kod paneli opak, veri setinin orijinal görseli
 - [x] Tam ekran, zaman kaydı, ZIP indirme
-- [ ] Interviewer sonuç ekranı (DEC-85)
+- [x] Interviewer bitiş ekranı, canlı sonuç ekranı yerine (DEC-85)
 - [ ] Replay
 
 ## SRS için cümle

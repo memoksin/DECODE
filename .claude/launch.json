@@ -14,6 +14,12 @@
       "port": 8083
     },
     {
+      "name": "dec-85-report",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8085", "--directory", "experiments/dec-85"],
+      "port": 8085
+    },
+    {
       "name": "dec-90-consent",
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "--no-project", "--python", "3.12", "python", "-m", "http.server", "8090", "--directory", "experiments/dec-90"],
