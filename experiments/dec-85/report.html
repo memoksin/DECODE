@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Classification Report (DEC-85)</title>
+<!--
+  DEC-85: sample of the report that the Interviewer receives by e-mail as a PDF (docs/dec-95-dfd.md).
+
+  One report covers one session, with one block per Developer: predicted class, similarity to both trending
+  paths and calibration error. Above the error limit the result stays but is marked "Unreliable" with the reason.
+
+  The page calculates nothing: results.py writes results.json from the DEC-68 string matching. The data is
+  synthetic for now, and the report says so.
+
+  SRS UI-4 also shows a confidence percentage. It is left out: how to calculate it is not decided yet
+  (docs/sdd/sdd-inatci-sorular.md, T6).
+
+  PDF: open the page and print it to A4, or see docs/dec-85-sonuc-raporu.md for the command.
+  URL options:  ?session=2   report of this session (default 1)
+-->
+<style>
+  @page { size: A4; margin: 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* without this, browsers leave the bars and labels white in the PDF */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", system-ui, Arial, sans-serif; font-size: 14px; line-height: 1.45; color: #111827; background: #e5e7eb; }
+  .paper { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 16mm; background: #fff; }
+  @media print {
+    body { background: #fff; }
+    .paper { width: auto; min-height: 0; margin: 0; padding: 0; }
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 2px solid #111827; }
+  h1 { font-size: 24px; font-weight: 600; }
+  .logo { font-weight: 700; letter-spacing: .16em; }
+  .demo { margin-top: 14px; font-weight: 600; color: #1d4ed8; }
+  .facts { display: flex; gap: 40px; margin: 18px 0 8px; }
+  .facts dt { font-size: 12px; color: #4b5563; }
+  .facts dd { font-weight: 600; }
+  .developer { padding: 18px 0; border-top: 1px solid #d1d5db; break-inside: avoid; }
+  .developer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h2 { font-size: 17px; font-weight: 600; }
+  .class { font-size: 17px; font-weight: 600; }
+  .class.experienced { color: #15803d; }
+  .class.novice { color: #4338ca; }
+  .warning { margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; background: #fef3c7; color: #78350f; }
+  .similarity { display: grid; grid-template-columns: 200px 1fr 60px; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .similarity b, .error b { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; border-radius: 4px; background: #e5e7eb; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  .bar .experienced { background: #16a34a; }
+  .bar .novice { background: #6366f1; }
+  .error { display: flex; justify-content: space-between; }
+  footer { padding-top: 14px; border-top: 1px solid #d1d5db; color: #4b5563; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="paper">
+  <header><h1>Classification Report</h1><span class="logo">DECODE</span></header>
+  <p class="demo" id="demo" hidden>Demo data, not a real interview</p>
+  <p id="message" role="status" hidden></p>
+  <dl class="facts" id="facts"></dl>
+  <div id="developers"></div>
+  <footer>Extra insight only. Not a hiring decision.</footer>
+</main>
+
+<script>
+  const CLASS_NAMES = { experienced: "Experienced", novice: "Novice", undecided: "Undecided" };
+  const sessionNumber = Number(new URLSearchParams(location.search).get("session") || 1);
+
+  /** Creates an element with a class and text; both may be empty. */
+  function makeElement(tag, className = "", text = "") {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  function makeFact(name, value) {
+    const fact = makeElement("div");
+    fact.append(makeElement("dt", "", name), makeElement("dd", "", value));
+    return fact;
+  }
+
+  function makeSimilarity(group, percent) {
+    const row = makeElement("div", "similarity");
+    const bar = makeElement("div", "bar");
+    const fill = makeElement("i", group);
+    fill.style.width = percent + "%";
+    bar.append(fill);
+    row.append(makeElement("span", "", `Similarity to ${group} path`), bar, makeElement("b", "", percent.toFixed(1) + "%"));
+    return row;
+  }
+
+  /** One Developer: class, warning when the result is unreliable, similarities, calibration error. */
+  function makeDeveloper(developer, limitDeg) {
+    const block = makeElement("section", "developer");
+    const head = makeElement("div", "developer-head");
+    const predicted = developer.predicted_class;
+    head.append(makeElement("h2", "", developer.name), makeElement("span", "class " + predicted, CLASS_NAMES[predicted]));
+    block.append(head);
+
+    const error = developer.calibration_error_deg.toFixed(1) + "°";
+    const limit = limitDeg.toFixed(1) + "°";
+    if (!developer.reliable) {
+      block.append(makeElement("p", "warning", `Unreliable result. Calibration error ${error} is above the ${limit} limit. ` +
+        "Gaze points may be matched to the wrong part of the code."));
+    }
+    block.append(makeSimilarity("experienced", developer.similarity_pct.experienced));
+    block.append(makeSimilarity("novice", developer.similarity_pct.novice));
+
+    const errorRow = makeElement("div", "error");
+    errorRow.append(makeElement("span", "", `Calibration error (limit ${limit})`), makeElement("b", "", error));
+    block.append(errorRow);
+    return block;
+  }
+
+  function showReport(results) {
+    const session = results.sessions[sessionNumber - 1];
+    if (!session) throw new Error("no session " + sessionNumber);
+    document.getElementById("demo").hidden = !results.synthetic;
+    document.getElementById("facts").append(
+      makeFact("Session", session.name),
+      makeFact("Date", session.started_at),
+      makeFact("Duration", session.duration_min + " min"),
+      makeFact("Language", session.language));
+    for (const developer of session.developers) {
+      document.getElementById("developers").append(makeDeveloper(developer, results.calibration_limit_deg));
+    }
+  }
+
+  async function loadReport() {
+    try {
+      const response = await fetch("results.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      showReport(await response.json());
+    } catch (error) {
+      console.error("DEC-85 report", error);
+      const message = document.getElementById("message");
+      message.textContent = "The results could not be loaded.";
+      message.hidden = false;
+    }
+  }
+
+  loadReport();
+</script>
+</body>
+</html>
