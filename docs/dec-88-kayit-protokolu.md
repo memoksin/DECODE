@@ -92,7 +92,7 @@ Kayıt günü: 22 Aralık 2026 (Mehmet'in isteği, DEC-70). Herkes kendi bilgisa
 | Kişi | Kayıt | Mehmet'e gönderildi | Dosya kontrolü | Yazılı onay |
 |---|---|---|---|---|
 | Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Bekliyor |
-| İrem | not recorded | not recorded | not recorded | Bekliyor |
+| İrem | 23 Aralık (DEC-70 yorumu) | not recorded | not recorded | Bekliyor |
 | Burcu | not recorded | not recorded | not recorded | Bekliyor |
 | Mehmet | not recorded | – | not recorded | Bekliyor |
 
