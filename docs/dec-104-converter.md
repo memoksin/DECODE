@@ -1,6 +1,6 @@
 # DEC-104: Bakış verisini STA-DS girdi dosyalarına çevirme (converter)
 
-Durum: **taslak** (16 Aralık 2026). Converter hazır ve sentetik veriyle test edildi; gerçek dataset için fixation listesi henüz yok.
+Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerçek veriyle çalıştı: Code A, 36 Developer (19 experienced, 17 novice). Üst kenar kuralı (A / B) ekip kararı bekliyor.
 
 ## Sonuç
 
@@ -9,7 +9,7 @@ Durum: **taslak** (16 Aralık 2026). Converter hazır ve sentetik veriyle test e
 - Toplantı notundaki `[A, 188], [C, ...]` gösterimi bu dosyadaki satır sırasının mantıksal halidir: her satır bir fixation, aynı Developer'ın satırları zaman sırasında.
 - AOI: (x, y) noktası 3×3 grid hücresine çevrilir; hücre sınırları DEC-64'teki `grid.py` ile aynı.
 - Converter'ın çıktısı, DEC-63'ün STA-DS'te çalıştırdığı `synthetic_novice.tsv` ile aynı dizilerde (N1, N2) satır satır aynı.
-- **Henüz yok:** gerçek Code A dosyaları (veri setinde hazır fixation görülmedi, aşağıya bkz.) ve `run_sta.py` ile çalıştırma (bu makinede STA-DS klonu yok).
+- **Gerçek veri (21 Aralık 2026):** 7790 I-DT fixation'ından `Code_A_experienced.tsv` (19 Developer, 1819 satır) ve `Code_A_novice.tsv` (17 Developer, 1316 satır) üretildi (`--merge`; 688 fixation görsel dışı). STA-DS bu dosyalarla çalıştı (DEC-67, DEC-102). Ayrıntı aşağıdaki tarihli bölümlerde. Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
 
 ## Yöntem
 
@@ -17,7 +17,7 @@ Durum: **taslak** (16 Aralık 2026). Converter hazır ve sentetik veriyle test e
 2. Her kodun görsel boyutu komut satırından verilir: `--size "Code A=800x600"`.
 3. Her fixation için hücre: kenarlar `round(i × boyut / 3)`; sol/üst kenar dahil, sağ/alt kenar hariç.
 4. Görsel dışına düşen fixation'lar ve boyutu verilmemiş kodun fixation'ları atlanır; sayıları ekrana yazılır.
-5. Art arda aynı hücreye düşen fixation'lar birleştirilmez, ayrı satır kalır.
+5. Art arda aynı hücreye düşen fixation'lar `--merge` ile tek satır olur (süreler toplanır; gerçek veride kullanıldı). `--merge` olmadan ayrı kalır.
 6. Süre tam ms'ye yuvarlanır.
 
 Çalıştırma (yalnızca Python stdlib):
@@ -32,23 +32,24 @@ python experiments/dec-104/convert.py --test
 - Self-test (`--test`), **sentetik veri** (gerçek değil): 2 novice + 2 experienced Developer, Code A, 300×300 görsel, hücre merkezleri. Kontroller: hücre kenarları (sol kenar dahil, sağ kenar hariç), görsel dışı nokta, boyutu verilmemiş kod, 25 sütun, başlık, sonda boş satır olmaması, Developer başına AOI sırası. Sonuç: geçti.
 - Self-test özeti: `Code A / experienced`: 2 Developer, 7 fixation; `Code A / novice`: 2 Developer, 10 fixation; 1 fixation görsel dışı, 1 fixation boyutsuz kod nedeniyle atlandı.
 - DEC-63 karşılaştırması: DEC-63'ün N1 (`ABCDEFGHI`) ve N2 (`ABCADEFGHI`) dizileri, aynı sürelerle (200/250/300 ms), hücre merkezleri olarak converter'dan geçirildi; çıktı `experiments/dec-63/synthetic_novice.tsv` içindeki başlık + N1, N2 satırlarıyla birebir aynı.
-- `run_sta.py` ile çalıştırma: yapılmadı (STA-DS klonu bu makinede yok).
+- `run_sta.py` ile çalıştırma: 8 Aralık'ta yapılmadı; gerçek veriyle 21 Aralık'ta yapıldı (DEC-67).
 - Kayıt: 8 Aralık 2026, Burcu Baran. Çalışma süresi: kaydedilmedi.
 - Donanım/yazılım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0. Lint/format: Ruff 0.17.6.
 
 ## Sınırlamalar
 
-- Sonuçlar sentetik. Dataset koordinatları ekranda 0–1 normalize (DEC-87); kod görseli pikseline çevirme formülü `docs/dec-87-kod-secimi.md` içinde, henüz uygulayan kod yok.
+- Gerçek veri Code A ve Code B (P61 eksik, `docs/dec-102-leave-one-out.md`); ek kodlar için dosya üretilmedi.
+- Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); kural ekip kararı bekliyor.
 - Makineye bağlı değil: saf Python, rastgelelik yok; aynı girdi her makinede aynı dosyaları verir. Böyle olması da gerekir.
-- Koordinatlar ekran pikselindeyse önce kod görseline çevrilmeli; converter bunu yapmıyor.
-- Art arda aynı hücre birleştirilmiyor. STA-DS'in tekrar bakışları nasıl saydığı (DEC-63: `A1`, `A2`) sonucu etkileyebilir; birleştirme kararı açık.
+- Converter görsel pikseli bekler; ekran koordinatından çevirmeyi `batch_fixations.py` yapar.
 - Görsel boyutu kod başına elle veriliyor; yanlış boyut sessizce yanlış hücre verir.
 
 ## Todo
 
-- [ ] Fixation listesi: işi kimin alacağı 16 Aralık'ta Mehmet'e soruldu. Liste gelince Code A için `novice` ve `experienced` dosyalarını üret.
-- [ ] STA-DS'i klonla (`local/`, git-ignored) ve çıktıyı `experiments/dec-63/run_sta.py` ile çalıştır.
-- [ ] Art arda aynı hücredeki fixation'lar birleştirilsin mi, karar (DEC-67 ile birlikte).
+- [x] Fixation listesi üretildi (`batch_fixations.py`, 21 Aralık 2026) ve Code A dosyaları yazıldı.
+- [x] Dosyalar STA-DS ile çalıştırıldı (DEC-67, DEC-102).
+- [x] Art arda aynı hücre birleştirilir (Burcu Baran, 20 Aralık 2026).
+- [ ] Ekip kararı: üst kenarın üstündeki fixation'lar (A: atılır, B: üst satıra sayılır).
 - [x] Kod görselleri (DEC-87, DEC-106): LengthOfLast 747×435, InsertSort 615×385, ArrayAverage 593×310, DumpSorting 736×735.
 
 ## SRS için cümle
@@ -156,7 +157,7 @@ Betik: `experiments/dec-104/compare_fixation_methods.py` (`--test` kendi kendini
 
 ## Toplu fixation hattı: 37 Developer, Code A (20 Aralık 2026, Burcu Baran'ın isteğiyle agent yazdı)
 
-Durum: **araçlar hazır, yalnız Participant01 ile denendi.** Diğer 36 Developer'ın dosyaları henüz çalıştırılmadı; sonuç yok.
+Durum (20 Aralık): **araçlar hazır, yalnız Participant01 ile denendi.** Tüm Developer'ların sonucu aşağıda, "36 Developer'ın tam çalıştırması" bölümünde (21 Aralık).
 
 Kararlar (Burcu Baran, 20 Aralık 2026): fixation yöntemi I-DT 3° (5 karelik yumuşatma yok, en az 100 ms, iki göz ortalaması); art arda aynı AOI birleştirilir (süreler toplanır). Liste DEC-87'den: Code A'yı okuyan 37 Developer (19 experienced, 18 novice; `ranking.csv` `kept_exp` + `kept_nov`), 49 ve 61 DEC-87'de elenmişti.
 

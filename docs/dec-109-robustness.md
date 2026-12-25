@@ -95,3 +95,40 @@ Makaleye göre herkesçe paylaşılmayan bir ziyaret, ancak paylaşılanların e
 2. Peitek, N., et al. (2022). *Raw data* [Data set]. OSF. https://osf.io/4hjbd
 3. Myers, G. (1999). A fast bit-vector algorithm for approximate string matching based on dynamic programming. *Journal of the ACM, 46*(3), 395–415. https://doi.org/10.1145/316542.316550
 4. Hyyrö, H. (2003). A bit-vector algorithm for computing Levenshtein and Damerau edit distances. *Nordic Journal of Computing, 10*(1), 29–39.
+
+## Code B (InsertSort), 23 Aralık 2026
+
+34 Developer (18 experienced, 16 novice; P61 indirilemedi), 7746 fixation. Kayıt: Burcu Baran'ın isteğiyle agent çalıştırdı; Dell G15 5510, Windows 11, Python 3.14.0; süre ölçülmedi. İki betiğe `--code B` seçeneği eklendi, varsayılan yine Code A.
+
+**Permütasyon (2000 karıştırma):**
+
+| Varyant | Yöntem | Doğru | Karıştırma ortalaması | p |
+|---|---|---|---|---|
+| drop | STA | 15/34 | 14,7 | 0,522 |
+| drop | dwell_share | 11/34 | 16,8 | 0,904 |
+| drop | forward_share | 20/34 | 16,9 | 0,328 |
+| snap100 | STA | 10/34 | 14,5 | 0,869 |
+| snap100 | dwell_share | 6/34 | 16,8 | 0,979 |
+| snap100 | forward_share | 19/34 | 17,1 | 0,392 |
+
+**Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), doğru sayısı 34 üzerinden:**
+
+| Varyant | Yöntem | En düşük | Ortanca | En yüksek |
+|---|---|---|---|---|
+| drop | STA | 10 | 15 | 18 |
+| drop | dwell_share | 8 | 11 | 12 |
+| drop | forward_share | 19 | 22 | 23 |
+| snap100 | STA | 8 | 13 | 20 |
+| snap100 | dwell_share | 5 | 6 | 7 |
+| snap100 | forward_share | 17 | 20 | 21 |
+
+- Permütasyon DEC-102 ile aynı cevabı veriyor: hiçbir yöntem şanstan anlamlı iyi değil.
+- STA Code B'de de kaydırmaya duyarlı (8–20). Code A'daki kararsızlık tek koda özgü değil.
+- Karıştırma ortalaması STA'da yaklaşık 14,5; yani bu düzenekte bilgi yokken beklenen doğru sayısı 17'nin altında.
+- Kaydırmasız satırdaki STA sonuçları (15 ve 10) STA-DS ile alınan DEC-102 sonuçlarıyla aynı.
+
+```
+python experiments/dec-109/permutation.py experiments/dec-104/rec/out/codeb/fixations.csv --code B
+python experiments/dec-109/sensitivity.py --rec experiments/dec-104/rec --code B
+```
+

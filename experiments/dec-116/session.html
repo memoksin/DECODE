@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Session</title>
+<!--
+  DEC-116: the Developer's screens in the approved Liquid Glass look (docs/ui/liquid-glass/).
+  Order: consent, calibration, code, last validation dots, end. One screen is visible at a time.
+
+  All screens are on one page on purpose: opening another page would stop the camera and the recording
+  that starts at consent.
+
+  Files: session.js (order of the screens), consent.js, calibration.js, code.js,
+  recording.js (video and events), zip.js, fullscreen.js, glass.css (look), code/ (snippet images).
+  Needs a local server (modules do not load from file://): .claude/launch.json, "dec-116-screens".
+
+  URL options:  ?fake=1      record a moving canvas instead of the webcam
+                ?sim=retry   first calibration fails, the second passes
+                ?sim=fail    every calibration fails
+                ?code=A|B    which snippet; stands in for the Interviewer's choice
+                ?grid=1      draw the 3x3 grid (the Developer never sees it)
+                ?fast=1      short calibration dots, for tests
+-->
+<link rel="stylesheet" href="glass.css">
+<script type="module" src="session.js"></script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 20Q20 -5 36 20Q20 45 4 20Z"/><circle cx="20" cy="20" r="6"/></svg>
+      DECODE
+    </div>
+    <div class="room"><span class="rec" id="rec" hidden>REC</span>Room 7F3K</div>
+  </header>
+
+  <main class="scene">
+    <section class="consent" id="screen-consent">
+      <div class="glass call">
+        <div class="person"><svg width="86" height="86" viewBox="0 0 100 100" fill="#caeaff" aria-hidden="true"><circle cx="50" cy="33" r="18"/><path d="M17 81Q20 54 50 54T83 81Z"/></svg></div>
+        <span class="tile-name">Interviewer</span>
+        <div class="self">
+          <div class="person" id="self-placeholder">D</div>
+          <video id="preview" muted playsinline hidden></video>
+          <span class="self-name">You</span>
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="eyebrow">CONSENT</div>
+        <h1>Eye Tracking Consent</h1>
+        <p>The interviewer wants to analyse where you look while you read the code on this page.</p>
+        <ul>
+          <li>Your webcam is used only to estimate gaze.</li>
+          <li>Your video is recorded and uploaded in small parts during the session.</li>
+          <li>The video is deleted after analysis. Your gaze points, reading path and result are kept.</li>
+          <li>The result is extra insight, not a hiring decision.</li>
+        </ul>
+        <label class="check"><input type="checkbox" id="agree">I have read and agree</label>
+        <div class="message" id="result" role="status" hidden></div>
+        <div class="actions" id="actions">
+          <button class="button" id="decline" type="button">Decline</button>
+          <button class="button primary" id="accept" type="button" disabled>Accept</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-calibration" hidden>
+      <div class="glass panel card" id="calibration-start">
+        <div class="eyebrow">CALIBRATION</div>
+        <h1>Eye calibration</h1>
+        <p>Before the code is shown, we fit the eye tracker to you. It takes about 30 seconds.</p>
+        <ol>
+          <li>Sit about 60 cm from the screen</li>
+          <li>Keep your head still</li>
+          <li>Follow the dot with your eyes</li>
+        </ol>
+        <div class="actions end"><button class="button primary" id="calibration-begin" type="button">Start calibration</button></div>
+      </div>
+
+      <div class="glass panel card" id="calibration-result" role="status" hidden>
+        <div class="eyebrow">CALIBRATION</div>
+        <h1 id="result-title"></h1>
+        <dl class="numbers">
+          <div><dt>Gaze error</dt><dd id="result-error"></dd></div>
+          <div><dt>Limit</dt><dd id="result-limit"></dd></div>
+          <div><dt>Try</dt><dd id="result-try"></dd></div>
+        </dl>
+        <p id="result-text"></p>
+        <div class="message">Prototype: no eye tracker is connected yet. The error is simulated and no message is sent.</div>
+        <div class="actions end">
+          <button class="button" id="calibration-again" type="button">Calibrate again</button>
+          <button class="button primary" id="calibration-continue" type="button">Continue</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-end" hidden>
+      <div class="glass panel card">
+        <h1>Thank you</h1>
+        <p>The recording is complete and your camera is off. You can return to the interview.</p>
+        <div class="message" id="download-message" role="status">The recording is only on this computer. It is lost if you close the page without downloading it.</div>
+        <div class="actions end"><button class="button primary" id="download" type="button" disabled>Preparing the recording</button></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="note" id="note">Camera off &nbsp;·&nbsp; Nothing is recorded</div>
+</div>
+
+<!-- Covers the whole window: the dots must span the area where the code appears later. -->
+<div class="dots-view" id="calibration-dots" hidden>
+  <div class="dots-bar">
+    <strong id="dots-step"></strong>
+    <div class="progress"><i id="dots-progress"></i></div>
+    <span class="rec">REC</span>
+    <button class="button small" id="calibration-restart" type="button">Restart</button>
+  </div>
+  <div class="dots-area" id="dots-area"><div class="target" id="target"></div></div>
+  <p id="dots-hint"></p>
+</div>
+
+<!-- Covers the whole window, so the code is as large as possible (DEC-101). -->
+<div class="code-view" id="code-view" hidden>
+  <div class="code-bar">
+    <strong>Read the code below</strong>
+    <span class="rec">REC</span>
+    <button class="button small" id="code-finish" type="button">Finish reading</button>
+  </div>
+  <div class="code-paper" id="code-paper">
+    <div class="code-panel" id="code-panel"><img id="code-image" alt="Java code to read"></div>
+  </div>
+</div>
+</body>
+</html>

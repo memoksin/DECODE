@@ -14,6 +14,8 @@ Kayıt: 26 Kasım 2026, Sude (agent yardımıyla).
 
 - Kaynak: SRS 1.4.1 (context diagram, MiroTalk ve dataset arayüzleri), 1.4.2 (F1–F9), 2.2 (Run Analysis Session, View Classification Report), 2.5 (ERD varlıkları).
 - Süreçler F1–F9'dan türetildi: F1 → 1.0, F2+F3 → 2.0, F5 → 3.0 ve 4.0, F6 → 4.0, F7 → 5.0, F8 → 6.0, F9 → 7.0 + D4. F4 (Webcam Recording) MiroTalk varlığından gelen "Live Webcam Frames" akışı olarak gösterildi.
+- 22 Aralık 2026 düzeltme (Mehmet, DEC-93 yorumu): Eye-Tracking Dataset → 7.0 akışı "Labelled Scanpaths" değil **"Raw Gaze Data"**; dataset ham göz verisi veriyor, fixation ve scanpath 7.0'da üretiliyor (DEC-104).
+- 23 Aralık 2026 güncelleme (DEC-95): rapor Interviewer'a PDF olarak e-postayla gidiyor; e-posta adresi 1.0 → D1 → 6.0. Dataset akışına "Experience Years" ve "Code Images" eklendi. Context ve level-1: `docs/dec-95-dfd.md`.
 - Saklama kararı (27 Kasım 2026, Sude: "ekibe uyalım"; Mehmet DEC-76/77 yorumları, SDD Intro, `docs/sdd/sdd-inatci-sorular.md` S8): video analizden sonra silinir; gaze noktaları (D5), scanpath ve sonuç (D2) saklanır. Daha önce DFD "gerçek zamanlı, video hiç kaydedilmez" gösteriyordu (26 Kasım); bu geri alındı, akış yine "Webcam Recording".
 - Bileşen eşleşmesi (component diagram, DEC-72): 1.0 → Interviewer Screen + Session Controller; 2.0 → Candidate Screen + Session Controller; 3.0, 4.0, 5.0 → Analysis Service; 6.0 → Report Screen + Report Controller; 7.0 → offline script (çalışan sistemin parçası değil); D1–D5 → Database.
 - Depolar ERD'den: Session → D1, Candidate (consent, calibration error, predicted class) → D2, CodeStimulus (AOI'ler) → D3, trending path → D4.

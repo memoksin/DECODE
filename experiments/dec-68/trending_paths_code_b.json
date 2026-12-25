@@ -1,0 +1,13 @@
+{
+  "code": "Code_B",
+  "grid": "3x3",
+  "paths": {
+    "experienced": "CBCBCBCBCBABFECBAEFECEAEBEAEGFAE",
+    "novice": "BCBCBCABCBECBCAEBABCEBCDGEBAECFEBCFBEBFHGEGFE"
+  },
+  "developers": {
+    "experienced": 18,
+    "novice": 16
+  },
+  "source": "Derived from Peitek et al. (2022) eye-tracking data, https://doi.org/10.17605/OSF.IO/4HJBD, CC BY 4.0"
+}

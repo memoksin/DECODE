@@ -1,6 +1,6 @@
 # DEC-102: Sınıflandırma ayırıyor mu? Leave-one-out testi
 
-Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; gerçek veri sonuçları 21 Aralık 2026'da eklendi). Gerçek veriyle çalıştırıldı: doğruluk şans düzeyinden anlamlı farklı değil.
+Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; Code A gerçek veri sonuçları 21 Aralık, Code B 23 Aralık 2026'da eklendi). İki kodda da yöntemin şanstan iyi olduğu gösterilemedi.
 
 > **Not (21 Aralık 2026):** gerçek veriyle (36 Developer) çalıştırıldı, sonuçlar "Gerçek veri" bölümünde. Bu belgenin sentetik bölümleri 16 Aralık'tan kalma ve "sentetik" etiketiyle duruyor. Üstteki fixation'ların atılması ya da sayılması ekip kararı bekliyor (`docs/dec-104-converter.md`), bu yüzden gerçek sonuçlar iki varyantla verildi.
 
@@ -25,6 +25,37 @@ Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e` (Windows klo
 - Çalışma süresi: yaklaşık 10–15 dk (iki varyant paralel, ölçüldü değil tahmin).
 - Sınırlamalar: tek kod; 36 kişi, 1–2 Developer'lık farklar yorumlanamaz; resmî istatistik testi (DEC-109) ve baseline (DEC-108) henüz yok, buradaki p değerleri kaba binom hesabı; QC'de işaretli 19 Developer dahil; kalibrasyon kayması düzeltilmedi; tolerance kenara yakın seçiliyor (DEC-67).
 - Ham çıktı yerelde: `experiments/dec-104/rec/out/loo_drop.txt`, `loo_snap100.txt` (git'e girmiyor).
+
+## Gerçek veri: Code B (23 Aralık 2026)
+
+**Veri ve koşullar.** Code B (InsertSort, 615×385 px), 34 Developer (18 experienced, 16 novice). DEC-87'deki 35 kişiden P61 eksik: OSF sunucusu indirme sırasında HTTP 500 verdi. Fixation, birleştirme, STA-DS commit'i ve iki varyant Code A ile aynı. 7746 fixation; A varyantında 974, B varyantında 77 fixation görsel dışında kaldığı için atıldı. Kayıt: 23 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0.
+
+| Yöntem | A: atıldı | B: üst satıra sayıldı |
+|---|---|---|
+| **STA + string matching** | **15/34 (%44,1)** | **10/34 (%29,4)** |
+| STA: experienced doğru | 3/18 | 5/18 |
+| STA: novice doğru | 12/16 | 5/16 |
+| STA: kararsız | 3 | 2 |
+| STA: %95 güven aralığı (Wilson) | %28,9–60,5 | %16,8–46,2 |
+| Çoğunluk sınıfı | 18/34 | 18/34 |
+| Hücre başına bakış süresi payı | 11/34 | 6/34 |
+| İleri geçiş payı | 20/34 | 19/34 |
+
+- **STA Code B'de şanstan iyi değil** (tek yönlü binom p = 0,804 ve 0,995). Code A'daki 23/36 ve 21/36 ikinci kodda tekrarlanmadı.
+- **Şans altı değerler "ters ayırıyor" diye yorumlanmaz** (B varyantında STA iki yönlü p = 0,024; bakış süresi payı 6/34). Grup farkı yokken leave-one-out, çıkarılan kişiyi sistematik olarak diğer gruba atabilir (`docs/dec-108-baseline.md`). Bu açıklama Code B için ayrıca sınanmadı.
+- **STA baseline'lardan iyi değil** (McNemar). Tek p < 0,05 (B, ileri geçiş payı, p = 0,049) baseline lehine; 12 McNemar karşılaştırmasından biri olduğu için bulgu sayılmıyor.
+- **Veri kalitesi Code A'dan düşük:** görsel içindeki örnek payının medyanı 0,891 (Code A 0,941); 34 kişinin 27'si 0,95 eşiğinin altında, 9'u 0,80'in altında.
+- Süre: STA testi A varyantında 588 s, B varyantında 704 s (iki varyant paralel).
+- Sınırlamalar: P61 yok; InsertSort için kodun ekranda kaldığı zaman aralığı ayrıca doğrulanmadı; permütasyon ve zaman kaydırma testleri (DEC-109 eki) Code B'de yapılmadı; kalibrasyon kayması düzeltilmedi.
+- Ham çıktı yerelde: `experiments/dec-104/rec/out/codeb/` (git'e girmiyor).
+
+```
+python experiments/dec-104/batch_fixations.py --snippet InsertSort --code-letter B --code-name "Code B" --out experiments/dec-104/rec/out/codeb
+python experiments/dec-104/convert.py experiments/dec-104/rec/out/codeb/fixations.csv --size "Code B=615x385" --merge --out experiments/dec-104/rec/out/codeb/sta_drop
+python experiments/dec-102/leave_one_out.py experiments/dec-104/rec/out/codeb/sta_drop --sta <sta-ds-custom-participantbased.py>
+```
+
+B varyantı için `convert.py` komutuna `--snap-top 100` eklenir.
 
 ## Sonuç (sentetik veri, 16 Aralık 2026)
 
@@ -52,15 +83,16 @@ python experiments/dec-102/leave_one_out.py --test
 
 ## Sınırlamalar
 
-- Veri sentetik ve çok az; gerçek doğruluk hakkında hiçbir şey söylemez.
-- Gerçek veride de örneklem küçük olacak (Code A: 19 experienced, 18 novice; DEC-87), doğruluk yüzdesi geniş bir belirsizlik taşır.
+- Gerçek veri iki kodla sınırlı (Code A: 19 experienced, 17 novice; Code B: 18 experienced, 16 novice); doğruluk yüzdesi geniş bir belirsizlik taşır.
+- Sentetik veri sonucu yalnız script'in çalıştığını gösterir.
 - Makineye bağlı değil: saf Python, rastgelelik yok. Böyle olması da gerekir.
-- Art arda aynı AOI birleştirilmiyor (DEC-63).
 
 ## Todo
 
-- [x] Code A, gerçek veriyle çalıştırıldı (21 Aralık 2026). [ ] Code B ve ek kodlar: bu hat yalnız Code A için kuruldu.
-- [ ] DEC-108 (baseline) ve DEC-110 (grid boyutu) aynı koşucuyu kullansın.
+- [x] Code A, gerçek veriyle çalıştırıldı (21 Aralık 2026).
+- [x] Code B, gerçek veriyle çalıştırıldı (23 Aralık 2026, P61 eksik).
+- [ ] P61 eklenip Code B yeniden çalıştırılacak.
+- [ ] Ek kodlar (ArrayAverage, DumpSorting) için fixation dosyaları üretilmedi.
 
 ## SRS için cümle
 

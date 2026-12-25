@@ -24,6 +24,11 @@ import sys
 # lists 46 and no 48. (Folder Participant18 holds "019_test_...", which matches survey id 19.)
 ID_FIX = {48: 46}
 
+# Survey ids whose folder has no eye-tracking file (experiment_data.csv). Burcu Baran checked
+# all 39 folders with `osf -p 4hjbd ls` on 21 Dec 2026 (DEC-104): only Participant09 lacks it.
+# These people still count for the ranking (it uses PsychoPy logs), but not for trending paths.
+NO_GAZE_DATA = {9}
+
 
 def read_experience(path, field="yearsOfProgramming"):
     """Survey id -> value of one row of ProgrammingExperience.csv."""
@@ -97,6 +102,7 @@ def self_test():
         ("A", 4, "experienced"),
     ]
     assert all(r[2] != 4 for r in lists if r[0] == "B"), "skipped trial must not be listed"
+    assert lists[0][-1] == "yes" and 9 in NO_GAZE_DATA
     assert round(half_cell_deg(747, 435), 1) == 2.4 and round(half_cell_deg(791, 210), 1) == 1.4
     ranking = [
         ("LengthOfLast", 19, 19, 19, 18, 18, 63.0),
@@ -165,14 +171,18 @@ def pick_codes(rows, count):
 
 
 def participant_rows(trials, experience, experienced, snippets=CHOSEN):
-    """One row per participant who read a chosen snippet without skipping (codes A, B, C, D)."""
+    """One row per participant who read a chosen snippet without skipping (codes A, B, C, D).
+
+    The last column says if the participant has eye-tracking data (see NO_GAZE_DATA).
+    """
     rows = []
     for code, name in zip("ABCD", snippets, strict=False):
         for pid, (seconds, answer) in sorted(trials[name].items()):
             if answer == "Skipped":
                 continue
             group = "experienced" if pid in experienced else "novice"
-            rows.append([code, name, pid, group, experience[pid], answer, round(seconds, 1)])
+            has_gaze = "no" if pid in NO_GAZE_DATA else "yes"
+            rows.append([code, name, pid, group, experience[pid], answer, round(seconds, 1), has_gaze])
     return rows
 
 
@@ -202,7 +212,7 @@ def main(folder, outdir=None):
             *[[p, experience[p], "experienced" if p in experienced else "novice"] for p in pids],
         ],
         "code_participants.csv": [
-            ["code", "snippet", "participant", "group", "years_of_programming", "answer", "reading_s"],
+            ["code", "snippet", "participant", "group", "years_of_programming", "answer", "reading_s", "has_gaze"],
             *participant_rows(trials, experience, experienced),
         ],
     }

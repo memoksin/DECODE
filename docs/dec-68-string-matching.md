@@ -22,6 +22,20 @@ Her Developer'ın birleştirilmiş AOI dizisi, DEC-67'nin gerçek trending path'
 - Dizi uzunlukları çok değişken (A'da 12–209, B'de 23–230 harf); normalize edilmiş Levenshtein benzerliği çok kısa ve çok uzun dizilerde farklı davranır, bu incelenmedi.
 - Çıktı tabloları yerelde: `experiments/dec-104/rec/out/results/sta_drop_dec68.txt`, `sta_snap100_dec68.txt` (git'e girmiyor).
 
+## Kayıtlı yollar ve yeni Developer için sınıflandırma (23 Aralık 2026, Burcu Baran'ın isteğiyle agent yazdı)
+
+- `experiments/dec-68/predict.py`, iki trending path'i bir kez STA ile kurup `trending_paths.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu). Uygulamanın (sonuç ekranı, DEC-85) okuyabileceği biçim budur; uygulamaya henüz bağlanmadı.
+- Kayıtlı yollar: Code A, 3×3, 19 experienced ve 17 novice, varyant A (görsel dışı fixation atıldı; ekip kararı bekliyor). DEC-67'deki A yollarıyla aynı.
+- `--tsv` girdisi DEC-66 `to_aoi.py` çıktısıdır; art arda aynı hücre, yollar kurulurken olduğu gibi birleştirilir.
+- Sınırlamalar: yalnız Code A; yöntem şans düzeyinden ayrılmıyor (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok. Webcam verisiyle denenmedi.
+- Donanım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0; STA-DS commit `8c3939e`.
+
+```
+python experiments/dec-68/predict.py --save experiments/dec-104/rec/out/sta --sta <STA>
+python experiments/dec-68/predict.py ABACBADEDB
+python experiments/dec-68/predict.py --tsv out.tsv
+```
+
 ## Sonuç (sentetik veri, 16 Aralık 2026)
 
 - `experiments/dec-68/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
@@ -55,10 +69,12 @@ python experiments/dec-68/compare.py --test
 | E2 | experienced | AEHEDI | 45,45 | 100,00 | experienced |
 | E3 | experienced | ADEHEI | 54,55 | 66,67 | experienced |
 
+Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında (A varyantı, 18 experienced ve 16 novice; `predict.py --code Code_B --paths ...`). Code B'de yöntem şanstan iyi çıkmadığı için (DEC-102) bu yollarla yapılan tahmin güvenilir değil.
+
 ## Sınırlamalar
 
-- Diziler, grupların okuma biçimine benzesin diye elle yazıldı (E2 yolun aynısı). 6/6 yalnız script'in beklendiği gibi çalıştığını gösterir.
-- Görev "birkaç dataset katılımcısıyla dene" diyor; fixation listesi olmadığı için yapılamadı.
+- Gerçek veri yalnız Code A; 36 Developer'ın karşılaştırmasında yollar kendi verilerini içerir, doğruluk DEC-102'de ölçüldü (şans düzeyinden anlamlı farklı değil).
+- 16 Aralık'taki sentetik denemede diziler elle yazıldı (E2 yolun aynısı); 6/6 yalnız script'in beklendiği gibi çalıştığını gösterir.
 - Benzerlik ölçüsü seçimi henüz ekip kararı değil (`docs/sdd/sdd-inatci-sorular.md`, T7).
 - Güven yüzdesi ve güvenilirlik uyarısı (SRS F8) bu script'te yok.
 - Makineye bağlı değil: saf Python, rastgelelik yok, aynı girdi aynı çıktıyı verir. Böyle olması da gerekir.

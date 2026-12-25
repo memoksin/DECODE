@@ -1,17 +1,18 @@
 """DEC-104: convert dataset fixations into STA-DS input files, one per code x group.
 
-  convert.py fixations.csv --size "Code A=800x600" [--size ...] [--out out_dir] [--merge] [--snap-top PX]
+  convert.py fixations.csv --size "Code A=800x600" [--size ...] [--out out_dir] [--merge] [--snap-top PX] [--grid N]
   convert.py --test                       self-check (stdlib only, no files kept)
 
 Input CSV (header required), rows in time order per Developer:
   developer, code, group, x, y, duration_ms
   group is "novice" or "experienced"; x, y are pixels of the code image (origin top-left).
 
-Each fixation is mapped to a cell of a 3x3 grid on the code image, A-I row by row
-(same cells as experiments/dec-64/grid.py). Fixations outside the image are skipped and counted.
+Each fixation is mapped to a cell of an N x N grid on the code image, row by row: A-I for the default
+3x3 (same cells as experiments/dec-64/grid.py), A-D for 2x2, A-P for 4x4 (--grid N, DEC-110).
+Fixations outside the image are skipped and counted.
 
 Output: <out>/<code>_<group>.tsv in the STA-DS participant-based format (see docs/dec-63-sta-araci.md):
-first line a header, 25 tab-separated columns, column 0 = Developer, 5 = duration (ms), 6 = AOI index (A=0 .. I=8),
+first line a header, 25 tab-separated columns, column 0 = Developer, 5 = duration (ms), 6 = AOI index (A=0 .. I=8 for 3x3),
 all other columns 0 (columns 15-24 are filters; 0 = no filtering), no trailing newline.
 Consecutive fixations in the same cell are kept as separate rows, unless --merge is given: then each run
 of fixations of one Developer in the same cell becomes one row whose duration is the sum of the run
@@ -32,7 +33,8 @@ from collections import defaultdict
 from pathlib import Path
 
 N = 3
-NAMES = "ABCDEFGHI"
+GRID_SIZES = (2, 3, 4)
+NAMES = "ABCDEFGHIJKLMNOP"  # enough for the largest grid (4x4 = 16 cells)
 COLUMNS = 25
 GROUPS = ("novice", "experienced")
 FIELDS = ("developer", "code", "group", "x", "y", "duration_ms")
@@ -43,14 +45,14 @@ def edges(size: int, n: int = N) -> list[int]:
     return [round(i * size / n) for i in range(n + 1)]
 
 
-def cell_index(x: float, y: float, width: int, height: int) -> int | None:
-    """Grid cell 0..8 (A..I) for a point, or None when it lies outside the image."""
+def cell_index(x: float, y: float, width: int, height: int, grid: int = N) -> int | None:
+    """Cell number (0 = A, row by row) in a grid x grid layout, or None when the point is outside the image."""
     if not (0 <= x < width and 0 <= y < height):
         return None
-    xs, ys = edges(width), edges(height)
-    col = next(c for c in range(N) if x < xs[c + 1])
-    row = next(r for r in range(N) if y < ys[r + 1])
-    return row * N + col
+    xs, ys = edges(width, grid), edges(height, grid)
+    col = next(c for c in range(grid) if x < xs[c + 1])
+    row = next(r for r in range(grid) if y < ys[r + 1])
+    return row * grid + col
 
 
 def parse_size(text: str) -> tuple[str, int, int]:
@@ -100,13 +102,16 @@ def snap_to_top(x: float, y: float, width: int, snap_top: int) -> float:
 
 
 def convert(
-    rows: list[dict], sizes: dict[str, tuple[int, int]], merge: bool = False, snap_top: int = 0
+    rows: list[dict], sizes: dict[str, tuple[int, int]], merge: bool = False, snap_top: int = 0, grid: int = N
 ) -> tuple[dict, dict]:
     """Group fixations into STA-DS records per (code, group); also count skipped fixations per reason.
 
     With merge=True, consecutive fixations of one Developer in the same cell become one record.
     With snap_top > 0, fixations up to that many pixels above the image count in the top row.
+    grid is the number of cells per side (2, 3 or 4).
     """
+    if grid not in GRID_SIZES:
+        raise ValueError(f"grid must be one of {GRID_SIZES}, got {grid}")
     records = defaultdict(list)
     skipped = defaultdict(int)
     for row in rows:
@@ -116,7 +121,7 @@ def convert(
             continue
         width, height = sizes[code]
         y = snap_to_top(float(row["x"]), float(row["y"]), width, snap_top)
-        aoi = cell_index(float(row["x"]), y, width, height)
+        aoi = cell_index(float(row["x"]), y, width, height, grid)
         if aoi is None:
             skipped["outside the image"] += 1
             continue
@@ -242,6 +247,22 @@ def test() -> None:
     assert kept[("Code A", "novice")] == [("S1", 100, 2)] and skipped_above == {"outside the image": 1}
     snapped, skipped_none = convert(above, {"Code A": (300, 300)}, snap_top=40)
     assert snapped[("Code A", "novice")] == [("S1", 100, 2), ("S1", 100, 2)] and skipped_none == {}
+
+    # grid size (DEC-110): the same point lands in different cells; 3 stays the default
+    assert cell_index(299, 299, 300, 300, 2) == 3  # D, last cell of 2x2
+    assert cell_index(299, 299, 300, 300, 4) == 15  # P, last cell of 4x4
+    assert cell_index(160, 10, 300, 300, 2) == 1  # B
+    assert cell_index(160, 10, 300, 300, 4) == 2  # C
+    assert cell_index(160, 10, 300, 300) == cell_index(160, 10, 300, 300, 3) == 1
+    assert edges(100, 2) == [0, 50, 100] and edges(100, 4) == [0, 25, 50, 75, 100]
+    corner = [row("G1", "Code A", "novice", 290, 290, 100)]
+    assert convert(corner, {"Code A": (300, 300)}, grid=4)[0][("Code A", "novice")] == [("G1", 100, 15)]
+    try:
+        convert(corner, {"Code A": (300, 300)}, grid=5)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("grid=5 should be refused")
     print("self-test ok")
 
 
@@ -260,9 +281,12 @@ def main() -> None:
     parser.add_argument(
         "--snap-top", type=int, default=0, metavar="PX", help="count fixations up to PX above the image"
     )
+    parser.add_argument("--grid", type=int, default=N, choices=GRID_SIZES, help="cells per side (default: 3)")
     args = parser.parse_args()
     sizes = {code: (w, h) for code, w, h in args.size}
-    records, skipped = convert(read_fixations(args.fixations), sizes, merge=args.merge, snap_top=args.snap_top)
+    records, skipped = convert(
+        read_fixations(args.fixations), sizes, merge=args.merge, snap_top=args.snap_top, grid=args.grid
+    )
     summary(records, skipped, write_files(records, args.out))
 
 
