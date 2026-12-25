@@ -49,7 +49,7 @@ chrome --headless=new --no-pdf-header-footer --virtual-time-budget=5000 --print-
 
 - [x] Developer ve Interviewer bitiş mesajları
 - [x] Örnek rapor (PDF)
-- [ ] Uygulamadaki rapor ekranı (UI-4) kalıyor mu? Karar Mehmet'te
+- [x] Uygulamadaki rapor ekranı (UI-4) kalkıyor; rapor yalnız e-postayla PDF (Mehmet kararı, 25 Aralık 2026)
 - [ ] SRS F8, UI-4 ve ilgili diyagramlar (DEC-96)
 
 ## SRS için cümle
