@@ -38,7 +38,7 @@ Kayıt: 23 Aralık 2026, Sude (agent yardımıyla).
 
 ## Todo
 
-- [ ] E-posta kararının diğer yerlere işlenmesi: SRS F8, UI-4, View Classification Report, 2.1 dış arayüzler; sequence 2, activity 3, component ve class diyagramları; onay metni (DEC-96, İrem ve Mehmet).
+- [ ] E-posta kararının diğer yerlere işlenmesi: SRS F8, UI-4, View Classification Report, 2.1 dış arayüzler; sequence 2, activity 3, component ve class diyagramları; onay metni (DEC-96, İrem ve Mehmet). 25 Aralık: F8, activity 3, sequence 1 ve onay metni tamam; kalanlar `docs/dec-96-diyagram-uyumu.md` içinde.
 - [ ] Rapor ekranı (UI-4) kalıyor mu, yalnız e-posta mı? Karar Mehmet'te.
 
 ## SRS için cümle
