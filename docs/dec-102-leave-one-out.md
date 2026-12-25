@@ -4,6 +4,48 @@ Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; Code A gerçek ve
 
 > **Not (21 Aralık 2026):** gerçek veriyle (36 Developer) çalıştırıldı, sonuçlar "Gerçek veri" bölümünde. Bu belgenin sentetik bölümleri 16 Aralık'tan kalma ve "sentetik" etiketiyle duruyor. Üstteki fixation'ların atılması ya da sayılması ekip kararı bekliyor (`docs/dec-104-converter.md`), bu yüzden gerçek sonuçlar iki varyantla verildi.
 
+## W4A 2020 STA koduyla tekrar (26 Aralık 2026)
+
+**Neden.** STA-DS başka bir çalışmaya göre özelleştirilmiş bir sürüm. Burcu, hocanın gösterdiği kodun [1] kullanılmasını istedi. Rapor, uygulamanın yolları (`experiments/dec-68/trending_paths*.json`) ve diğer testler **henüz STA-DS sonuçlarını kullanıyor**.
+
+**Yöntem.**
+
+- `experiments/dec-63/sta_w4a.py`: [1]'in Python 3 uyarlaması; adımlar ve eşitlik kuralları aynı (tek kişinin yaptığı ziyaretin ilk geçişte elenmemesi dahil).
+- `experiments/dec-102/tolerance_sweep.py`: her seferinde 1 Developer ayrılır. [1]'deki rastgele 5 test kişisi × 100 tekrar **uygulanmadı**. Eşit benzerlik `kararsız` sayılır ([1]'de ilk grup kazanır).
+- İki çıktı: her tolerans (0.01–1.00) için [1]'in sütunlarıyla bir tablo; ve tek sonuç. Tek sonuçta tolerans, her grup ve her ayrılan kişi için, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (eşitlikte yüksek olan). Bu kural [1]'de yok; `STA_withToleranceLevel.py`'den [2] alındı.
+- Girdi iki türlü: **birleştirilmiş** (art arda aynı AOI tek satır; STA-DS koşularıyla aynı girdi, karşılaştırma için) ve **birleştirilmemiş** ([1]'in kendi verisindeki gibi fixation başına satır).
+- Kontrol: aynı girdi ve toleransta `sta_w4a.py` ile `dec-109/fast_sta.py` (STA-DS eşdeğeri) 14 800 yolun hepsinde aynı sonucu verdi (birleştirilmiş girdi, tolerans 0.01–1.00). [1]'in kendisi (Python 2) çalıştırılmadı.
+
+**Tek sonuç** (doğru / toplam; parantez içinde experienced + novice):
+
+| Girdi | Kod | Üst kenar | STA-DS (önceki) | W4A kodu | Kararsız | Tek yönlü binom p |
+|---|---|---|---|---|---|---|
+| birleştirilmiş | A | atıldı | 23/36 | 26/36 (16 + 10) | 1 | 0,006 |
+| birleştirilmiş | A | üst satıra | 21/36 | 19/36 (8 + 11) | 2 | 0,434 |
+| birleştirilmiş | B | atıldı | 15/34 | 15/34 (6 + 9) | 0 | 0,804 |
+| birleştirilmiş | B | üst satıra | 10/34 | 11/34 (5 + 6) | 1 | 0,988 |
+| birleştirilmemiş | A | atıldı | — | 25/36 (15 + 10) | 0 | 0,014 |
+| birleştirilmemiş | A | üst satıra | — | 17/36 (7 + 10) | 1 | 0,691 |
+| birleştirilmemiş | B | atıldı | — | 15/34 (7 + 8) | 2 | 0,804 |
+| birleştirilmemiş | B | üst satıra | — | 18/34 (9 + 9) | 0 | 0,432 |
+
+- **Genel sonuç değişmedi:** yöntemin iki kodda ve iki üst kenar kuralında tutarlı biçimde şanstan iyi olduğu gösterilemedi. A / atıldı satırındaki p = 0,006, sekiz koşudan biri; aynı kodun diğer kuralında ve Code B'de tekrarlanmıyor.
+- STA-DS'ten fark yalnız tarama aralığından gelir (0.50–0.99 yerine 0.01–1.00). Seçilen toleranslar çoğunlukla düşük (%21–55) ve yollar uzun (42–112 harf).
+- **Sonuç toleransa çok duyarlı:** sabit toleransla doğru sayısı 3 ile 32 arasında değişiyor. Tablodan en yükseği seçip doğruluk diye raporlamak test verisine bakarak ayar yapmak olur.
+- Sınırlamalar: eşitlik durumunda sıralama Python 2'deki sözlük sırasına bağlı olabilir, bu yüzden [1]'in özgün çıktısıyla küçük farklar mümkün; permütasyon testi (DEC-109) ve baseline karşılaştırması (DEC-108) bu kodla yapılmadı; hangi girdinin (birleştirilmiş / birleştirilmemiş) esas alınacağı ekip kararı bekliyor.
+- Kayıt: Burcu Baran'ın isteğiyle agent çalıştırdı; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0. Code A birleştirilmiş koşusu yaklaşık 2 dk. Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/`.
+
+```
+python experiments/dec-102/tolerance_sweep.py experiments/dec-104/rec/out/sta_drop Code_A --out experiments/dec-104/rec/out/w4a/merged_drop
+```
+
+Birleştirilmemiş girdi: `convert.py` komutu `--merge` olmadan.
+
+Kaynaklar:
+
+1. Eraslan, S., Yesilada, Y., Yaneva, V., & Harper, S. (2020). *Autism detection based on eye movement sequences on the web: A scanpath trend analysis approach* [kod ve veri]. Zenodo. https://doi.org/10.5281/zenodo.3668740 (CC BY 4.0; `Autism_Detection_With_STA.py`, md5 `b413ccad6510acfdf5fc65f0137977b2`). Makalenin metni okunmadı.
+2. Eraslan, S. *STA* [yazılım]. https://github.com/SukruEraslan/sta, commit `8c3939e`, `STA_withToleranceLevel.py`.
+
 ## Gerçek veri (21 Aralık 2026)
 
 **Veri ve koşullar.** Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice; P09'un göz verisi OSF'te yok, bkz. `docs/dec-104-converter.md`). Fixation: I-DT 3°, art arda aynı AOI birleştirilmiş. İki varyant: **A** görsel dışındaki fixation'lar atıldı (688 / 7790); **B** görselin en çok 100 px üstündeki fixation'lar üst satıra sayıldı (`convert.py --snap-top 100`, 58 fixation atıldı). 100 px kaynaksız bir seçim. Hangi varyantın doğru olduğu ekip kararı bekliyor.
