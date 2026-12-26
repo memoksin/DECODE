@@ -44,17 +44,13 @@ One row per step of "How it works". Every script prints its usage in its module 
 | 5 AOI grid | [`grid.py`](experiments/dec-64/grid.py), [`aoi_grid.py`](experiments/dec-83/aoi_grid.py) | code images |
 | Fixations from the public dataset | [`extract_fixations.py`](experiments/dec-104/extract_fixations.py) | Peitek et al. (2022) data, `I2MC` |
 | Fixations → STA input | [`convert.py`](experiments/dec-104/convert.py) | fixations CSV |
-| 6 Trending path | [`run_sta.py`](experiments/dec-63/run_sta.py) | upstream STA-DS script |
+| 6 Trending path | [`tolerance_sweep.py`](experiments/dec-102/tolerance_sweep.py) ([`sta_w4a.py`](experiments/dec-63/sta_w4a.py)) | converter output without `--merge` |
 | 6 Compare with trending paths | [`compare.py`](experiments/dec-68/compare.py) | two trending paths |
-| 6 Leave-one-out accuracy | [`leave_one_out.py`](experiments/dec-102/leave_one_out.py) | converter output, upstream STA-DS script |
+| 6 Leave-one-out accuracy | [`tolerance_sweep.py`](experiments/dec-102/tolerance_sweep.py) | converter output without `--merge` |
 | Grid cell vs gaze error | [`cell_size.py`](experiments/dec-101/cell_size.py) | none |
 
-**Synthetic chain.** [`fixations_synthetic.csv`](experiments/dec-67/fixations_synthetic.csv) →
-`convert.py` → `run_sta.py` → `compare.py`; exact commands in
-[`docs/dec-67-trending-path.md`](docs/dec-67-trending-path.md). The full chain needs the upstream STA-DS
-script, which is not in this repository. Synthetic results show the code runs, not that the method works.
-
-**Smoke test without STA-DS** (only the converter and the comparison, not the full pipeline):
+**Smoke test on synthetic data** (converter and comparison only). Synthetic results show the code runs,
+not that the method works.
 
 ```
 python3 experiments/dec-104/convert.py experiments/dec-67/fixations_synthetic.csv --size "Code A=747x435" --out /tmp/dec-smoke

@@ -4,6 +4,8 @@ Durum: araç çalışıyor (24 Kasım 2026, Mehmet + agent). Yalnızca **senteti
 
 ## Sonuç
 
+> 26 Aralık 2026: sınıflandırma ve uygulama yolları STA-DS yerine (bu proje için yanlış seçilmiş bir sürümdü) W4A 2020 STA kodunun Python 3 uyarlamasını (`experiments/dec-63/sta_w4a.py`, https://doi.org/10.5281/zenodo.3668740) kullanıyor; bkz. `docs/dec-102-leave-one-out.md`. Aşağısı STA-DS seçiminin tarihli kaydıdır.
+
 - Kullanılacak araç: **STA-DS**, `sta-ds/sta-ds-custom-participantbased.py` (Python 3) [1]. Ek paket gerekmiyor (yalnızca stdlib).
 - Girdi doğrudan AOI dizisi: katılımcı, fixation süresi, AOI numarası. DEC-66'nın çıktısı (katılımcı başına AOI + süre) bu biçime kolayca çevrilir.
 - Çıktı: trending path (ör. `AEHEDI`) + tolerance level + trending path'in bireysel dizilere benzerlik yüzdesi (string edit distance).
@@ -55,7 +57,7 @@ Donanım/yazılım: Apple M4 Max, macOS 27.2.1, Python 3.15.2. Süre ölçülmed
 
 ## SRS için cümle
 
-> Trending paths are produced with the participant-based STA-DS implementation of Scanpath Trend Analysis [1], which takes each participant's sequence of AOIs with fixation durations and returns the trending path with an optimised tolerance level.
+> Trending paths are produced with a Python 3 port of the Scanpath Trend Analysis code of Eraslan et al. (2020), which takes each participant's sequence of AOIs with fixation durations; the tolerance level is chosen on the training participants only.
 
 ## Kaynaklar
 

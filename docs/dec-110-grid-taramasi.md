@@ -1,24 +1,36 @@
 # DEC-110: Grid boyutu taraması, 2×2, 3×3 ve 4×4 ile doğruluk
 
-Durum: **taslak** (22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı). Soru: "3×3 grid doğru seçim mi, doğruluk grid boyutuyla nasıl değişiyor?" Cevap bu veride: **hiçbir boyut şans düzeyinden güvenle ayrılmıyor; 3×3, 2×2'den belirgin kötü değil, 4×4'ten iyi veya eşit. 4×4 webcam'de zaten kullanılamaz.**
+Durum: **taslak** (22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı; 26 Aralık'ta W4A STA koduyla yeniden çalıştırıldı). Soru: "3×3 grid doğru seçim mi, doğruluk grid boyutuyla nasıl değişiyor?" Cevap bu veride: **hiçbir grid boyutu kodlar ve üst kenar kuralları arasında tutarlı biçimde önde değil; veri tek başına bir boyut seçtirmiyor. 4×4 webcam hatası için küçük.**
 
 ## Sonuç
 
-Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice), DEC-102 ile aynı leave-one-out ve STA-DS hattı, yalnız grid boyutu değişti. İki varyant: **A** (görsel dışı fixation atıldı) ve **B** (görselin en çok 100 px üstü üst satıra sayıldı); tanımlar `docs/dec-104-converter.md`.
+DEC-102 ile aynı leave-one-out ve W4A STA hattı, yalnız grid boyutu değişti. İki varyant: **A** (görsel dışı fixation atıldı) ve **B** (görselin en çok 100 px üstü üst satıra sayıldı); tanımlar `docs/dec-104-converter.md`. p: şansa (0,5) karşı kesin binom, iki yönlü; "kararsız" yanlış sayıldı.
 
-| Grid | Varyant | Experienced | Novice | Toplam | Kararsız | Dengeli doğruluk | p (şans, iki yönlü) |
+### Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice)
+
+| Grid | Varyant | Experienced | Novice | Toplam | Kararsız | Dengeli doğruluk | p |
 |---|---|---|---|---|---|---|---|
-| 2×2 | A | 18/19 (%94,7) | 5/17 (%29,4) | 23/36 (%63,9) | 0 | %62,1 | 0,132 |
-| **3×3** (DEC-102) | A | 15/19 (%78,9) | 8/17 (%47,1) | 23/36 (%63,9) | 2 | %63,0 | 0,132 |
-| 4×4 | A | 15/19 (%78,9) | 6/17 (%35,3) | 21/36 (%58,3) | 0 | %57,1 | 0,405 |
-| 2×2 | B | 19/19 (%100,0) | 2/17 (%11,8) | 21/36 (%58,3) | 1 | %55,9 | 0,405 |
-| **3×3** (DEC-102) | B | 11/19 (%57,9) | 10/17 (%58,8) | 21/36 (%58,3) | 2 | %58,4 | 0,405 |
-| 4×4 | B | 9/19 (%47,4) | 7/17 (%41,2) | 16/36 (%44,4) | 1 | %44,3 | 0,618 |
+| 2×2 | A | 16/19 (%84,2) | 7/17 (%41,2) | 23/36 (%63,9) | 0 | %62,7 | 0,132 |
+| **3×3** | A | 15/19 (%78,9) | 10/17 (%58,8) | 25/36 (%69,4) | 0 | %68,9 | 0,029 |
+| 4×4 | A | 15/19 (%78,9) | 7/17 (%41,2) | 22/36 (%61,1) | 0 | %60,1 | 0,243 |
+| 2×2 | B | 14/19 (%73,7) | 8/17 (%47,1) | 22/36 (%61,1) | 1 | %60,4 | 0,243 |
+| **3×3** | B | 7/19 (%36,8) | 10/17 (%58,8) | 17/36 (%47,2) | 1 | %47,8 | 0,868 |
+| 4×4 | B | 12/19 (%63,2) | 8/17 (%47,1) | 20/36 (%55,6) | 1 | %55,1 | 0,618 |
 
-- **Hiçbir boyut şans düzeyinden ayrılmıyor:** en iyi p = 0,132 (iki yönlü; tek yönlü 0,066). Şans testi: kesin binom, p = 0,5, "kararsız" yanlış sayıldı (`experiments/dec-109/significance.py` içindeki fonksiyonlar, `docs/dec-109-significance.md`). Çoğunluk sınıfı (hep experienced) 19/36 (%52,8).
-- **Toplam doğruluk 2×2 ile 3×3'te aynı (A'da 23/36), ama dağılım çok farklı:** 2×2'de sınıflandırıcı neredeyse hep "experienced" diyor (B'de 19/19 experienced, 2/17 novice). Toplam %58,3 çoğunluk sınıfına yakın, yani bu yöntem değil taban. 3×3'te iki grup dengeli (B: %57,9 ve %58,8).
-- **4×4'te doğruluk düşüyor** (A'da 21/36, B'de 16/36). 16 hücre ve 36 kişiyle yollar daha seyrek; B'deki 16/36 (%44,4) şans altı, ama bu "ters ayırıyor" demek değil, "sinyal yok" demek (aynı etki DEC-108'de `forward_share` için açıklandı).
-- **Fark yorumlanamaz:** 2×2 ve 3×3 arasındaki farklar 0–2 Developer. 36 kişide 1–2 Developer'lık farklar gürültü sınırında (DEC-104).
+### Code B (InsertSort), 34 Developer (18 experienced, 16 novice; P61 indirilemedi)
+
+| Grid | Varyant | Experienced | Novice | Toplam | Kararsız | Dengeli doğruluk | p |
+|---|---|---|---|---|---|---|---|
+| 2×2 | A | 9/18 | 8/16 | 17/34 | 0 | %50,0 | 1,000 |
+| 3×3 | A | 7/18 | 8/16 | 15/34 | 2 | %44,4 | 0,608 |
+| 4×4 | A | 9/18 | 4/16 | 13/34 | 3 | %37,5 | 0,229 |
+| 2×2 | B | 9/18 | 3/16 | 12/34 | 1 | %34,4 | 0,121 |
+| 3×3 | B | 9/18 | 9/16 | 18/34 | 0 | %53,1 | 0,864 |
+| 4×4 | B | 10/18 | 8/16 | 18/34 | 2 | %52,8 | 0,864 |
+
+- **Tek p < 0,05 Code A, A, 3×3** (0,029). 12 koşudan biri, çoklu karşılaştırma düzeltmesi yapılmadı; diğer varyantta ve Code B'de tekrarlanmıyor.
+- **En iyi boyut değişiyor:** Code A'da A varyantında 3×3, B varyantında 2×2; Code B'de 2×2 (A) ya da 3×3 ve 4×4 (B).
+- Sonuca bakıp grid seçmek test verisine göre ayar yapmak olur.
 
 ### Webcam gaze hatası ile hücre boyutu (DEC-101 notu)
 
@@ -54,50 +66,39 @@ DEC-101'in geometrisi (HP ProBook 15.6", 60 cm, Code A görseli ekranın %76 × 
 ## Yöntem
 
 - **Kod değişikliği:** `experiments/dec-104/convert.py` ve `experiments/dec-64/grid.py` grid boyutunu `--grid N` ile alıyor (2, 3 veya 4; varsayılan 3). `--grid 3` çıktısı, DEC-102'de kullanılan dosyalarla bayt bayt aynı (`cmp` ile dört dosyada kontrol edildi), yani önceki sonuçlar değişmedi. Hücre adları: 2×2 A–D, 3×3 A–I, 4×4 A–P, satır satır. Her iki betiğin `--test` self-check'i yeni boyutları da sınıyor.
-- **Girdi:** `experiments/dec-104/rec/out/fixations.csv` (DEC-104'ün 36 Developer'lık I-DT fixation çıktısı); görsel boyutu 747×435 px.
-- **Komutlar** (her varyant ve boyut için; 4×4 için `--grid 4`):
+- **Girdi:** DEC-104'ün I-DT fixation çıktısı (Code A `rec/out/fixations.csv`, 747×435; Code B `rec/out/codeb/fixations.csv`, 615×385), `--merge` olmadan.
+- **Komutlar** (her kod, varyant ve boyut için; üst satır varyantında `--snap-top 100`):
 
 ```powershell
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --merge --grid 2 --out experiments/dec-104/rec/out/sta_drop_g2
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --merge --snap-top 100 --grid 2 --out experiments/dec-104/rec/out/sta_snap100_g2
-python experiments/dec-102/leave_one_out.py experiments/dec-104/rec/out/sta_drop_g2 --sta C:/Users/Dell/sta/sta-ds/sta-ds-custom-participantbased.py --predictions experiments/dec-104/rec/out/pred_sta_drop_g2.csv
+python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --grid 2 --out <tsv klasörü>
+python experiments/dec-102/tolerance_sweep.py <tsv klasörü> Code_A --out <çıktı klasörü>
 python experiments/dec-110/cell_vs_error.py
 ```
 
 - **Hücre tabloları:** `experiments/dec-110/cells/LengthOfLast_grid2x2.csv` ve `LengthOfLast_grid4x4.csv` (DEC-64 biçimi: `cell, x1, y1, x2, y2`) ile örtü PNG'leri, aynı klasörde. Görsel: `experiments/dec-83/code/LengthOfLast.png`.
-- **STA-DS:** commit `8c3939e`, `sta-ds-custom-participantbased.py` (16.330 B, yerel klon `C:\Users\Dell\sta`). Her eğitim kümesinde tolerance 0,50–0,99 aralığında eğitimde seçiliyor (DEC-102 ile aynı).
-- Kişi bazlı tahminler yerelde: `experiments/dec-104/rec/out/pred_sta_{drop,snap100}_g{2,4}.csv` (git'e girmiyor).
+- **STA:** `tolerance_sweep.py` (W4A kodunun uyarlaması, DEC-102); tolerans 0,01–1,00 arasında eğitimde seçiliyor.
+- Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/g{2,4}_{A,B}_{drop,snap100}/` ve 3×3 için `unmerged_{drop,snap100}/` (git'e girmiyor).
 
 ## Ölçümler
 
-Kayıt: 22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı. Windows 11 Home (10.0.26300), Python 3.14.0; işlemci Dell G15 5510, Intel Core i7-10870H (kaynak: `docs/dec-108-baseline.md`, bu oturumda yeniden doğrulanmadı). Doğruluk sayıları makineye bağlı olmamalı (aynı girdi ve araç), ama tekrar koşu denenmedi; koşu süreleri makineye bağlı.
-
-Koşu süreleri (4 koşu aynı anda paralel, aynı makinede, bu yüzden tek koşu daha hızlı olabilir):
-
-| Koşu | Süre (duvar saati) |
-|---|---|
-| 2×2, A ve B | 19:24:00 → 19:27:23 ve 19:27:58 (yaklaşık 3,5 dk) |
-| 4×4, A ve B | 19:24:00 → 19:37:56 ve 19:39:41 (yaklaşık 14–15 dk) |
-
-3×3 sonuçları DEC-102'den alındı (`docs/dec-102-leave-one-out.md`), yeniden koşulmadı. 3×3 dosyaları `--grid 3` ile üretilip karşılaştırıldı, aynı.
+Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0. 2×2 ve 4×4 koşuları (8 koşu aynı anda): 2×2 5–8 s, 4×4 14–18 s. 3×3 sonuçları DEC-102'den alındı, yeniden koşulmadı.
 
 ## Sınırlamalar
 
-- Tek kod (Code A), 36 Developer; grup başına 19 ve 17. 1–2 Developer'lık farklar yorumlanamaz, hiçbir doğruluk şanstan anlamlı ayrılmıyor.
-- Her koşu bir kez yapıldı; tekrar koşu ile aynı sonucun çıktığı denenmedi.
-- A ve B ayrı raporlandı; hangisinin esas olduğu ekip kararı bekliyor. Grid boyutunun etkisi varyanta göre değişiyor (3×3'te A ve B aynı toplamı veriyor, 4×4'te ayrılıyor).
-- Tolerance kenara yakın seçiliyor (DEC-67); QC'de işaretli 19 Developer dahil; kalibrasyon kayması düzeltilmedi (DEC-104).
-- 2×2'deki yüksek "experienced" eğilimi, iki grup arasında STA yollarının çok benzemesinden olabilir; bu incelenmedi.
+- İki kod, 34–36 kişi. 1–2 Developer'lık farklar yorumlanamaz.
+- Her koşu bir kez yapıldı.
+- A ve B ayrı raporlandı; hangisinin esas olduğu ekip kararı bekliyor. Grid boyutunun etkisi varyanta göre değişiyor.
+- QC'de işaretli Developer'lar dahil; kalibrasyon kayması düzeltilmedi (DEC-104).
 - Webcam hücre tablosu yalnız bir ekran ve mesafe için ve DEC-84'ün iki fixation hatasını kullanıyor; gerçek webcam verisiyle doğrulanmadı (DEC-103 gürültü testi ayrı).
 - Baseline'lar (DEC-108) grid boyutuyla yeniden koşulmadı.
 
 ## Todo
 
-- [ ] Ekip kararı: grid 3×3 kalsın mı? (Bu veri 2×2'yi desteklemiyor: toplam eşit ama yöntem bir gruba yaslanıyor; 4×4 daha kötü.)
+- [ ] Ekip kararı: grid 3×3 kalsın mı? (Bu veri tek başına bir boyut seçtirmiyor; 4×4 webcam hatası için küçük.)
 - [ ] Ekip kararı: üst kenar (A mı B mi); sonuçlar buna göre tek varyanta indirilsin.
-- [ ] İstenirse Code B ve ek kodlarla aynı taramayı tekrarla (DEC-102'deki kapsam notu).
+- [ ] İstenirse ek kodlarla aynı taramayı tekrarla.
 - [ ] İstenirse baseline'ları (DEC-108) 2×2 ve 4×4 ile tekrar koş.
 
 ## SRS için cümle
 
-> We repeated the leave-one-out test on 2×2, 3×3 and 4×4 grids over the code image (36 Developers, one code): accuracy was 63.9%, 63.9% and 58.3% with one fixation-processing variant, and 58.3%, 58.3% and 44.4% with the other, none significantly different from chance (exact binomial test, smallest two-sided p = 0.132); the 2×2 grid classified almost every Developer as experienced, and at 4×4 the half-cell height (1.8°) is no larger than the measured webcam gaze error (1.8–2.2°), so 4×4 cells are too small for webcam gaze.
+> We repeated the leave-one-out test on 2×2, 3×3 and 4×4 grids over two code images (36 and 34 Developers): no grid size was consistently best across codes and fixation-processing variants, and only one of twelve runs differed from chance (3×3, two-sided p = 0.029, not corrected for multiple comparisons); at 4×4 the half-cell height (1.8°) is no larger than the measured webcam gaze error (1.8–2.2°), so 4×4 cells are too small for webcam gaze.
