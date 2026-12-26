@@ -2075,7 +2075,7 @@ Gösterim anlık noktayı, pilot puanı I-DT sabitlemelerini kullanıyor. İki k
 
 ### Demo sürümü (26 Aralık 2026)
 
-[glass_replay.py](../experiments/dec-115/glass_replay.py) aynı paired kaydını yalnız gaze-nc ile çizer: turuncu hedef işareti bakılacak yer, Liquid Glass daire webcam tahmini. Hedef camın altında kaldığında kenarda kırılır; uzaklık değeri kırılmadan etkilenmez. Dairenin yarıçapı bu kaydın medyan hatası: 16,23 mm, 60 cm'de 1,55° (54 hedef, ilk 500 ms hariç, ikinci kalibrasyon, beş kare medyanı). Çıktı `rec/gaze-nc-glass.mp4` (git'te yok), 1920×1080, 30 fps, 2307 kare. Tek kişi, tek kayıt.
+[demo_replay.py](../experiments/dec-115/demo_replay.py) aynı paired kaydını yalnız gaze-nc ile çizer: turuncu daire bakılacak yer, mavi daire webcam tahmini, aradaki beyaz çizgi hata. Mavi dairenin yarıçapı bu kaydın medyan hatası: 16,23 mm, 60 cm'de 1,55° (54 hedef, ilk 500 ms hariç, ikinci kalibrasyon, beş kare medyanı). Karelerin %50'sinde hedefin merkezi dairenin içinde. P95 hata 35,02 mm, 3,34°. Çıktı `rec/gaze-nc-simple.mp4` (git'te yok), 1920×1080, 30 fps, 2307 kare. Tek kişi, tek kayıt. Önceki cam görünümlü deneme `rec/gaze-nc-glass.mp4`, kodu 9f0acd6e commit'inde.
 
 ### SRS için cümle
 
