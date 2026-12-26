@@ -18,7 +18,7 @@
 ## Decisions and limits
 
 - Session analysis uses [gaze-nc](analysis/gaze_model.py) with ONNX Runtime on CPU. [DEC-115](../docs/dec-115-bas-pozisyonu.md) measured gaze agreement. This does not establish experience classification accuracy. The [standalone video demo](../docs/dec-70-video-demosu.md) still uses its experimental pipeline.
-- The saved paths use the Python 3 port of STA_withToleranceLevel.py; accuracy follows the W4A code ([sta_w4a](sta/sta_w4a.py)). See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). The upper-edge rule is still under review. Results vary by snippet and rule.
+- The saved paths use the Python 3 port of STA_withToleranceLevel.py; accuracy follows the W4A code ([sta_w4a](sta/sta_w4a.py)). See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). For now, gaze outside the code image is dropped, in the dataset and in recorded sessions (26 Dec 2026). Results vary by snippet and rule.
 - The 2° reliability limit is provisional. Missing validation or a changed window can also flag a result. See [session evidence and limitations](../docs/dec-70-mirotalk-entegrasyon.md).
 
 ## Local setup

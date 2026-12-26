@@ -1,6 +1,6 @@
 # DEC-104: Bakış verisini STA-DS girdi dosyalarına çevirme (converter)
 
-Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerçek veriyle çalıştı: Code A, 36 Developer (19 experienced, 17 novice). Üst kenar kuralı (A / B) ekip kararı bekliyor.
+Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerçek veriyle çalıştı: Code A, 36 Developer (19 experienced, 17 novice). Üst kenar kuralı: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (DEC-102).
 
 ## Sonuç
 
@@ -39,7 +39,7 @@ python src/sta/convert.py --test
 ## Sınırlamalar
 
 - Gerçek veri Code A ve Code B (P61 eksik, `docs/dec-102-leave-one-out.md`); ek kodlar için dosya üretilmedi.
-- Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); kural ekip kararı bekliyor.
+- Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır**.
 - Makineye bağlı değil: saf Python, rastgelelik yok; aynı girdi her makinede aynı dosyaları verir. Böyle olması da gerekir.
 - Converter görsel pikseli bekler; ekran koordinatından çevirmeyi `batch_fixations.py` yapar.
 - Görsel boyutu kod başına elle veriliyor; yanlış boyut sessizce yanlış hücre verir.
@@ -49,7 +49,7 @@ python src/sta/convert.py --test
 - [x] Fixation listesi üretildi (`batch_fixations.py`, 21 Aralık 2026) ve Code A dosyaları yazıldı.
 - [x] Dosyalar STA ile çalıştırıldı (DEC-67, DEC-102).
 - [x] Art arda aynı hücre birleştirilir (Burcu Baran, 20 Aralık 2026).
-- [ ] Ekip kararı: üst kenarın üstündeki fixation'lar (A: atılır, B: üst satıra sayılır).
+- [x] Üst kenarın üstündeki fixation'lar: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (A kuralı).
 - [x] Kod görselleri (DEC-87, DEC-106): LengthOfLast 747×435, InsertSort 615×385, ArrayAverage 593×310, DumpSorting 736×735.
 
 ## SRS için cümle

@@ -99,7 +99,7 @@ Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel 
 ## Todo
 
 - [ ] Ekip kararı: grid 3×3 kalsın mı? (Bu veri tek başına bir boyut seçtirmiyor; 4×4 webcam hatası için küçük.)
-- [ ] Ekip kararı: üst kenar (A mı B mi); sonuçlar buna göre tek varyanta indirilsin.
+- [ ] Üst kenar: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (A); sonuçlar buna göre tek varyanta indirilsin.
 - [ ] İstenirse ek kodlarla aynı taramayı tekrarla.
 - [ ] İstenirse baseline'ları (DEC-108) 2×2 ve 4×4 ile tekrar koş.
 

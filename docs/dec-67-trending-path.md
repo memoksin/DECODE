@@ -1,6 +1,6 @@
 # DEC-67: STA ile trending path (experienced ve novice)
 
-Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kuralı ekip kararı bekliyor.
+Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kuralı: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır**.
 
 ## Sonuç
 
@@ -46,13 +46,13 @@ python src/sta/predict.py --save <tsv klasörü>
 ## Sınırlamalar
 
 - Yollar o kodun bütün Developer'larından kurulur; QC'de işaretli olanlar dahil.
-- Üst kenar kuralı ekip kararı bekliyor; yollar kurala göre değişiyor.
+- Üst kenar kuralı şimdilik "atılır" (26 Aralık 2026); yollar kurala göre değişiyor.
 - Benzerlik ölçüsünün ve tekrar bakışların etkisi incelenmedi.
 - Makineye bağlı değil: saf Python, rastgelelik yok. Gerçek veri yolları yalnız Windows'ta kuruldu.
 
 ## Todo
 
-- [ ] Ekip kararı: üst kenar kuralı; "sayılsın" çıkarsa yollar yeniden kurulacak.
+- [x] Üst kenar kuralı: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır**; kayıtlı yollar bu kuralla kurulu.
 
 ## SRS için cümle
 

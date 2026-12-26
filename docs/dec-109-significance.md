@@ -40,14 +40,14 @@ Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel 
 
 - **Çok az kişi:** toplam 36, grup başına 19 ve 17. Bu örnek büyüklüğünde küçük ve orta farklar anlamlı çıkmaz; "fark yok" ile "fark var ama göremedik" ayrılamaz. Bu sonuç "STA işe yaramıyor" değil, "bu veriyle işe yaradığı gösterilemedi" demek.
 - İki kod; tek eşik (100 px), I-DT 3°, kalibrasyon kayması düzeltilmedi, QC'de işaretli Developer'lar dahil (DEC-104).
-- Hangi üst kenar kuralının esas olduğu ekip kararı bekliyor. Sonuç kurala duyarlı.
+- Esas kural şimdilik A (görsel dışı atılır; 26 Aralık 2026 kararı). Sonuç kurala duyarlı.
 - Şans düzeyi 0,5 alındı; sınıf dengesizliği nedeniyle gerçek taban %52,8 (`majority`). İki ayrı satır olarak verildi.
 - Leave-one-out tahminleri birbirinden bağımsız değil (her eğitim kümesi 34/35 ortak), oysa binom ve McNemar bağımsız gözlem varsayar. Bu yüzden p-değerleri biraz iyimser olabilir; permütasyon testi bunu gideriyor; Code A için yapıldı, Code B için yapılmadı.
 - Makine: Windows, saniyelik deterministik hesap; sonuç makineye bağlı değil.
 
 ## Todo
 
-- [ ] Ekip kararı: üst kenar; sonuçlar tek varyanta indirilsin.
+- [ ] Üst kenar: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (A); sonuçlar tek varyanta indirilsin.
 - [ ] Daha çok Developer ile aynı testi tekrar et.
 - [ ] DEC-110: aynı testi grid boyutu taramasındaki doğruluklara uygula (istenirse).
 

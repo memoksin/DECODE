@@ -45,7 +45,7 @@ DEC-102 issue'suna öneri olarak yazıldı; **henüz onaylanmadı**.
 2. STA girdisi birleştirilmez.
 3. Her tolerans için sonuç tablosu yazılır.
 4. Tek tolerans: eğitim kişilerine medyan benzerliği en yüksek yol, eşitlikte yüksek tolerans.
-5. Açık karar: görselin üstündeki fixation'lar atılır (şimdiki durum) ya da üst satıra sayılır (Burcu'nun önerisi, en çok 100 px).
+5. Karar (26 Aralık 2026, şimdilik; Burcu bildirdi): kod görseli dışındaki bakışlar hem videodan gelen veride hem veri setinde **atılır**. Videodan gelen veri için Şükrü Hoca aynı gün yazılı olarak "şimdilik ekran dışında olanları yok sayalım" dedi ve nasıl değerlendirileceğinin ayrıca konuşulmasını istedi. "Üst satıra" satırları duyarlılık sonucu olarak kalır.
 
 ## Ölçümler
 
@@ -105,7 +105,7 @@ Kayıt: Burcu Baran'ın isteğiyle agent; Dell G15 5510, Windows 11 Home; fixati
 
 ## Todo
 
-- [ ] Ekip kararı: üst kenar kuralı.
+- [ ] Ekran dışı bakışların değerlendirilmesi (tolerans açısı, `degreeOfAccuracy`) Şükrü Hoca ile konuşulacak; şimdilik atılıyor.
 - [ ] Code B için permütasyon ve zaman kaydırma testleri.
 - [ ] P61 eklenip Code B yeniden çalıştırılacak.
 - [ ] DEC-62, DEC-103, DEC-110 ve DEC-115 için yeniden çalıştırma gerekip gerekmediği.

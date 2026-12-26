@@ -82,7 +82,7 @@ Bakış süresi paylarında novice en üst-sol hücrede (A) biraz daha çok, D v
 ## Todo
 
 - [x] DEC-109: McNemar ve şans düzeyi testleri yapıldı.
-- [ ] Ekip kararı: üst kenar (A mı B mi), sonuçlar buna göre tek varyanta indirilsin.
+- [ ] Üst kenar: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (A); sonuçlar buna göre tek varyanta indirilsin.
 - [ ] İstenirse ayarlanmış baseline (lojistik regresyon) ve satır numarasıyla özellik.
 
 ## SRS için cümle
