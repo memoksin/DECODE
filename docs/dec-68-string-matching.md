@@ -4,7 +4,7 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Script gerçek v
 
 ## W4A STA yollarıyla (26 Aralık 2026)
 
-- `predict.py --save` artık W4A STA kodunun uyarlamasını kullanıyor (`tolerance_sweep.py`); `--sta` seçeneği kaldırıldı ve girdi klasörü `convert.py` ile `--merge` **olmadan** üretilir. `trending_paths.json` ve `trending_paths_code_b.json` yeni yolları içeriyor (görsel dışı atılmış; yollar `docs/dec-67-trending-path.md`).
+- `predict.py --save` artık W4A STA kodunun uyarlamasını kullanıyor (`tolerance_sweep.py`); `--sta` seçeneği kaldırıldı ve girdi klasörü `convert.py` ile `--merge` **olmadan** üretilir. `trending_paths_code_a.json` ve `trending_paths_code_b.json` yeni yolları içeriyor (görsel dışı atılmış; yollar `docs/dec-67-trending-path.md`).
 - Code A, 36 Developer'ın birleştirilmiş dizileri yeni yollarla karşılaştırıldı (dizi uzunluğu 12–209):
 
 | Grup | Doğru | Yanlış | Kararsız |
@@ -22,7 +22,7 @@ python src/sta/predict.py --save <klasör>
 
 ## Kayıtlı yollar ve yeni Developer için sınıflandırma
 
-- `predict.py` iki trending path'i bir kez STA ile kurup `trending_paths.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu).
+- `predict.py` iki trending path'i bir kez STA ile kurup `trending_paths_code_a.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu).
 - `--tsv` girdisi DEC-66 `to_aoi.py` çıktısıdır; yeni dizide art arda aynı hücre karşılaştırmadan önce birleştirilir.
 - Sınırlamalar: yöntem tutarlı biçimde şanstan iyi çıkmadı (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok.
 

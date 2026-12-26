@@ -5,7 +5,7 @@
   predict.py --tsv one_developer.tsv        classify every Developer in a STA-DS input file (DEC-66 output)
   predict.py --test                         self-check (stdlib only, no STA needed)
 
-The paths file (default: trending_paths.json next to this script) is what an application reads,
+The paths file (default: trending_paths_code_a.json next to this script) is what an application reads,
 so STA runs only when the dataset changes and not for every new Developer.
 The TSV folder holds the DEC-104 converter output made without --merge: <code>_experienced.tsv and
 <code>_novice.tsv. STA is the W4A code with a selected tolerance (tolerance_sweep.py).
@@ -22,7 +22,7 @@ from compare import classify
 from sta_input import GROUPS, read_developers, sequence_of
 from tolerance_sweep import Group, fixations_of
 
-PATHS_FILE = Path(__file__).resolve().parent / "trending_paths.json"
+PATHS_FILE = Path(__file__).resolve().parent / "trending_paths_code_a.json"
 AOI_LETTERS = "ABCDEFGHI"
 SOURCE = "Derived from Peitek et al. (2022) eye-tracking data, https://doi.org/10.17605/OSF.IO/4HJBD, CC BY 4.0"
 

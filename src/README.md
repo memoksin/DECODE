@@ -1,6 +1,6 @@
 # DECODE demo guide
 
-**Start with [the two reference paths](sta/trending_paths.json) and [one recorded session](analysis/analyze_session.py).** The question is whether a Developer's reading order resembles that of novice or experienced programmers. The Interviewer runs the session. The Developer reads one Java snippet.
+**Start with [the two reference paths](sta/trending_paths_code_a.json) and [one recorded session](analysis/analyze_session.py).** The question is whether a Developer's reading order resembles that of novice or experienced programmers. The Interviewer runs the session. The Developer reads one Java snippet.
 
 ## Follow the two branches
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 · Offline | [Reference readers](dataset/batch_fixations.py) → [3×3 grid](sta/convert.py) | Peitek data, one row per fixation. Out-of-image points are dropped by default. |
 | 2 · Offline | [W4A STA](sta/sta_w4a.py) → [tolerance selection](sta/tolerance_sweep.py) → [save_paths](sta/predict.py) | Build a path for each group and snippet. Six consecutive B fixations count as six, with their durations. |
-| 3 · Saved paths | [A · LengthOfLast](sta/trending_paths.json) · [B · InsertSort](sta/trending_paths_code_b.json) | These JSON files are the reference models. No STA training runs during an interview. |
+| 3 · Saved paths | [A · LengthOfLast](sta/trending_paths_code_a.json) · [B · InsertSort](sta/trending_paths_code_b.json) | These JSON files are the reference models. No STA training runs during an interview. |
 | 4 · Meeting | [Room entry](web/decode.js) → [Interviewer](web/interviewer.js) · [Developer](web/session.js) | [Consent](web/consent.js), [calibration](web/calibration.js), [code](web/code.js), final check and [recording](web/recording.js). |
 | 5 · Server | [DecodeSessions](server/Decode.js) → [analyse](analysis/analyze_session.py) | When the video is ready, save the event timeline and queue analysis if enabled. |
 | 6 · Webcam | [L2CS](analysis/gaze.py) → [calibration](analysis/calibration.py) → [I-DT](analysis/idt.py) → [AOIs](analysis/code_grid.py) | Map gaze to page coordinates, check error before and after reading, then use the panel bounds at each fixation. |

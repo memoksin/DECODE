@@ -39,7 +39,7 @@ CALIBRATION_LIMIT_DEG = 2.0  # placeholder: the team has not decided it yet (DEC
 
 # Snippets of the code screen: size in the dataset's own pixels, and the trending paths of that code.
 SNIPPETS = {
-    "LengthOfLast": {"size": (747, 435), "paths": STA / "trending_paths.json"},
+    "LengthOfLast": {"size": (747, 435), "paths": STA / "trending_paths_code_a.json"},
     "InsertSort": {"size": (615, 385), "paths": STA / "trending_paths_code_b.json"},
 }
 

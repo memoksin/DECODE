@@ -38,7 +38,7 @@ chrome --headless=new --no-pdf-header-footer --virtual-time-budget=5000 --print-
 
 ## Sınırlamalar
 
-- Rapordaki bütün veriler sentetik. Trending path'ler de örnek; `src/sta/trending_paths.json` içindeki gerçek veriden kurulanlar değil.
+- Rapordaki bütün veriler sentetik. Trending path'ler de örnek; `src/sta/trending_paths_code_a.json` içindeki gerçek veriden kurulanlar değil.
 - E-posta gönderimi, otomatik PDF üretimi ve analizin kendiliğinden başlaması yok.
 - Interviewer sayfası Developer'ın oturumuna bağlı değil; elle açılıyor.
 - "A few hours" makineye ve kayıt süresine bağlı: 30 dakikalık kayıt Apple M4 Max CPU'da 3,5 saat (`docs/final/conclusion.md`). Başka makinede farklı olur.
