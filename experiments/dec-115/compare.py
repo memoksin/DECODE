@@ -13,7 +13,7 @@ Each method maps a fixation (its frames averaged) to screen percent, fitted on t
 C minus C0 is the effect of following the eye; C0 vs A shows what the geometric form costs or gains alone.
 The screen is taken as the camera plane (z = 0); the ridge fit absorbs its offset, size and small tilt.
 An affine fit was tried first and lost 1-3 cells to A with the head still (7 Dec 2026), so C uses the ridge.
-Run with the DEC-45 env: uv run --project ../dec-45 --python 3.12 python compare.py ../dec-39/rec/pilot-X.webm
+Run with the DEC-45 env: uv run --project ../../src/analysis --python 3.12 python compare.py ../dec-39/rec/pilot-X.webm
 """
 
 import argparse

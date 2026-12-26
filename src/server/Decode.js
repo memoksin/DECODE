@@ -5,7 +5,7 @@
 
   The Interviewer (presenter) starts a session for one Developer. After consent the Developer's browser gets
   permission to upload one video file (MiroTalk's /recSync, DEC-82). When reading is over, the list of screen
-  events is saved next to the video and the analysis runs (experiments/dec-70/analyze_session.py). Then the
+  events is saved next to the video and the analysis runs (src/analysis/analyze_session.py). Then the
   report goes to the Interviewer and the video is deleted, as the consent text says.
 
   Server.js creates one DecodeSessions object and passes the socket events to it. Everything about a person
@@ -13,7 +13,7 @@
 
   Settings (environment variables):
     DECODE_ANALYSIS=false     only record; the analysis is started by hand
-    DECODE_PYTHON             Python with the DEC-45 packages; default: experiments/dec-45/.venv
+    DECODE_PYTHON             Python with the analysis packages; default: src/analysis/.venv
     DECODE_CHROME             Chrome or Edge, to print the report as PDF; default: the usual places
     EMAIL_HOST, EMAIL_PORT, EMAIL_USERNAME, EMAIL_PASSWORD, EMAIL_FROM    MiroTalk's own mail settings;
                               without EMAIL_HOST no e-mail is sent and the report stays on the server
@@ -25,13 +25,15 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { promisify } = require('util');
-const nodemailer = require('nodemailer');
-const Validator = require('./Validator');
+const { createRequire } = require('node:module');
+const requireMiroTalk = createRequire(path.resolve(__dirname, '../../app/mirotalk/package.json'));
+const nodemailer = requireMiroTalk('nodemailer');
+const Validator = requireMiroTalk('./app/src/Validator');
 
 const runProgram = promisify(execFile);
 
-const REPO = path.join(__dirname, '../../../..');
-const CODES = ['A', 'B']; // the snippets of public/decode/code.js
+const REPO = path.join(__dirname, '../..');
+const CODES = ['A', 'B']; // the snippets of src/web/code.js
 const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
 // Steps that the Developer's browser reports, and the step that the Interviewer sees.
 const REPORTED_STAGES = { calibrating: 'calibrating', reading: 'reading', declined: 'declined', failed: 'interrupted' };
@@ -49,12 +51,14 @@ const CHROME_PATHS = [
 function analysisPython() {
     if (process.env.DECODE_PYTHON) return process.env.DECODE_PYTHON;
     const inside = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';
-    return path.join(REPO, 'experiments/dec-45/.venv', inside);
+    const python = path.join(REPO, 'src/analysis/.venv', inside);
+    const legacy = path.join(REPO, 'experiments/dec-45/.venv', inside);
+    return !fs.existsSync(python) && fs.existsSync(legacy) ? legacy : python;
 }
 
 /** Runs the analysis. Resolves when the result and the report are next to the video. */
 function analyseVideo(videoPath) {
-    const script = path.join(REPO, 'experiments/dec-70/analyze_session.py');
+    const script = path.join(REPO, 'src/analysis/analyze_session.py');
     const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
     return runProgram(analysisPython(), [script, videoPath], { env, maxBuffer: 1e8 });
 }

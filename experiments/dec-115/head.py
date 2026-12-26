@@ -4,7 +4,7 @@
   head.py --test                           self-check of the maths (numpy only)
 
 Run with the dec-45 environment (MediaPipe, OpenCV):
-  uv run --project experiments/dec-45 --python 3.12 python experiments/dec-115/head.py VIDEO
+  uv run --project src/analysis --python 3.12 python experiments/dec-115/head.py VIDEO
 
 Eye position: iris centre pixel back-projected through a pinhole camera; depth
 comes from the iris diameter in pixels. Camera coordinates in cm: x right,

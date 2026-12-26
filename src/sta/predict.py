@@ -8,7 +8,7 @@
 The paths file (default: trending_paths.json next to this script) is what an application reads,
 so STA runs only when the dataset changes and not for every new Developer.
 The TSV folder holds the DEC-104 converter output made without --merge: <code>_experienced.tsv and
-<code>_novice.tsv. STA is the W4A code with a selected tolerance (dec-102/tolerance_sweep.py).
+<code>_novice.tsv. STA is the W4A code with a selected tolerance (tolerance_sweep.py).
 """
 
 import argparse
@@ -18,20 +18,17 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "dec-102"))
-
 from compare import classify
-from leave_one_out import GROUPS, read_developers, sequence_of
+from sta_input import GROUPS, read_developers, sequence_of
 from tolerance_sweep import Group, fixations_of
 
-PATHS_FILE = HERE / "trending_paths.json"
+PATHS_FILE = Path(__file__).resolve().parent / "trending_paths.json"
 AOI_LETTERS = "ABCDEFGHI"
 SOURCE = "Derived from Peitek et al. (2022) eye-tracking data, https://doi.org/10.17605/OSF.IO/4HJBD, CC BY 4.0"
 
 
 def merge_repeats(sequence: str) -> str:
-    """Collapse runs of one cell ("AABA" -> "ABA"), as the DEC-104 files behind the paths do."""
+    """Collapse runs of one cell ("AABA" -> "ABA"), only for comparison with the saved paths."""
     return "".join(letter for letter, _ in itertools.groupby(sequence))
 
 

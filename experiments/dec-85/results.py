@@ -1,6 +1,6 @@
 """DEC-85: turn session data into the results in the Interviewer's report.
 
-    python results.py           read synthetic_sessions.json, write results.json next to this file
+    python results.py           read synthetic_sessions.json, write results.json and the preview page
     python results.py --test    self-check (stdlib only)
 
 For each Developer, DEC-68 string matching gives the predicted class and the similarity to both trending
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "dec-68"))
+sys.path.insert(0, str(HERE.parents[1] / "src/sta"))
 
 from compare import classify
 
@@ -78,7 +78,9 @@ def main():
     data = json.loads((HERE / "synthetic_sessions.json").read_text(encoding="utf-8"))
     out = HERE / "results.json"
     out.write_text(json.dumps(build_results(data), indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out}")
+    template = HERE.parents[1] / "src/analysis/report.html"
+    (HERE / "report.html").write_bytes(template.read_bytes())
+    print(f"wrote {out} and report.html")
 
 
 if __name__ == "__main__":

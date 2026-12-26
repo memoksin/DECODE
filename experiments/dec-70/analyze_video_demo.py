@@ -6,7 +6,7 @@
 
 Needs no server: only the video, the JSON written by web/session.html next to it, and the saved Code A
 paths (DEC-68). Run from the repo root with the DEC-45 environment:
-  uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_video_demo.py <video>
+  uv run --project src/analysis --python 3.12 python experiments/dec-70/analyze_video_demo.py <video>
 
 Steps: gaze per frame (DEC-84, L2CS-Net) -> calibration on the 9 points -> error on the check points ->
 fixations while the code was shown -> 3x3 cells (DEC-66) -> similarity (DEC-68) to the two trending paths
@@ -24,7 +24,8 @@ from pathlib import Path
 import numpy as np
 
 EXPERIMENTS = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(EXPERIMENTS / folder) for folder in ("dec-66", "dec-68", "dec-84", "dec-109")]
+sys.path[:0] = [str(EXPERIMENTS / folder) for folder in ("dec-66", "dec-84", "dec-109")]
+sys.path.insert(0, str(EXPERIMENTS.parent / "src/sta"))
 
 import accuracy
 import fixations as dec84

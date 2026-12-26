@@ -16,8 +16,8 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Script gerçek v
 - Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0.
 
 ```
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out <klasör>
-python experiments/dec-68/predict.py --save <klasör>
+python src/sta/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out <klasör>
+python src/sta/predict.py --save <klasör>
 ```
 
 ## Kayıtlı yollar ve yeni Developer için sınıflandırma
@@ -27,13 +27,13 @@ python experiments/dec-68/predict.py --save <klasör>
 - Sınırlamalar: yöntem tutarlı biçimde şanstan iyi çıkmadı (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok.
 
 ```
-python experiments/dec-68/predict.py ABACBADEDB
-python experiments/dec-68/predict.py --tsv out.tsv
+python src/sta/predict.py ABACBADEDB
+python src/sta/predict.py --tsv out.tsv
 ```
 
 ## Sonuç (sentetik veri, 16 Aralık 2026)
 
-- `experiments/dec-68/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
+- `src/sta/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
 - Ölçü: Levenshtein edit distance; benzerlik = 100 × (1 − uzaklık / uzun dizinin boyu).
 - DEC-63'ün sentetik novice dizileri ve `ABDEFGAHEGI` yolu için en düşük ve en yüksek benzerlik 54,55 / 72,73.
 - Uydurma 6 dizide 6 doğru, 0 yanlış, 0 kararsız. **Bu bir doğruluk ölçümü değil** (bkz. Sınırlamalar).
@@ -46,9 +46,9 @@ python experiments/dec-68/predict.py --tsv out.tsv
 4. Art arda veya tekrar eden AOI'ler birleştirilmedi.
 
 ```
-python experiments/dec-68/compare.py AEHI --novice ABDEFGAHEGI --experienced AEHEDI
-python experiments/dec-68/compare.py --table experiments/dec-68/synthetic_cases.csv --novice ABDEFGAHEGI --experienced AEHEDI
-python experiments/dec-68/compare.py --test
+python src/sta/compare.py AEHI --novice ABDEFGAHEGI --experienced AEHEDI
+python src/sta/compare.py --table experiments/dec-68/synthetic_cases.csv --novice ABDEFGAHEGI --experienced AEHEDI
+python src/sta/compare.py --test
 ```
 
 ## Ölçümler
@@ -64,7 +64,7 @@ python experiments/dec-68/compare.py --test
 | E2 | experienced | AEHEDI | 45,45 | 100,00 | experienced |
 | E3 | experienced | ADEHEI | 54,55 | 66,67 | experienced |
 
-Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında (A varyantı, 18 experienced ve 16 novice; `predict.py --code Code_B --paths ...`). Code B'de yöntem şanstan iyi çıkmadığı için (DEC-102) bu yollarla yapılan tahmin güvenilir değil.
+Code B'nin yolları `src/sta/trending_paths_code_b.json` dosyasında (A varyantı, 18 experienced ve 16 novice; `predict.py --code Code_B --paths ...`). Code B'de yöntem şanstan iyi çıkmadığı için (DEC-102) bu yollarla yapılan tahmin güvenilir değil.
 
 ## Sınırlamalar
 

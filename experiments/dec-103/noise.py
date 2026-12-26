@@ -5,7 +5,7 @@ Developer only. Group paths are built from clean, other-person data (no training
 noise), using the DEC-115 reference pipeline. Standard normal draws are reused
 across noise levels, so levels differ only by scale.
 
-Run from the repo root: experiments/dec-45/.venv/bin/python experiments/dec-103/noise.py
+Run from the repo root: src/analysis/.venv/bin/python experiments/dec-103/noise.py
 """
 
 import argparse
@@ -144,7 +144,7 @@ def measure(root):
 
     sta = run_sta.load_sta_module(HERE.parents[1] / "local/dec-63/sta/sta-ds/sta-ds-custom-participantbased.py")
     sta.AoINames = list("ABCDEFGHI")
-    with (HERE.parent / "dec-87/code_participants.csv").open() as source:
+    with (HERE.parents[1] / "src/dataset/code_participants.csv").open() as source:
         rows = list(csv.DictReader(source))
     rng = np.random.RandomState(SEED)
     for snippet in ("LengthOfLast", "Palindrome"):

@@ -22,7 +22,7 @@ Durum: kod hazır, gerçek bir pilot kaydında uçtan uca çalıştı (7 Aralık
 
 ```
 cd experiments/dec-84
-uv run --project ../dec-45 --python 3.12 python fixations.py ../dec-39/rec/pilot-X.webm --calib ../dec-39/rec/pilot-X.webm --reuse
+uv run --project ../../src/analysis --python 3.12 python fixations.py ../dec-39/rec/pilot-X.webm --calib ../dec-39/rec/pilot-X.webm --reuse
 cd ../..
 python experiments/dec-66/to_aoi.py out.tsv M1=experiments/dec-39/rec/pilot-X-fixations.csv [--panel L T R B]
 python experiments/dec-63/run_sta.py local/dec-63/sta/sta-ds/sta-ds-custom-participantbased.py out.tsv

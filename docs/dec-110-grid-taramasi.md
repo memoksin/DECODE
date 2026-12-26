@@ -65,13 +65,13 @@ DEC-101'in geometrisi (HP ProBook 15.6", 60 cm, Code A görseli ekranın %76 × 
 
 ## Yöntem
 
-- **Kod değişikliği:** `experiments/dec-104/convert.py` ve `experiments/dec-64/grid.py` grid boyutunu `--grid N` ile alıyor (2, 3 veya 4; varsayılan 3). `--grid 3` çıktısı, DEC-102'de kullanılan dosyalarla bayt bayt aynı (`cmp` ile dört dosyada kontrol edildi), yani önceki sonuçlar değişmedi. Hücre adları: 2×2 A–D, 3×3 A–I, 4×4 A–P, satır satır. Her iki betiğin `--test` self-check'i yeni boyutları da sınıyor.
+- **Kod değişikliği:** `src/sta/convert.py` ve `experiments/dec-64/grid.py` grid boyutunu `--grid N` ile alıyor (2, 3 veya 4; varsayılan 3). `--grid 3` çıktısı, DEC-102'de kullanılan dosyalarla bayt bayt aynı (`cmp` ile dört dosyada kontrol edildi), yani önceki sonuçlar değişmedi. Hücre adları: 2×2 A–D, 3×3 A–I, 4×4 A–P, satır satır. Her iki betiğin `--test` self-check'i yeni boyutları da sınıyor.
 - **Girdi:** DEC-104'ün I-DT fixation çıktısı (Code A `rec/out/fixations.csv`, 747×435; Code B `rec/out/codeb/fixations.csv`, 615×385), `--merge` olmadan.
 - **Komutlar** (her kod, varyant ve boyut için; üst satır varyantında `--snap-top 100`):
 
 ```powershell
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --grid 2 --out <tsv klasörü>
-python experiments/dec-102/tolerance_sweep.py <tsv klasörü> Code_A --out <çıktı klasörü>
+python src/sta/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --grid 2 --out <tsv klasörü>
+python src/sta/tolerance_sweep.py <tsv klasörü> Code_A --out <çıktı klasörü>
 python experiments/dec-110/cell_vs_error.py
 ```
 

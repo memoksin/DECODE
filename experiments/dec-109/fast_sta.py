@@ -11,13 +11,14 @@ after any change here.
 
 import argparse
 import sys
-from functools import cache
 from math import ceil
 from pathlib import Path
 from statistics import median
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-68", "dec-102", "dec-104")]
+sys.path[:0] = [str(HERE.parent / "dec-102"), str(HERE.parents[1] / "src" / "sta")]
+
+from fast_similarity import edit_distance, similarity
 
 LETTERS = "ABCDEFGHI"
 TOLERANCE_PERCENTS = range(50, 100)
@@ -26,35 +27,6 @@ TOLERANCE_PERCENTS = range(50, 100)
 Visits = list[tuple[int, int]]
 # (AOI index, rank of the visit) -> visit duration, in time order. Rank 1 is the reader's longest visit to the AOI
 Numbered = dict[tuple[int, int], int]
-
-
-@cache
-def edit_distance(first: str, second: str) -> int:
-    """Levenshtein distance with bit operations (Myers, 1999; Hyyrö, 2003): one step per letter of `second`."""
-    if not first:
-        return len(second)
-    positions = {}
-    for index, letter in enumerate(first):
-        positions[letter] = positions.get(letter, 0) | 1 << index
-    everything, last = (1 << len(first)) - 1, 1 << (len(first) - 1)
-    # bit i tells whether the distance grows (or shrinks) by one between row i and row i + 1
-    grows, shrinks, distance = everything, 0, len(first)
-    for letter in second:
-        match = positions.get(letter, 0)
-        diagonal = (((match & grows) + grows) ^ grows) | match | shrinks
-        up = shrinks | ~(diagonal | grows) & everything
-        down = grows & diagonal
-        distance += bool(up & last) - bool(down & last)
-        up = up << 1 | 1
-        grows = (down << 1 | ~(diagonal | up)) & everything
-        shrinks = up & diagonal & everything
-    return distance
-
-
-def similarity(first: str, second: str) -> float:
-    """DEC-68 similarity in percent."""
-    longest = max(len(first), len(second))
-    return 100.0 * (1 - edit_distance(first, second) / longest) if longest else 100.0
 
 
 def sequence_of(visits: Visits) -> str:

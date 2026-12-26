@@ -256,7 +256,7 @@ def main():
         parser.error("Provide the directory of Peitek code windows")
     sta = run_sta.load_sta_module(HERE.parents[1] / "local/dec-63/sta/sta-ds/sta-ds-custom-participantbased.py")
     sta.AoINames = list("ABCDEFGHI")
-    with (HERE.parent / "dec-87/code_participants.csv").open() as source:
+    with (HERE.parents[1] / "src/dataset/code_participants.csv").open() as source:
         rows = list(csv.DictReader(source))
     print("px, paths, counts [novice, experienced, abstain] by group, coverage, balanced decided, balanced all")
     errors = offsets(args.eott) if args.eott else []

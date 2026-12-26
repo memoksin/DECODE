@@ -108,7 +108,7 @@ def main():
 
     sta = noise.HERE.parents[1] / "local/dec-63/sta/sta-ds/sta-ds-custom-participantbased.py"
     builder = leave_one_out.sta_path_builder(sta, reference.to_aoi.sta_lines({})[0])
-    with (noise.HERE.parent / "dec-87/code_participants.csv").open() as source:
+    with (noise.HERE.parents[1] / "src/dataset/code_participants.csv").open() as source:
         roster = list(csv.DictReader(source))
     rng = np.random.RandomState(noise.SEED)
     for snippet in ("LengthOfLast", "Palindrome"):

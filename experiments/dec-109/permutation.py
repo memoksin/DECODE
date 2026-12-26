@@ -19,7 +19,8 @@ from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-68", "dec-102", "dec-104", "dec-108")]
+sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-102", "dec-108")]
+sys.path.insert(0, str(HERE.parents[1] / "src/sta"))
 
 import baseline
 import convert

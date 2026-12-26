@@ -23,7 +23,7 @@ Kayıt: 7 Aralık 2026, Sude (agent yardımıyla). Karar (grup ölçütü, Code 
 5. Script: `experiments/dec-87/select_code.py` (stdlib, `--test` öz-kontrolü). Çıktılar (yalnızca anonim katılımcı numaraları ve sayılar):
    - `experiments/dec-87/ranking.csv`: 32 kodun sıralaması.
    - `experiments/dec-87/groups.csv`: 39 katılımcı, programlama yılı, grup.
-   - `experiments/dec-87/code_participants.csv`: Code A–D'yi atlamadan okuyan her katılımcı (kod, grup, cevap, okuma süresi, göz verisi var mı: `has_gaze`). DEC-104 bu listeyi kullanır.
+   - `src/dataset/code_participants.csv`: Code A–D'yi atlamadan okuyan her katılımcı (kod, grup, cevap, okuma süresi, göz verisi var mı: `has_gaze`). DEC-104 bu listeyi kullanır.
    ```
    python3 experiments/dec-87/select_code.py <raw_data klasörü> experiments/dec-87
    ```

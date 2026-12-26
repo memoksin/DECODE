@@ -15,6 +15,9 @@ papers/
 
 # Experiment recordings and model weights (local only, privacy)
 experiments/**/rec/
+src/**/rec/
+src/analysis/models/
+experiments/dec-85/report.html
 experiments/**/models/
 experiments/**/.venv/
 __pycache__/

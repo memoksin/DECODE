@@ -19,16 +19,16 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Yöntem: W4A 202
 
 ## Yöntem
 
-- `experiments/dec-63/sta_w4a.py`: [1]'in Python 3 uyarlaması; adımlar ve eşitlik kuralları aynı (tek kişinin yaptığı ziyaretin ilk geçişte elenmemesi dahil).
-- `experiments/dec-102/tolerance_sweep.py`: her seferinde 1 Developer ayrılır. [1]'deki rastgele 5 test kişisi × 100 tekrar **uygulanmadı**. Eşit benzerlik `kararsız` sayılır ([1]'de ilk grup kazanır).
+- `src/sta/sta_w4a.py`: [1]'in Python 3 uyarlaması; adımlar ve eşitlik kuralları aynı (tek kişinin yaptığı ziyaretin ilk geçişte elenmemesi dahil).
+- `src/sta/tolerance_sweep.py`: her seferinde 1 Developer ayrılır. [1]'deki rastgele 5 test kişisi × 100 tekrar **uygulanmadı**. Eşit benzerlik `kararsız` sayılır ([1]'de ilk grup kazanır).
 - İki çıktı: her tolerans (0,01–1,00) için [1]'in sütunlarıyla bir tablo; ve tek sonuç. Tek sonuçta tolerans, her grup ve her ayrılan kişi için, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (eşitlikte yüksek olan). Bu kural [1]'de yok; `STA_withToleranceLevel.py`'den [2] alındı.
 - Girdi: DEC-104 converter çıktısı, `--merge` **olmadan** (fixation başına bir satır, [1]'in kendi verisindeki gibi). STA art arda aynı AOI'yi kendisi birleştirir ve fixation sayısını da kullanır.
 - Kontrol: aynı girdi ve toleransta `sta_w4a.py` ile `dec-109/fast_sta.py` 14 800 yolun hepsinde aynı sonucu verdi (birleştirilmiş girdi, tolerans 0,01–1,00). [1]'in kendisi (Python 2) çalıştırılmadı.
 
 ```
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out <tsv klasörü>
-python experiments/dec-102/tolerance_sweep.py <tsv klasörü> Code_A --out <çıktı klasörü>
-python experiments/dec-102/tolerance_sweep.py --test
+python src/sta/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out <tsv klasörü>
+python src/sta/tolerance_sweep.py <tsv klasörü> Code_A --out <çıktı klasörü>
+python src/sta/tolerance_sweep.py --test
 ```
 
 Üst satıra sayma için `convert.py` komutuna `--snap-top 100` eklenir. Code B için önce `batch_fixations.py --snippet InsertSort --code-letter B --code-name "Code B"`, boyut `"Code B=615x385"`.

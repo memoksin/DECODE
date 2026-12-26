@@ -4,7 +4,7 @@ Durum: araç çalışıyor (24 Kasım 2026, Mehmet + agent). Yalnızca **senteti
 
 ## Sonuç
 
-> 26 Aralık 2026: sınıflandırma ve uygulama yolları STA-DS yerine (bu proje için yanlış seçilmiş bir sürümdü) W4A 2020 STA kodunun Python 3 uyarlamasını (`experiments/dec-63/sta_w4a.py`, https://doi.org/10.5281/zenodo.3668740) kullanıyor; bkz. `docs/dec-102-leave-one-out.md`. Aşağısı STA-DS seçiminin tarihli kaydıdır.
+> 26 Aralık 2026: sınıflandırma ve uygulama yolları STA-DS yerine (bu proje için yanlış seçilmiş bir sürümdü) W4A 2020 STA kodunun Python 3 uyarlamasını (`src/sta/sta_w4a.py`, https://doi.org/10.5281/zenodo.3668740) kullanıyor; bkz. `docs/dec-102-leave-one-out.md`. Aşağısı STA-DS seçiminin tarihli kaydıdır.
 
 - Kullanılacak araç: **STA-DS**, `sta-ds/sta-ds-custom-participantbased.py` (Python 3) [1]. Ek paket gerekmiyor (yalnızca stdlib).
 - Girdi doğrudan AOI dizisi: katılımcı, fixation süresi, AOI numarası. DEC-66'nın çıktısı (katılımcı başına AOI + süre) bu biçime kolayca çevrilir.

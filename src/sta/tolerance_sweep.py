@@ -13,17 +13,13 @@ This rule comes from Eraslan's STA_withToleranceLevel.py; the W4A code itself do
 import argparse
 import csv
 import json
-import sys
 from math import ceil
 from pathlib import Path
 from statistics import median
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-63", "dec-109")]
-
-import fast_sta
+import fast_similarity
 import sta_w4a
-from leave_one_out import AOI_COLUMN, GROUPS, read_developers
+from sta_input import AOI_COLUMN, GROUPS, read_developers
 
 DURATION_COLUMN = 5
 UNDECIDED = "undecided"
@@ -64,8 +60,8 @@ class Group:
     def similarity_to(self, path: str, name: str) -> float:
         """Similarity of a path to one Developer's sequence, computed once."""
         if (path, name) not in self.similarities:
-            # the bit-parallel version of dec-109 gives the same value as sta_w4a.similarity, much faster
-            self.similarities[path, name] = fast_sta.similarity(path, self.sequences[name])
+            # the bit-parallel version (dec-109) gives the same value as sta_w4a.similarity, much faster
+            self.similarities[path, name] = fast_similarity.similarity(path, self.sequences[name])
         return self.similarities[path, name]
 
     def selected_path(self, left_out: str | None) -> tuple[str, int]:

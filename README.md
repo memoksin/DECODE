@@ -8,6 +8,8 @@ Graduation project, CNG 491/492, METU. Target paper: UYMS'27.
 **Actors.** *Developer*: the person being interviewed. *Interviewer*: the person who runs the interview (not
 necessarily HR).
 
+**[Demo guide and current source map](src/README.md)** · [Session analysis](src/analysis/analyze_session.py) · [Offline STA](src/sta/predict.py)
+
 ## How it works
 
 1. **Record**: the interview runs in MiroTalk SFU; the Developer's webcam is recorded in the browser (WebM).
@@ -24,6 +26,7 @@ Analysis runs after the session, not live.
 
 | Path | Contents |
 |---|---|
+| [`src/`](src/README.md) | DECODE screens, session controller, gaze analysis, report and reference paths |
 | `app/mirotalk/` | MiroTalk SFU 2.8.68 (AGPL-3.0), vendored as a git subtree: the video call and recording |
 | `experiments/dec-XX/` | Code and results of one task (`DEC-XX` = Linear issue). Each has its own README where needed |
 | `docs/dec-XX-*.md` | Findings per task (Turkish): result, method, measurements, limitations |
@@ -34,27 +37,19 @@ Analysis runs after the session, not live.
 
 ## Pipeline entry points
 
-One row per step of "How it works". Every script prints its usage in its module docstring, and
-`<script> --test` runs its self-check (also run by `tools/check.py`). Findings: `docs/dec-XX-*.md`.
-
-| Step | Script | Needs |
-|---|---|---|
-| 2 Gaze, 3 Fixations, 4 Calibration | [`fixations.py`](experiments/dec-84/fixations.py) (gaze models: [`dec-45`](experiments/dec-45/README.md)) | model weights, a recording |
-| 2–4 Accuracy on known points | [`analyze.py`](experiments/dec-39/analyze.py), [`accuracy.py`](experiments/dec-84/accuracy.py) | a `pilot.html` recording |
-| 5 AOI grid | [`grid.py`](experiments/dec-64/grid.py), [`aoi_grid.py`](experiments/dec-83/aoi_grid.py) | code images |
-| Fixations from the public dataset | [`extract_fixations.py`](experiments/dec-104/extract_fixations.py) | Peitek et al. (2022) data, `I2MC` |
-| Fixations → STA input | [`convert.py`](experiments/dec-104/convert.py) | fixations CSV |
-| 6 Trending path | [`tolerance_sweep.py`](experiments/dec-102/tolerance_sweep.py) ([`sta_w4a.py`](experiments/dec-63/sta_w4a.py)) | converter output without `--merge` |
-| 6 Compare with trending paths | [`compare.py`](experiments/dec-68/compare.py) | two trending paths |
-| 6 Leave-one-out accuracy | [`tolerance_sweep.py`](experiments/dec-102/tolerance_sweep.py) | converter output without `--merge` |
-| Grid cell vs gaze error | [`cell_size.py`](experiments/dec-101/cell_size.py) | none |
+| Task | Start here |
+|---|---|
+| Follow one interview | [Web](src/web/decode.js) → [server](src/server/Decode.js) → [analysis](src/analysis/analyze_session.py) → [report](src/analysis/report.html) |
+| Build reference paths | [Dataset](src/dataset/batch_fixations.py) → [converter](src/sta/convert.py) → [STA](src/sta/sta_w4a.py) → [save paths](src/sta/predict.py) |
+| Compare one sequence | [predict](src/sta/predict.py) → [Levenshtein and label](src/sta/compare.py) |
+| Evaluate held-out readers | [Tolerance sweep](src/sta/tolerance_sweep.py) · [limitations](docs/dec-102-leave-one-out.md) |
 
 **Smoke test on synthetic data** (converter and comparison only). Synthetic results show the code runs,
 not that the method works.
 
 ```
-python3 experiments/dec-104/convert.py experiments/dec-67/fixations_synthetic.csv --size "Code A=747x435" --out /tmp/dec-smoke
-python3 experiments/dec-68/compare.py --table experiments/dec-68/synthetic_cases.csv --novice ABDEFGAHEGI --experienced AEHEDI
+python3 src/sta/convert.py experiments/dec-67/fixations_synthetic.csv --size "Code A=747x435" --out /tmp/dec-smoke
+python3 src/sta/compare.py --table experiments/dec-68/synthetic_cases.csv --novice ABDEFGAHEGI --experienced AEHEDI
 ```
 
 ## Run the checks
@@ -69,14 +64,7 @@ The same command runs in CI on every push.
 
 ## Run the gaze pipeline
 
-The models and their weights are set up once, as in `experiments/dec-45/README.md`. Then:
-
-```
-cd experiments/dec-84
-uv run --project ../dec-45 --python 3.12 python fixations.py rec/session.webm
-```
-
-Recordings and model weights are not in the repository (privacy and size).
+See [local setup](src/README.md#local-setup). Keep recordings, weights and generated reports out of Git.
 
 ## Team
 

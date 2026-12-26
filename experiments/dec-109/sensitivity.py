@@ -17,11 +17,10 @@ from statistics import median
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-104",)]
+sys.path.insert(0, str(HERE.parents[1] / "src/dataset"))
 
 import batch_fixations as batch
-import compare_fixation_methods as methods
-import extract_fixations
+import peitek
 import permutation
 import psychopy_log
 
@@ -44,7 +43,7 @@ def load_recordings(rec: Path, code: str) -> list[dict]:
         if log is None or gaze is None:
             continue
         window = psychopy_log.find_window(log, gaze, snippet)
-        samples = extract_fixations.read_window(gaze, window.start_s - MARGIN_S, window.end_s + MARGIN_S)
+        samples = peitek.read_window(gaze, window.start_s - MARGIN_S, window.end_s + MARGIN_S)
         recordings.append(
             {
                 "developer": batch.developer_id(person["number"]),
@@ -62,7 +61,7 @@ def shifted_fixations(recordings: list[dict], shift_s: float) -> list[dict]:
     for recording in recordings:
         first_ms = 1000 * (MARGIN_S + shift_s)
         window = cut(recording["samples"], first_ms, first_ms + 1000 * recording["length_s"])
-        fixations = methods.idt_fixations(window, batch.DISPERSION_DEG, permutation.IMAGE_SIZE)
+        fixations = peitek.idt_fixations(window, batch.DISPERSION_DEG, permutation.IMAGE_SIZE)
         rows += batch.fixation_rows(fixations, recording["developer"], permutation.CODE_NAME, recording["group"])
     return rows
 

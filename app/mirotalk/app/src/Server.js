@@ -103,7 +103,7 @@ const { assignFallbackPresenter, isConfiguredPresenter, isOidcConfiguredPresente
 const ServerApi = require('./ServerApi');
 const { getForcedExitTargets, scheduleForcedDisconnect } = require('./ForcedExit');
 const { getJwtKeys } = require('./JwtSecret');
-const { DecodeSessions } = require('./Decode'); // DECODE (DEC-70)
+const { DecodeSessions } = require('../../../../src/server/Decode'); // DECODE (DEC-70)
 const Logger = require('./Logger');
 const Validator = require('./Validator');
 const RoomPassword = require('./RoomPassword');
@@ -844,6 +844,7 @@ function startServer() {
         if (decodeSessions.isClosed(req.query.fileName)) return res.status(403).json({ error: 'Recording closed' });
         next();
     });
+    app.use('/decode', express.static(path.join(__dirname, '../../../../src/web')));
     // Use all static files from the public folder
     app.use(
         express.static(dir.public, {

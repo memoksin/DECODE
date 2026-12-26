@@ -19,7 +19,7 @@ moves over 5-30 frames. With --gaze-out, each method also writes a
 pilot.html-style gaze CSV, so dec-84/accuracy.py can score it against the known screen points.
 
 Usage:
-    uv run --project experiments/dec-45 python experiments/dec-62/face_search.py VIDEO --device mps
+    uv run --project src/analysis python experiments/dec-62/face_search.py VIDEO --device mps
     python3 experiments/dec-62/face_search.py --test
 """
 

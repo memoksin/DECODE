@@ -9,12 +9,14 @@ from pathlib import Path
 import cv2
 import mediapipe as mp
 import numpy as np
-import torch
-from safetensors.torch import load_file
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parents[1] / "src" / "analysis"))
+from gaze import L2CS_W, l2cs_measure, load_l2cs
+
+__all__ = ["L2CS_W", "l2cs_measure", "load_l2cs"]  # still importable from here
+
 MODELS = HERE / "models"
-L2CS_W = MODELS / "l2cs_gaze360_resnet50.safetensors"
 FACE_TASK = MODELS / "face_landmarker.task"
 MAX_SECONDS = 600  # if estimated CPU time exceeds this, use every 2nd frame
 
@@ -54,38 +56,6 @@ def make_versions(src: Path):
     return videos
 
 
-def load_l2cs():
-    """Build the L2CS-Net pipeline (ResNet50, Gaze360) from the safetensors weights."""
-    from face_detection import RetinaFace
-    from l2cs import Pipeline
-    from l2cs.utils import getArch
-
-    device = torch.device("cpu")
-    state_dict = load_file(str(L2CS_W))
-    model = getArch("ResNet50", 90)
-    load_result = model.load_state_dict(state_dict, strict=False)
-    print(
-        "L2CS load_state_dict missing:",
-        load_result.missing_keys,
-        "unexpected:",
-        load_result.unexpected_keys,
-    )
-    if load_result.missing_keys or load_result.unexpected_keys:
-        sys.exit("FAIL: weight keys mismatch")
-    model.eval()
-    # Pipeline.__init__ only supports torch.load of pickles; build it without that.
-    pipeline = Pipeline.__new__(Pipeline)
-    pipeline.weights = L2CS_W
-    pipeline.include_detector = True
-    pipeline.device = device
-    pipeline.confidence_threshold = 0.5
-    pipeline.model = model.to(device)
-    pipeline.detector = RetinaFace()
-    pipeline.softmax = torch.nn.Softmax(dim=1)
-    pipeline.idx_tensor = torch.arange(90, dtype=torch.float32)
-    return pipeline
-
-
 def make_landmarker():
     """Create the MediaPipe face landmarker (one face, image mode)."""
     from mediapipe.tasks import python as mediapipe_python
@@ -112,17 +82,6 @@ def mp_measure(landmarker, frame):
     left_iris = (np.linalg.norm(points[469] - points[471]) + np.linalg.norm(points[470] - points[472])) / 2
     right_iris = (np.linalg.norm(points[474] - points[476]) + np.linalg.norm(points[475] - points[477])) / 2
     return inter_ocular, np.mean([left_iris, right_iris])
-
-
-def l2cs_measure(pipe, frame):
-    """Return (pitch, yaw) in degrees of the largest face, or None if no face."""
-    result = pipe.step(frame)
-    if len(result.pitch) == 0:
-        return None
-    boxes = result.bboxes
-    box_areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
-    largest = int(np.argmax(box_areas))
-    return float(np.degrees(result.pitch[largest])), float(np.degrees(result.yaw[largest]))
 
 
 def gaze_vector(pitch_deg, yaw_deg):

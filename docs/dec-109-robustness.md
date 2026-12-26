@@ -37,7 +37,7 @@ Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), STA doğru sayısı:
 
 ```
 python experiments/dec-109/fetch_windows.py
-python experiments/dec-104/batch_fixations.py --rec experiments/dec-109/rec --out experiments/dec-109/rec/out
+python src/dataset/batch_fixations.py --rec experiments/dec-109/rec --out experiments/dec-109/rec/out
 python experiments/dec-109/permutation.py experiments/dec-109/rec/out/fixations.csv
 python experiments/dec-109/sensitivity.py
 ```

@@ -18,36 +18,17 @@ from pathlib import Path
 
 EXPERIMENTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(EXPERIMENTS / "dec-63"))
-sys.path.insert(0, str(EXPERIMENTS / "dec-68"))
+sys.path.insert(0, str(EXPERIMENTS.parent / "src" / "sta"))
 
 from compare import UNDECIDED, classify
 from run_sta import load_sta_module, result_sort_key
+from sta_input import AOI_COLUMN, DEVELOPER_COLUMN, GROUPS, read_developers, sequence_of
 
-GROUPS = ("experienced", "novice")
-DEVELOPER_COLUMN = 0
-AOI_COLUMN = 6
+# DEC-108 and DEC-109 read these through this module
+__all__ = ["AOI_COLUMN", "DEVELOPER_COLUMN", "GROUPS", "read_developers", "sequence_of"]
 
 # A path builder takes the TSV rows of each training Developer and returns a trending path
 PathBuilder = Callable[[dict[str, list[str]]], str]
-
-
-def read_developers(tsv_path: Path) -> tuple[str, dict[str, list[str]]]:
-    """Read one converter file.
-
-    Returns:
-        The header line, and the rows of each Developer in file order.
-    """
-    lines = tsv_path.read_text(encoding="utf-8").splitlines()
-    developers = {}
-    for line in lines[1:]:
-        developer = line.split("\t")[DEVELOPER_COLUMN]
-        developers.setdefault(developer, []).append(line)
-    return lines[0], developers
-
-
-def sequence_of(rows: list[str]) -> str:
-    """AOI letters of one Developer's rows (0 = A)."""
-    return "".join(chr(ord("A") + int(row.split("\t")[AOI_COLUMN])) for row in rows)
 
 
 def sta_path_builder(sta_script: Path, header: str) -> PathBuilder:

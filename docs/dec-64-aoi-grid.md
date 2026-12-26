@@ -8,7 +8,7 @@ Durum: **bitti** (15 Aralık 2026). Projede kullanılan hücre tablosu DEC-83'te
 - Çıktı: hücre koordinat tablosu (`<görsel>_grid.csv`: `cell, x1, y1, x2, y2`) ve grid çizilmiş görsel (`<görsel>_grid.png`).
 - Tek girdi görselin piksel boyutu. Grid görsel pikselindedir, ekran pikselinde değil: fixation koordinatları önce görsele çevrilmelidir.
 - DEC-83 aynı tanımla hücre tablosunu ve grid çizilmiş görselleri üretti (`experiments/dec-83/`). İki görselde (LengthOfLast, Palindrome) `grid.py` sonucu bu tabloyla birebir aynı.
-- DEC-104 converter'ı (`experiments/dec-104/convert.py`) fixation → AOI dönüşümünde aynı hücre tanımını kullanır.
+- DEC-104 converter'ı (`src/sta/convert.py`) fixation → AOI dönüşümünde aynı hücre tanımını kullanır.
 
 ## Yöntem
 

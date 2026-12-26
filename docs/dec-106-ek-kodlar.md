@@ -11,7 +11,7 @@ Kayıt: 15 Aralık 2026, Sude (agent yardımıyla). DEC-87'nin devamı; amaç pa
 - Sıralamada aradaki iki kod elendi:
   - `Palindrome` (18/18): yarım hücre 1,4° (DEC-87'de Code B'den çıkarıldı).
   - `Power` (16/19): görsel 593×185, yarım hücre 1,7° < 2,2°.
-- Katılımcı listesi Code A/B ile aynı dosyada: `experiments/dec-87/code_participants.csv` (`code` sütunu C ve D). Biçim DEC-87 ile aynı; DEC-104 converter'ı ve DEC-102 koşucusu kodu bu sütundan alabilir.
+- Katılımcı listesi Code A/B ile aynı dosyada: `src/dataset/code_participants.csv` (`code` sütunu C ve D). Biçim DEC-87 ile aynı; DEC-104 converter'ı ve DEC-102 koşucusu kodu bu sütundan alabilir.
 
 ## Yöntem
 

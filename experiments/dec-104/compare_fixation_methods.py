@@ -20,63 +20,20 @@ from pathlib import Path
 import numpy as np
 
 EXPERIMENTS = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(EXPERIMENTS / "dec-68")]
+sys.path[:0] = [
+    str(Path(__file__).resolve().parent),
+    str(EXPERIMENTS.parent / "src/sta"),
+    str(EXPERIMENTS.parent / "src/dataset"),
+]
 
 import extract_fixations
 from compare import edit_distance
+from peitek import average_eyes, idt_fixations, pixels_to_degrees
 
-SCREEN_CM = (55.0, 32.5)  # Peitek et al. (2022) screen, as set by the dataset authors
-DISTANCE_CM = 65.0
-MIN_DURATION_MS = 100.0  # same as DEC-84
 THRESHOLDS_DEG = (4.0, 3.0, 2.5, 2.0, 1.5, 1.0)
 PANEL_THRESHOLD_DEG = 3.0  # DEC-84 default; drawn next to I2MC
 SAMPLE_STEP_MS = 4.0  # 250 Hz tracker
 NUMBERED_FIXATIONS = 25
-
-
-def pixels_to_degrees(points: np.ndarray) -> np.ndarray:
-    """Screen pixels (x, y) to yaw and pitch in degrees, measured from the screen centre."""
-    centre_x = extract_fixations.SCREEN_WIDTH / 2
-    centre_y = extract_fixations.SCREEN_HEIGHT / 2
-    centimetres_x = (points[:, 0] - centre_x) * SCREEN_CM[0] / extract_fixations.SCREEN_WIDTH
-    centimetres_y = (points[:, 1] - centre_y) * SCREEN_CM[1] / extract_fixations.SCREEN_HEIGHT
-    yaw = np.degrees(np.arctan(centimetres_x / DISTANCE_CM))
-    pitch = np.degrees(np.arctan(centimetres_y / DISTANCE_CM))
-    return np.stack([yaw, pitch], axis=1)
-
-
-def average_eyes(window: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
-    """Mean of the two eyes (or the one valid eye) per sample; samples with no valid eye are dropped.
-
-    Returns:
-        Sample times in ms and screen positions in pixels.
-    """
-    missing = extract_fixations.I2MC_OPTIONS["missingx"]
-    left = np.stack([window["L_X"], window["L_Y"]], axis=1)
-    right = np.stack([window["R_X"], window["R_Y"]], axis=1)
-    left_ok = window["L_X"] > missing
-    right_ok = window["R_X"] > missing
-    one_eye = np.where(left_ok[:, None], left, right)
-    points = np.where((left_ok & right_ok)[:, None], (left + right) / 2, one_eye)
-    valid = left_ok | right_ok
-    return window["time"][valid], points[valid]
-
-
-def idt_fixations(window: dict[str, np.ndarray], dispersion_deg: float, size: tuple[int, int]) -> list[dict]:
-    """Fixations of DEC-84's I-DT on the same window, in the format of extract_fixations."""
-    # DEC-84 imports the DEC-39 helpers, so its folders are only added when this runs
-    sys.path[:0] = [str(EXPERIMENTS / "dec-84"), str(EXPERIMENTS / "dec-39")]
-    import fixations as dec84
-
-    times, points = average_eyes(window)
-    spans = dec84.idt(times, pixels_to_degrees(points), dispersion_deg, MIN_DURATION_MS)
-    found = []
-    for first, last in spans:
-        centre = points[first : last + 1].mean(axis=0)
-        x, y = extract_fixations.to_image(centre[0], centre[1], *size)
-        aoi = extract_fixations.aoi_letter(x, y, *size)
-        found.append({"start_ms": times[first], "duration_ms": times[last] - times[first], "x": x, "y": y, "aoi": aoi})
-    return found
 
 
 def merge_repeats(sequence: str) -> str:

@@ -186,8 +186,8 @@ Kayıt tekrarında kamera pozlama, tarayıcı, ağ, canlı görüşme yükü ve 
 
 ```sh
 # From the repository root, using the existing DEC-45 environment on Apple Silicon.
-experiments/dec-45/.venv/bin/python experiments/dec-115/stream.py experiments/dec-39/rec/*webm
-experiments/dec-45/.venv/bin/python experiments/dec-115/evaluate.py --method mesh experiments/dec-39/rec/*webm
+src/analysis/.venv/bin/python experiments/dec-115/stream.py experiments/dec-39/rec/*webm
+src/analysis/.venv/bin/python experiments/dec-115/evaluate.py --method mesh experiments/dec-39/rec/*webm
 # Add --blink to evaluate.py for the eyelid filter. Original comparison needs legacy gaze and head CSVs.
 ```
 
@@ -373,7 +373,7 @@ python experiments/dec-115/offline.py experiments/dec-115/rec/*-mesh-*.csv exper
 
 30 Hz sentetik örnekte 6° sapıp geri dönen dört karelik bakışta merkezli 5 kare E→F→E dizisini korudu. Merkezli 9 kare yalnız E verdi.
 
-Son kaydın 26,16 ms/kare ortalamasıyla tahmini oran 0,785. [DEC-87 süreleri](../experiments/dec-87/code_participants.csv) A için 37 kişide medyan 63 s, B için 36 kişide 25,15 s. 30 Hz varsayımıyla tekil analiz yaklaşık 49,4 ve 19,7 s sürer. Kalibrasyon videosu 30–60 s ise ek 23,5–47,1 s. Bu doğrusal tahmin model açılışı, aktarım, kuyruk, disk çıktısı, fixation, STA ve container yükünü içermez.
+Son kaydın 26,16 ms/kare ortalamasıyla tahmini oran 0,785. [DEC-87 süreleri](../src/dataset/code_participants.csv) A için 37 kişide medyan 63 s, B için 36 kişide 25,15 s. 30 Hz varsayımıyla tekil analiz yaklaşık 49,4 ve 19,7 s sürer. Kalibrasyon videosu 30–60 s ise ek 23,5–47,1 s. Bu doğrusal tahmin model açılışı, aktarım, kuyruk, disk çıktısı, fixation, STA ve container yükünü içermez.
 
 ### Sınırlamalar
 

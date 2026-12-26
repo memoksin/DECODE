@@ -19,7 +19,7 @@
         "mailpit:down": "docker-compose -f docker-compose-mailpit.yml down",
         "rtcstats:up": "docker compose -f docker-compose-rtcstats.yml up -d --build",
         "rtcstats:down": "docker compose -f docker-compose-rtcstats.yml down",
-        "docker:build": "docker build --tag mirotalk/sfu:latest .",
+        "docker:build": "docker build --build-context decode-web=../../src/web --build-context decode-server=../../src/server --tag mirotalk/sfu:latest .",
         "docker:rmi": "docker image prune -f",
         "docker:push": "docker push mirotalk/sfu:latest",
         "docker:pull": "docker pull mirotalk/sfu:latest",

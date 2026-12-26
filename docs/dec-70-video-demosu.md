@@ -27,7 +27,7 @@ Durum: akış bağlandı ve sentetik kamerayla baştan sona geçti (22 Aralık 2
 - Kalibrasyonda yüz bulunan kare 60'tan az.
 - Dizi, iki referans yolun kısasından kısa (26 Aralık Code A JSON’unda 43 harf).
 
-**Karşılaştırma (26 Aralık 2026).** Bağımsız demo ve MiroTalk analizi Code A için aynı `experiments/dec-68/trending_paths.json` dosyasını ve `predict.py` fonksiyonunu kullanır. STA girdisinde her fixation ayrı kalır. Bireysel karşılaştırma dizisinde ardışık tekrarlar tek harfe iner. Aynı dizi için iki skor aynı olmalı. Oturum formatları ve güvenilirlik kuralları farklıdır.
+**Karşılaştırma (26 Aralık 2026).** Bağımsız demo ve MiroTalk analizi Code A için aynı `src/sta/trending_paths.json` dosyasını ve `predict.py` fonksiyonunu kullanır. STA girdisinde her fixation ayrı kalır. Bireysel karşılaştırma dizisinde ardışık tekrarlar tek harfe iner. Aynı dizi için iki skor aynı olmalı. Oturum formatları ve güvenilirlik kuralları farklıdır.
 
 `--reference fixations.csv` yalnız özel denemeler içindir. Code A yollarını verilen veriden W4A uyarlamasıyla yeniden üretir. Görsel dışını atar. Farklı girdi farklı yol verebilir. Bu seçenek kayıtlı JSON'u değiştirmez.
 
@@ -41,7 +41,7 @@ JWT_SECRET=$(openssl rand -hex 32) RECORDING_ENABLED=true STATS_ENABLED=false HO
 Chrome'da `https://localhost:3010/decode/dec-70/session.html`. Seçenekler: `?read=SANİYE` (en uzun okuma, varsayılan 60), `?room=`, `?name=`. Sonra repo kökünde:
 
 ```
-uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm
+uv run --project src/analysis --python 3.12 python experiments/dec-70/analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm
 ```
 
 ### Sunucusuz kayıt (ekip için)

@@ -9,8 +9,8 @@ Each step is the existing one: gaze and fixations DEC-84, screen mapping DEC-39,
 trending paths and string matching DEC-68, report page DEC-85. This file only connects them.
 Output next to the video: X-gaze.csv, X-fixations.csv, X-result.json, X-report.html.
 
-Run with the DEC-45 env (models + weights, see experiments/dec-45/README.md):
-  uv run --project ../dec-45 --python 3.12 python analyze_session.py rec/X.webm
+Run from src/analysis with the L2CS weights (see src/README.md):
+  uv run --python 3.12 python analyze_session.py rec/X.webm
 """
 
 import argparse
@@ -21,16 +21,16 @@ from pathlib import Path
 
 import numpy as np
 
-EXPERIMENTS = Path(__file__).resolve().parent.parent
-for folder in ("dec-39", "dec-84", "dec-66", "dec-68"):
-    sys.path.insert(0, str(EXPERIMENTS / folder))
+HERE = Path(__file__).resolve().parent
+STA = HERE.parent / "sta"
+sys.path.insert(0, str(STA))
 
-import fixations as dec84
-from analyze import fit, px_to_deg
+import idt
+from calibration import fit, px_to_deg
+from code_grid import image_cell
 from predict import predict
-from to_aoi import image_cell
 
-REPORT_PAGE = EXPERIMENTS / "dec-85" / "report.html"
+REPORT_PAGE = HERE / "report.html"
 REPORT_DATA_TAG = '<script type="application/json" id="embedded-results">'
 CELL_NAMES = "ABCDEFGHI"
 DISCARD_MS = 500  # the eyes still travel to a new dot; same value as the DEC-39 pilot
@@ -39,8 +39,8 @@ CALIBRATION_LIMIT_DEG = 2.0  # placeholder: the team has not decided it yet (DEC
 
 # Snippets of the code screen: size in the dataset's own pixels, and the trending paths of that code.
 SNIPPETS = {
-    "LengthOfLast": {"size": (747, 435), "paths": EXPERIMENTS / "dec-68" / "trending_paths.json"},
-    "InsertSort": {"size": (615, 385), "paths": EXPERIMENTS / "dec-68" / "trending_paths_code_b.json"},
+    "LengthOfLast": {"size": (747, 435), "paths": STA / "trending_paths.json"},
+    "InsertSort": {"size": (615, 385), "paths": STA / "trending_paths_code_b.json"},
 }
 
 
@@ -243,7 +243,7 @@ def analyse(rows, recording, screen_inch, distance_cm):
 
     reading_rows = [row for row in rows if start_ms <= float(row["t_ms"]) <= end_ms]
     with_face = sum(row["yaw"] not in ("", None) for row in reading_rows)
-    found = dec84.fixations(reading_rows, to_screen=to_percent)
+    found = idt.fixations(reading_rows, to_screen=to_percent)
     snippet = layout_at(events, start_ms)[1]
     sequence = cells_of(found, events, SNIPPETS[snippet]["size"])
 
@@ -418,14 +418,14 @@ def main():
 
     gaze_csv = video.with_name(video.stem + "-gaze.csv")
     if args.reuse:
-        rows, info = dec84.read_gaze_csv(gaze_csv), {}
+        rows, info = idt.read_gaze_csv(gaze_csv), {}
     else:
-        rows, info = dec84.gaze_of(video, keep=is_needed, step=args.step)
-        dec84.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
+        rows, info = idt.gaze_of(video, keep=is_needed, step=args.step)
+        idt.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
     result, found = analyse(rows, recording, args.screen_inch, args.distance_cm)
     result.update(info)
     columns = ["start_ms", "dur_ms", "yaw", "pitch", "n", "x_pct", "y_pct", "cell"]
-    dec84.write_csv(video.with_name(video.stem + "-fixations.csv"), found, columns)
+    idt.write_csv(video.with_name(video.stem + "-fixations.csv"), found, columns)
     text = json.dumps(result, indent=2)
     video.with_name(video.stem + "-result.json").write_text(text + "\n", encoding="utf-8")
     report = report_html(report_data(result, recording))

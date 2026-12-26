@@ -5,7 +5,7 @@ require('should');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DecodeSessions } = require('../app/src/Decode');
+const { DecodeSessions } = require('../../../src/server/Decode');
 
 describe('test-Decode', () => {
     const interviewer = { id: 'interviewer', peer_name: 'Ada' };

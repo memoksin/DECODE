@@ -5,7 +5,8 @@ Rules for every agent and person working in this repo. Hook details: `.claude/ho
 ## Repo layout
 
 - `app/mirotalk/`: MiroTalk SFU 2.8.68 (`363cbe2`), git subtree, AGPL-3.0, pinned (no `subtree pull`). Do not read or search it unless the task needs it
-- `experiments/dec-XX/`: code and raw output of one Linear issue; recordings and weights in `rec/`, `models/` stay local (git-ignored)
+- `src/`: active DECODE code. See `src/README.md` for the demo and paths.
+- `experiments/dec-XX/`: trials and raw output of one Linear issue; recordings and weights in `rec/`, `models/` stay local (git-ignored)
 - `docs/dec-XX-<topic>.md`: findings, one file per issue
 - `docs/srs/`, `docs/sdd/`: course report drafts; `docs/toplantilar/`: meeting notes; `docs/proposal/`: project proposal
 - `tools/check.py`: every repo check; `.claude/hooks/`: team hooks (time tracking, messaging, session check)

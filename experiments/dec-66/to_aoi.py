@@ -17,6 +17,9 @@ import csv
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/analysis"))
+from code_grid import image_cell
+
 STA_COLUMNS = 25  # STA-DS needs at least 25 columns (docs/dec-63-sta-araci.md)
 PARTICIPANT_COLUMN, DURATION_COLUMN, AOI_COLUMN = 0, 5, 6
 
@@ -38,24 +41,6 @@ def cell_of(x_pct, y_pct, panel, rows=3, cols=3):
     col = min(int((x_pct - left) / (right - left) * cols), cols - 1)
     row = min(int((y_pct - top) / (bottom - top) * rows), rows - 1)
     return row * cols + col
-
-
-def image_band(position, start, end, size):
-    """Match DEC-104 rounded third-pixel boundaries in screen coordinates."""
-    for band in (1, 2):
-        boundary = start + (end - start) * round(band * size / 3) / size
-        if position < boundary:
-            return band - 1
-    return 2
-
-
-def image_cell(x_pct, y_pct, panel, image_size):
-    """Use the displayed code rectangle and the original image size to match DEC-104."""
-    left, top, right, bottom = panel
-    if not (left <= x_pct < right and top <= y_pct < bottom):
-        return None
-    width, height = image_size
-    return 3 * image_band(y_pct, top, bottom, height) + image_band(x_pct, left, right, width)
 
 
 def aoi_sequence(fixations, panel, image_size=None):

@@ -18,7 +18,7 @@ Kayıt: 25 Aralık 2026, İrem + agent.
 ## Yöntem
 
 - `results.py`, `synthetic_sessions.json` verisini DEC-68 `classify` ile sınıflandırıp `results.json` yazar; `report.html` yalnız gösterir.
-- Yerel sunucular: `.claude/launch.json` içinde `dec-85-report` (port 8085, `/report.html`) ve `dec-116-screens` (port 8116, `/interviewer-end.html`).
+- Önizleme için önce kökten `python experiments/dec-85/results.py` çalıştırın. Betik güncel şablonu örnek verinin yanına kopyalar. Yerel sunucular: `.claude/launch.json` içinde `dec-85-report` (port 8085, `/report.html`) ve `dec-116-screens` (port 8116, `/interviewer-end.html`).
 - PDF, sunucu açıkken Chrome ile alınır:
 
 ```
@@ -38,7 +38,7 @@ chrome --headless=new --no-pdf-header-footer --virtual-time-budget=5000 --print-
 
 ## Sınırlamalar
 
-- Rapordaki bütün veriler sentetik. Trending path'ler de örnek; `experiments/dec-68/trending_paths.json` içindeki gerçek veriden kurulanlar değil.
+- Rapordaki bütün veriler sentetik. Trending path'ler de örnek; `src/sta/trending_paths.json` içindeki gerçek veriden kurulanlar değil.
 - E-posta gönderimi, otomatik PDF üretimi ve analizin kendiliğinden başlaması yok.
 - Interviewer sayfası Developer'ın oturumuna bağlı değil; elle açılıyor.
 - "A few hours" makineye ve kayıt süresine bağlı: 30 dakikalık kayıt Apple M4 Max CPU'da 3,5 saat (`docs/final/conclusion.md`). Başka makinede farklı olur.

@@ -41,7 +41,7 @@ Uses the DEC-45 environment and weights (set them up first as in `experiments/de
 
 ```
 cd experiments/dec-39
-uv run --project ../dec-45 --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
+uv run --project ../../src/analysis --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
 ```
 
 Writes `rec/pilot-X-features.csv` + `rec/pilot-X-info.json` (cache; `--reuse` re-evaluates without the models)
@@ -63,7 +63,7 @@ End-to-end run, 19 Nov 2026 (İrem's HP ProBook 450 G10, i7-1355U, CPU only), on
 - Inside the Claude desktop app, `AppData` writes are redirected, which breaks `uv`'s Python install.
   Fix: put uv's Python and cache in the home folder before `uv sync`:
   `$env:UV_PYTHON_INSTALL_DIR="$HOME\.uv\python"; $env:UV_CACHE_DIR="$HOME\.uv\cache"`. A normal terminal does not need this.
-- Then `cd experiments/dec-45; uv sync --python 3.12` (~1–2 GB download) and the two weights into `experiments/dec-45/models/`:
+- Then `uv sync --project src/analysis --python 3.12` (~1–2 GB download) and the two weights into `experiments/dec-45/models/`:
   - https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
   - https://huggingface.co/py-feat/l2cs/resolve/main/l2cs_gaze360_resnet50.safetensors
 - Versions: torch 2.5.1+cpu, mediapipe 0.10.21, opencv 4.11.0, Python 3.12.16, ffmpeg 9.0.2.

@@ -4,7 +4,7 @@
   batch_fixations.py --test                          self-check (numpy only)
 
 Reads rec/ParticipantNN/ (experiment_data.csv + the PsychoPy *.log) for every Developer who read the
-snippet (experiments/dec-87/code_participants.csv). Per Developer:
+snippet (src/dataset/code_participants.csv). Per Developer:
   1. psychopy_log.py finds the seconds the snippet was on screen;
   2. I-DT (DEC-84 code, 3 deg, 100 ms, no smoothing) finds the fixations in that window;
   3. each fixation gets the centre of its samples as position on the snippet image.
@@ -12,8 +12,8 @@ Writes <out>/fixations.csv (input of convert.py) and <out>/qc.csv (one row per D
 Developers whose folder or files are missing are listed and skipped, so the script can be rerun
 while the recordings are still being downloaded.
 
-Next step, merging repeated AOIs while converting:
-  convert.py <out>/fixations.csv --size "Code A=747x435" --merge --out <out>/sta
+Next step, keeping one row per fixation:
+  python src/sta/convert.py <out>/fixations.csv --size "Code A=747x435" --out <out>/sta
 """
 
 import argparse
@@ -26,11 +26,11 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import compare_fixation_methods as methods
-import extract_fixations
+import peitek
 import psychopy_log
 
-DEFAULT_PARTICIPANTS = HERE.parent / "dec-87" / "code_participants.csv"
+DEFAULT_PARTICIPANTS = HERE / "code_participants.csv"
+DEFAULT_REC = HERE.parents[1] / "experiments/dec-104/rec"
 DISPERSION_DEG = 3.0  # DEC-84 default, kept for the Tobii data (see docs/dec-104-converter.md)
 MIN_INSIDE_IMAGE = 0.95  # share of valid samples on the snippet image (the team's rule)
 MIN_VALID_SAMPLES = 0.80  # chosen by the agent, not from the literature; Participant01 had 0.984
@@ -73,10 +73,10 @@ def developer_id(number: int) -> str:
 def sample_quality(window: dict[str, np.ndarray], size: tuple[int, int]) -> dict:
     """Share of samples with a valid eye, and share of those inside the snippet image."""
     total = len(window["time"])
-    _, points = methods.average_eyes(window)
+    _, points = peitek.average_eyes(window)
     inside = 0
     for x, y in points:
-        image_x, image_y = extract_fixations.to_image(x, y, *size)
+        image_x, image_y = peitek.to_image(x, y, *size)
         if 0 <= image_x < size[0] and 0 <= image_y < size[1]:
             inside += 1
     return {
@@ -140,8 +140,8 @@ def process(folder: Path, snippet: str, person: dict, code_name: str) -> tuple[l
     except psychopy_log.LogError as problem:
         row["status"] = f"no window: {problem}"
         return [], row
-    gaze = extract_fixations.read_window(gaze_path, window.start_s, window.end_s)
-    fixations = methods.idt_fixations(gaze, DISPERSION_DEG, window.size)
+    gaze = peitek.read_window(gaze_path, window.start_s, window.end_s)
+    fixations = peitek.idt_fixations(gaze, DISPERSION_DEG, window.size)
     length = window.end_s - window.start_s
     row.update(
         window_start_s=f"{window.start_s:.2f}",
@@ -200,7 +200,7 @@ def run(args: argparse.Namespace) -> int:
 
 def self_test() -> int:
     """Check the quality numbers, the flags and the file layout on made-up data (SYNTHETIC)."""
-    missing = extract_fixations.I2MC_OPTIONS["missingx"]
+    missing = peitek.MISSING_X
     # snippet 300x200 centred on the 1920x1080 screen: x 810..1110, y 440..640
     window = {
         "time": np.array([0.0, 4.0, 8.0, 12.0]),
@@ -249,11 +249,11 @@ def self_test() -> int:
 def main() -> int:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--rec", type=Path, default=HERE / "rec", help="folder with ParticipantNN subfolders")
+    parser.add_argument("--rec", type=Path, default=DEFAULT_REC, help="folder with ParticipantNN subfolders")
     parser.add_argument(
         "--out",
         type=Path,
-        default=HERE / "rec" / "out",
+        default=DEFAULT_REC / "out",
         help="folder for fixations.csv and qc.csv (rec/ is git-ignored)",
     )
     parser.add_argument("--participants", type=Path, default=DEFAULT_PARTICIPANTS, help="DEC-87 code_participants.csv")

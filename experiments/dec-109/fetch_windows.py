@@ -7,7 +7,7 @@ Reads the public Peitek et al. (2022) dataset (OSF 4hjbd) with HTTP range reques
 reader it writes rec/ParticipantNN/<PsychoPy log> and rec/ParticipantNN/experiment_data.csv. The second
 file holds the first sample, the samples around the snippet and the end of the recording. DEC-104's
 batch_fixations.py needs nothing else, so it finds the same window as in the full file. Next step:
-  python experiments/dec-104/batch_fixations.py --rec rec --out rec/out
+  python src/dataset/batch_fixations.py --rec rec --out rec/out
 """
 
 import argparse
@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "dec-104"))
+sys.path.insert(0, str(HERE.parents[1] / "src/dataset"))
 
 import batch_fixations as batch
 import psychopy_log

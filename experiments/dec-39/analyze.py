@@ -9,7 +9,7 @@ Each model's output is mapped to screen pixels with a regression fitted on the
 
 The JSON written by pilot.html must sit next to the webm with the same stem.
 Models and weights come from experiments/dec-45 (see its README); run with its env:
-  uv run --project ../dec-45 --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
+  uv run --project ../../src/analysis --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
 """
 
 import argparse
@@ -25,7 +25,12 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 DEC45 = HERE.parent / "dec-45"
-RIDGE = 1e-3  # on standardised features
+# appended, not inserted: experiment modules with the same name (dec-84/fixations.py) must keep priority
+sys.path.append(str(HERE.parents[1] / "src" / "analysis"))
+from calibration import RIDGE, design, fit, px_to_deg, rays_from_eye
+
+__all__ = ["RIDGE", "design", "fit", "px_to_deg", "rays_from_eye"]  # still importable from here
+
 MODELS = ("mediapipe", "l2cs")
 # Features per model, used by fit(). First two get a cross term.
 FEATS = {
@@ -48,54 +53,6 @@ NO_BLINK_SPEC = ("eval, no blink", "eval", None, True)
 
 
 # ---------- maths (numpy only) ----------
-
-
-def design(features):
-    """Build the design matrix: bias, linear, squared and one cross term of the first two.
-
-    Args:
-        features: array (n, k), already standardised.
-    """
-    n_features = features.shape[1]
-    columns = [np.ones(len(features))]
-    columns += [features[:, j] for j in range(n_features)]
-    columns += [features[:, j] ** 2 for j in range(n_features)]
-    columns.append(features[:, 0] * features[:, 1])
-    return np.column_stack(columns)
-
-
-def fit(features, screen_points, lam=RIDGE):
-    """Fit a ridge regression from features to screen pixels.
-
-    Returns a function that maps new features (n, k) to predicted pixels (n, 2).
-    """
-    mean = features.mean(0)
-    spread = features.std(0)
-    spread[spread == 0] = 1  # constant feature: avoid dividing by zero
-    matrix = design((features - mean) / spread)
-    gram = matrix.T @ matrix + lam * len(matrix) * np.eye(matrix.shape[1])
-    weights = np.linalg.solve(gram, matrix.T @ screen_points)
-
-    def predict(new_features):
-        """Predict screen pixels for new features."""
-        return design((new_features - mean) / spread) @ weights
-
-    return predict
-
-
-def rays_from_eye(points, px_per_cm, dist_cm, center):
-    """Turn screen pixels into 3D rays from an eye that sits on the screen-centre normal."""
-    offset_cm = (points - center) / px_per_cm
-    return np.column_stack([offset_cm, np.full(len(offset_cm), dist_cm)])
-
-
-def px_to_deg(pred, target, px_per_cm, dist_cm, center):
-    """Angle in degrees between eye->target and eye->pred."""
-    pred_rays = rays_from_eye(pred, px_per_cm, dist_cm, center)
-    target_rays = rays_from_eye(target, px_per_cm, dist_cm, center)
-    dots = (pred_rays * target_rays).sum(1)
-    cosine = dots / np.linalg.norm(pred_rays, axis=1) / np.linalg.norm(target_rays, axis=1)
-    return np.degrees(np.arccos(np.clip(cosine, -1, 1)))
 
 
 def stats(errors):

@@ -39,6 +39,11 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY --chown=node:node app ./app
 COPY --chown=node:node public ./public
 
+# npm run docker:build supplies only the two DECODE source folders.
+COPY --from=decode-web --chown=node:node / ./web
+COPY --from=decode-server --chown=node:node / ./server
+RUN mkdir -p /app && ln -s /src /app/mirotalk
+
 # Copy config template → config
 COPY --chown=node:node app/src/config.template.js app/src/config.js
 

@@ -16,7 +16,7 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kural
 | B | üst satıra | novice | 88 | 0,37 | 44,89 / 21,59 / 54,55 |
 
 
-Kayıtlı yollar (görsel dışı atılmış; `experiments/dec-68/trending_paths.json` ve `trending_paths_code_b.json`):
+Kayıtlı yollar (görsel dışı atılmış; `src/sta/trending_paths.json` ve `trending_paths_code_b.json`):
 
 - A, experienced: `ABACBABABCABCABDABDBACBEAEABABCBDEDEDBDBCADEAGAEDCFEDEADBECDAEAEBEGAEDBEBDGBDBDABABDBCBEAHFAEGEAEADBDEBE`
 - A, novice: `ABABACBACBABABABECADEBEDADEDCDBDBEDEBGDADGE`
@@ -30,10 +30,10 @@ Kayıtlı yollar (görsel dışı atılmış; `experiments/dec-68/trending_paths
 
 ## Yöntem
 
-W4A 2020 STA kodunun Python 3 uyarlaması (`experiments/dec-63/sta_w4a.py`). Girdi birleştirilmemiş; tolerans 0,01–1,00 arasında, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (`experiments/dec-102/tolerance_sweep.py`). Ayrıntı `docs/dec-102-leave-one-out.md`.
+W4A 2020 STA kodunun Python 3 uyarlaması (`src/sta/sta_w4a.py`). Girdi birleştirilmemiş; tolerans 0,01–1,00 arasında, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (`src/sta/tolerance_sweep.py`). Ayrıntı `docs/dec-102-leave-one-out.md`.
 
 ```
-python experiments/dec-68/predict.py --save <tsv klasörü>
+python src/sta/predict.py --save <tsv klasörü>
 ```
 
 ## Ölçümler

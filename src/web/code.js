@@ -13,7 +13,7 @@ import { element } from './dom.js';
 import { enterFullscreen } from './fullscreen.js';
 
 // Snippets chosen in DEC-87 (docs/dec-87-kod-secimi.md); sizes are the dataset's own pixels.
-// app/src/Decode.js checks the same letters, experiments/dec-70/analyze_session.py uses the same names.
+// src/server/Decode.js checks the same letters, src/analysis/analyze_session.py uses the same names.
 const SNIPPETS = {
     A: { name: 'LengthOfLast', file: 'code/LengthOfLast.png', width: 747, height: 435 },
     B: { name: 'InsertSort', file: 'code/InsertSort.png', width: 615, height: 385 },

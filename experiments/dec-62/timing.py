@@ -4,7 +4,7 @@ gaze: L2CS-Net (RetinaFace face detector + ResNet50 gaze model) per frame, on CP
 sta:  STA-DS trending path on random AOI sequences, plus the per-Developer similarity step.
 
 Usage:
-    uv run --project experiments/dec-45 python experiments/dec-62/timing.py gaze VIDEO --device mps
+    uv run --project src/analysis python experiments/dec-62/timing.py gaze VIDEO --device mps
     python3 experiments/dec-62/timing.py sta STA_DS_SCRIPT
     python3 experiments/dec-62/timing.py --test
 """

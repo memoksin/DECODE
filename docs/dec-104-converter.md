@@ -4,7 +4,7 @@ Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerç
 
 ## Sonuç
 
-- `experiments/dec-104/convert.py` fixation tablosunu, her kod × grup (`novice` / `experienced`) için bir STA-DS girdi dosyasına çevirir: `<kod>_<grup>.tsv`.
+- `src/sta/convert.py` fixation tablosunu, her kod × grup (`novice` / `experienced`) için bir STA-DS girdi dosyasına çevirir: `<kod>_<grup>.tsv`.
 - Biçim DEC-63'te STA-DS kaynak kodundan çıkarılan biçimdir (`docs/dec-63-sta-araci.md`): ilk satır başlık, 25 sekmeyle ayrılmış sütun; sütun 0 = Developer, 5 = süre (ms), 6 = AOI numarası (A=0 … I=8); diğer sütunlar 0; sonda boş satır yok.
 - Toplantı notundaki `[A, 188], [C, ...]` gösterimi bu dosyadaki satır sırasının mantıksal halidir: her satır bir fixation, aynı Developer'ın satırları zaman sırasında.
 - AOI: (x, y) noktası 3×3 grid hücresine çevrilir; hücre sınırları DEC-64'teki `grid.py` ile aynı.
@@ -23,8 +23,8 @@ Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerç
 Çalıştırma (yalnızca Python stdlib):
 
 ```
-python experiments/dec-104/convert.py fixations.csv --size "Code A=800x600" --out experiments/dec-104/out
-python experiments/dec-104/convert.py --test
+python src/sta/convert.py fixations.csv --size "Code A=800x600" --out experiments/dec-104/out
+python src/sta/convert.py --test
 ```
 
 ## Ölçümler
@@ -199,17 +199,17 @@ Komutlar (`--merge` **kullanılmaz**; STA birleştirmeyi kendisi yapar):
 1. Hat:
 
 ```
-python experiments/dec-104/batch_fixations.py
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out experiments/dec-104/rec/out/sta
+python src/dataset/batch_fixations.py
+python src/sta/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out experiments/dec-104/rec/out/sta
 ```
 
 2. `experiments/dec-104/rec/out/qc.csv` içindeki `flags` dolu satırlara bak, işaretlenenleri çalıştırmadan önce karara bağla (dışarıda bırakılacaksa `fixations.csv`'den çıkarıp 1'in ikinci komutunu yeniden çalıştır).
-3. DEC-67 ve DEC-68, trending path'leri kur: `python experiments/dec-68/predict.py --save experiments/dec-104/rec/out/sta`
-4. Tek dizi sınıflandırma: `python experiments/dec-68/predict.py <dizi>`
+3. DEC-67 ve DEC-68, trending path'leri kur: `python src/sta/predict.py --save experiments/dec-104/rec/out/sta`
+4. Tek dizi sınıflandırma: `python src/sta/predict.py <dizi>`
 5. DEC-102, leave-one-out doğruluk:
 
 ```
-python experiments/dec-102/tolerance_sweep.py experiments/dec-104/rec/out/sta Code_A --out experiments/dec-104/rec/out/w4a
+python src/sta/tolerance_sweep.py experiments/dec-104/rec/out/sta Code_A --out experiments/dec-104/rec/out/w4a
 ```
 
 6. Sonuçlar `docs/dec-67-trending-path.md`, `dec-68-string-matching.md`, `dec-102-leave-one-out.md` içine yazılır (ölçümler, tarih, donanım) ve üçünün üstündeki "yalnız sentetik veri" uyarısı kaldırılır; gerçek çalıştırmada kaç Developer'ın işlendiği ve kaçının QC'de işaretlendiği açıkça yazılır.

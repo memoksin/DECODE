@@ -16,10 +16,10 @@ DECODE artık MiroTalk görüşmesinin içinde çalışıyor. Interviewer görü
 
 | Parça | Bugünkü yeri | MiroTalk içindeki yeri |
 |---|---|---|
-| Consent, Calibration, Code, bitiş ekranı (DEC-116) | `experiments/dec-116/` ayrı sayfa | `app/mirotalk/public/decode/`: görüşme sayfasının üstünde açılan katman |
+| Consent, Calibration, Code, bitiş ekranı (DEC-116) | `experiments/dec-116/` ayrı sayfa | `src/web/`: görüşme sayfasının üstünde açılan katman |
 | Kod seçimi (DEC-87) | URL seçeneği `?code=A` | Interviewer panelindeki liste |
-| Kayıt yükleme (DEC-82) | MiroTalk `/recSync` | Aynı uç; yükleme iznini yeni `app/src/Decode.js` verir |
-| Bakış, fiksasyon (DEC-84), 3×3 AOI (DEC-66), sınıflandırma (DEC-68) | Ayrı komutlar | Yerinde kalır; `experiments/dec-70/analyze_session.py` sırayla çalıştırır |
+| Kayıt yükleme (DEC-82) | MiroTalk `/recSync` | Aynı uç; yükleme iznini yeni `src/server/Decode.js` verir |
+| Bakış, fiksasyon (DEC-84), 3×3 AOI (DEC-66), sınıflandırma (DEC-68) | Ayrı komutlar | `src/analysis/analyze_session.py` sırayla çalıştırır |
 | Rapor (DEC-85) | Sentetik veriyle elle PDF | Her oturum için kendiliğinden rapor, e-posta ayarlıysa gönderim |
 | Interviewer bitiş ekranı (DEC-85) | Elle açılan sayfa | Interviewer panelindeki durum |
 
@@ -42,20 +42,20 @@ DECODE artık MiroTalk görüşmesinin içinde çalışıyor. Interviewer görü
 
 ## Yöntem
 
-- `app/mirotalk/public/decode/`: ekranlar. Görüşme sayfasının üstünde ayrı bir katman (shadow DOM); MiroTalk'ın stilleriyle karışmaz. Kendi kamera akışını açar, görüşmenin görüntüsüne dokunmaz.
-- `app/mirotalk/app/src/Decode.js`: oturum kuralları, analiz sırası (aynı anda tek analiz), PDF, e-posta, silme.
-- `experiments/dec-70/analyze_session.py`: video + olay listesi → `X-gaze.csv`, `X-fixations.csv`, `X-result.json`, `X-report.html`.
+- `src/web/`: ekranlar. Görüşme sayfasının üstünde ayrı bir katman (shadow DOM); MiroTalk'ın stilleriyle karışmaz. Kendi kamera akışını açar, görüşmenin görüntüsüne dokunmaz.
+- `src/server/Decode.js`: oturum kuralları, analiz sırası (aynı anda tek analiz), PDF, e-posta, silme.
+- `src/analysis/analyze_session.py`: video + olay listesi → `X-gaze.csv`, `X-fixations.csv`, `X-result.json`, `X-report.html`.
 - MiroTalk'ın kendi dosyalarından yalnız `Server.js` ve `Room.html` değişti; her ek `DECODE` yorumuyla işaretli.
 
 ### Çalıştırma
 
-`app/mirotalk` içinde bir kez `npm ci`, sonra `app/src/config.template.js` dosyası `config.js` adıyla kopyalanır. Analiz için DEC-45 ortamı ve model ağırlıkları gerekir. Sunucu `RECORDING_ENABLED=true` ile başlatılır.
+`app/mirotalk` içinde bir kez `npm ci`, sonra `app/src/config.template.js` dosyası `config.js` adıyla kopyalanır. Analiz için `src/analysis` ortamı ve model ağırlıkları gerekir. Sunucu `RECORDING_ENABLED=true` ile başlatılır.
 
 | Ortam değişkeni | Anlamı |
 |---|---|
 | `RECORDING_ENABLED=true` | Zorunlu; kapalıysa oturum başlatılamaz |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD`, `EMAIL_FROM` | Raporun gideceği posta sunucusu; yoksa rapor sunucuda kalır |
-| `DECODE_PYTHON` | Analizin Python'u; varsayılan `experiments/dec-45/.venv` |
+| `DECODE_PYTHON` | Analizin Python'u; varsayılan `src/analysis/.venv`, yoksa mevcut `experiments/dec-45/.venv` |
 | `DECODE_CHROME` | PDF için Chrome veya Edge; bulunamazsa HTML gönderilir |
 | `DECODE_ANALYSIS=false` | Yalnız kayıt; analiz sonra komut satırından |
 

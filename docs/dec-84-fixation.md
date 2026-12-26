@@ -25,7 +25,7 @@ Durum: kod hazır, gerçek kayıtta çalıştı (5 Aralık 2026, Mehmet + agent)
 
 ```
 cd experiments/dec-84
-uv run --project ../dec-45 --python 3.12 python fixations.py rec/kayit.webm [--calib rec/pilot-X.webm] [--step 2]
+uv run --project ../../src/analysis --python 3.12 python fixations.py rec/kayit.webm [--calib rec/pilot-X.webm] [--step 2]
 ```
 
 ## Ölçümler
@@ -46,8 +46,8 @@ Kayıt `pilot-2026-12-05T16-26-22` (yerel, git'e girmez). Kişi: Mehmet, gözlü
 
 ```
 cd experiments/dec-84
-uv run --project ../dec-45 --python 3.12 python fixations.py ../dec-39/rec/pilot-X.webm
-uv run --project ../dec-45 --python 3.12 python accuracy.py ../dec-39/rec/pilot-X.webm --diag-in 16.2
+uv run --project ../../src/analysis --python 3.12 python fixations.py ../dec-39/rec/pilot-X.webm
+uv run --project ../../src/analysis --python 3.12 python accuracy.py ../dec-39/rec/pilot-X.webm --diag-in 16.2
 ```
 
 | Noktalar | Gösterim | Fixation olan | Medyan hata x (% genişlik) | Medyan hata y (% yükseklik) | Medyan hata (°) | Doğru 3×3 hücre | Doğru hücrede geçen süre (medyan) |

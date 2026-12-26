@@ -9,7 +9,7 @@
     session.js           Developer: order of the screens
     consent.js, calibration.js, code.js, recording.js, fullscreen.js    one part of the session each
 
-  The server side is app/src/Decode.js. MiroTalk's own files only load these files and pass events on.
+  The server side is src/server/Decode.js. MiroTalk's own files only load these files and pass events on.
 */
 import { setUpInterviewer, showInterviewerButton } from './interviewer.js';
 import { setUpDeveloper } from './session.js';
