@@ -16,7 +16,7 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kural
 | B | üst satıra | novice | 88 | 0,37 | 44,89 / 21,59 / 54,55 |
 
 
-Kayıtlı yollar (görsel dışı atılmış; `src/sta/trending_paths.json` ve `trending_paths_code_b.json`):
+Kayıtlı yollar (görsel dışı atılmış; `src/sta/trending_paths_code_a.json` ve `trending_paths_code_b.json`):
 
 - A, experienced: `ABACBABABCABCABDABDBACBEAEABABCBDEDEDBDBCADEAGAEDCFEDEADBECDAEAEBEGAEDBEBDGBDBDABABDBCBEAHFAEGEAEADBDEBE`
 - A, novice: `ABABACBACBABABABECADEBEDADEDCDBDBEDEBGDADGE`
