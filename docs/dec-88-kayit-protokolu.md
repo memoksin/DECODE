@@ -118,12 +118,12 @@ Kayıt günü: 22 Aralık 2026 (Mehmet'in isteği, DEC-70). Herkes kendi bilgisa
 
 | Kişi | Kayıt | Mehmet'e gönderildi | Dosya kontrolü | Kayıt onayı (yazılı) | Süresiz saklama onayı |
 |---|---|---|---|---|---|
-| Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Yok | Yok |
+| Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Evet, 26 Aralık | Evet, 26 Aralık |
 | İrem | 23 Aralık (DEC-70 yorumu) | not recorded | not recorded | Yok | Yok |
 | Burcu | not recorded | not recorded | not recorded | Yok | Yok |
 | Mehmet | not recorded | – | not recorded | Yok | Yok |
 
-Durum 26 Aralık 2026: hiç kimse yazılı onay vermedi. Sude'nin kararı: demoda yüzler görünmeyecek; süresiz saklama için henüz karar vermedi. Sude kayıttan önce yalnız şunu kabul etti: neyin kaydedildiği ve videonun Mehmet'e gideceği, "yalnız bu araştırma için" saklanacağı. Süresiz saklama ona o zaman söylenmedi.
+Durum 26 Aralık 2026: Sude, kendi videosunun kaydını ve süresiz saklanmasını agent'ına yazılı olarak kabul etti ("kabul ediyorum"). Yüzü ve adı gösterilmeyecek; istediğinde silinir. Diğer üç kişinin yazılı onayı yok. Sude kayıttan önce yalnız şunu kabul etti: neyin kaydedildiği ve videonun Mehmet'e gideceği, "yalnız bu araştırma için" saklanacağı. Süresiz saklama ona sonradan soruldu.
 
 ### Kayıt sayfasındaki onay ekranı ile fark
 
