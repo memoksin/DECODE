@@ -84,7 +84,7 @@ function turnSettings({ address, secret, folder }) {
 }
 
 /**
- * Starts a Tailscale of its own for DECODE and waits until it is signed in. It needs no administrator rights,
+ * Starts a Tailscale of its own for DECODE, waits until it is signed in and opens the tunnel. It needs no administrator rights,
  * changes no network settings, and leaves another Tailscale on this computer alone.
  *
  * @returns {Promise<{daemon: object, ask: string[], name: string}>} The process, the options that every
@@ -111,12 +111,21 @@ async function startTailscale(folder) {
         const signIn = spawn('tailscale', [...ask, 'up', `--hostname=${TAILSCALE_NAME}`], { stdio: 'inherit' });
         const [exitCode] = await once(signIn, 'exit');
         if (exitCode !== 0) throw new SetupError('Tailscale is not signed in.');
+        openTunnel(ask);
         const status = JSON.parse(execFileSync('tailscale', [...ask, 'status', '--json'], { encoding: 'utf8' }));
         return { daemon, ask, name: status.Self.DNSName.replace(/\.$/, '') };
     } catch (error) {
         daemon.kill();
         throw error;
     }
+}
+
+/** Makes both ports public. One after the other: Tailscale refuses two changes at the same time. */
+function openTunnel(ask) {
+    const funnel = (...args) => execFileSync('tailscale', [...ask, 'funnel', ...args], { stdio: 'inherit' });
+    funnel('reset');
+    funnel('--bg', `--https=${PUBLIC_WEB_PORT}`, `http://127.0.0.1:${WEB_PORT}`);
+    funnel('--bg', `--tls-terminated-tcp=${PUBLIC_TURN_PORT}`, `tcp://127.0.0.1:${TURN_PORT}`);
 }
 
 /** Environment of MiroTalk. Meetings that were not opened with the button are refused. */
@@ -185,19 +194,12 @@ async function main(args) {
     const settingsFile = path.join(folder, 'turnserver.conf');
     fs.writeFileSync(settingsFile, turnSettings({ address, secret: turnSecret, folder }), { mode: 0o600 });
 
-    const funnel = (...target) => ({
-        name: 'Tailscale Funnel',
-        command: 'tailscale',
-        args: [...ask, 'funnel', ...target],
-    });
     const publicUrl = `https://${name}`;
     const turnUrl = `turns:${name}:${PUBLIC_TURN_PORT}?transport=tcp`;
     run(
         [
             startServer(serverSettings({ address, team, publicUrl, turnSecret, turnUrl })),
             { name: 'coturn', command: 'turnserver', args: ['-c', settingsFile], options: { stdio: 'ignore' } },
-            funnel(`--https=${PUBLIC_WEB_PORT}`, `http://127.0.0.1:${WEB_PORT}`),
-            funnel(`--tls-terminated-tcp=${PUBLIC_TURN_PORT}`, `tcp://127.0.0.1:${TURN_PORT}`),
         ],
         () => fs.rmSync(folder, { recursive: true, force: true }),
         [daemon]
