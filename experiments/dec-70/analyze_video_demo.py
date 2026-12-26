@@ -4,21 +4,21 @@
   analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm --reuse   use the gaze CSV of an earlier run
   analyze_video_demo.py --test                                    self-check (numpy only, SYNTHETIC gaze)
 
-Needs no server: only the video, the JSON written by web/session.html next to it, and the reference
-fixations. Run from the repo root with the DEC-45 environment:
+Needs no server: only the video, the JSON written by web/session.html next to it, and the saved Code A
+paths (DEC-68). Run from the repo root with the DEC-45 environment:
   uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_video_demo.py <video>
 
 Steps: gaze per frame (DEC-84, L2CS-Net) -> calibration on the 9 points -> error on the check points ->
 fixations while the code was shown -> 3x3 cells (DEC-66) -> similarity (DEC-68) to the two trending paths
-of the reference readers (DEC-109). The result is "unreliable" when the measured gaze error is above half
+of the reference readers (DEC-68). The result is "unreliable" when the measured gaze error is above half
 a grid cell (DEC-101) or the reading is too short to compare. It is not a validated classification: see DISCLAIMER.
 """
 
 import argparse
 import json
 import sys
+import tempfile
 import time
-from itertools import groupby
 from pathlib import Path
 
 import numpy as np
@@ -27,19 +27,17 @@ EXPERIMENTS = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(EXPERIMENTS / folder) for folder in ("dec-66", "dec-68", "dec-84", "dec-109")]
 
 import accuracy
-import compare
-import fast_sta
 import fixations as dec84
 import permutation
+import predict
 import to_aoi
 
-REFERENCE = EXPERIMENTS / "dec-109" / "rec" / "out" / "fixations.csv"  # local only, see docs/dec-109-robustness.md
-CODE_NAME = "LengthOfLast"  # Code A, the only snippet with reference readers
+CODE_NAME = "LengthOfLast"  # This standalone page shows Code A.
 REFERENCE_VARIANT = "drop"  # fixations outside the code are dropped, as to_aoi.py does for the session
 CHECK_PHASES = {1: "before_reading", 2: "after_reading"}  # event round -> name in the result
 DISCLAIMER = (
     "Research prototype. The similarities describe one reading and do not classify the Developer: on the reference "
-    "data the method is not better than chance and its answers change with small time shifts (DEC-109)."
+    "data the method is not consistently better than chance (DEC-102)."
 )
 
 
@@ -89,19 +87,26 @@ def cell_letters(fixations, panel, image_size):
     letters = []
     for fixation in fixations:
         cell = to_aoi.image_cell(fixation["x_pct"], fixation["y_pct"], panel, image_size)
-        letters.append(None if cell is None else fast_sta.LETTERS[cell])
+        letters.append(None if cell is None else predict.AOI_LETTERS[cell])
     return letters
 
 
-def reference_paths(fixations_path):
-    """Trending path of each group, built from all reference readers of Code A."""
+def reference_paths(fixations_path=None):
+    """Use the application's Code A paths unless an explicit reference CSV is supplied."""
+    if fixations_path is None:
+        saved = json.loads(predict.PATHS_FILE.read_text(encoding="utf-8"))
+        if saved["code"] != "Code_A" or saved["grid"] != "3x3":
+            raise ValueError("Expected Code_A reference paths on a 3x3 grid")
+        return saved["paths"]
+
     fixations = permutation.convert.read_fixations(fixations_path)
     groups = permutation.load_groups(fixations, permutation.VARIANTS[REFERENCE_VARIANT])
     paths = {}
     for group, members in groups.items():
-        readers = [permutation.visits_of(rows) for rows in members.values()]
-        numbered = [fast_sta.number_visits(visits) for visits in readers]
-        paths[group] = fast_sta.best_path(numbered, [fast_sta.sequence_of(visits) for visits in readers])
+        if not members:
+            raise ValueError(f"Code A has no usable {group} fixations")
+        readers = predict.Group({name: predict.fixations_of(rows) for name, rows in members.items()})
+        paths[group] = readers.selected_path(None)[0]
     return paths
 
 
@@ -165,22 +170,22 @@ def analyse(rows, session, paths):
     ]
     result["reading"]["fixations"] = len(found)
     result["reading"]["fixations_outside_code"] = letters.count(None)
-    # The reference sequences have repeated cells merged, so the session's sequence must have too.
-    result["sequence"] = "".join(letter for letter, _ in groupby(letter for letter in letters if letter))
+    # Collapse only the comparison string, not the fixation records.
+    result["sequence"] = predict.merge_repeats("".join(letter for letter in letters if letter))
     if not result["sequence"]:
         result["reasons"].append("reading: no fixation on the code")
         return result
 
-    closer_to, novice, experienced = compare.classify(result["sequence"], paths["novice"], paths["experienced"])
-    result["similarity_pct"] = {"novice": round(novice, 1), "experienced": round(experienced, 1)}
+    prediction = predict.predict(result["sequence"], {"code": "Code_A", "paths": paths})
+    result["similarity_pct"] = prediction["similarity_percent"]
     shortest_path = min(len(path) for path in paths.values())
     if len(result["sequence"]) < shortest_path:
-        # Edit distance favours the path of closer length: cut to 10 visits, all 36 reference readers look "novice".
+        # Edit distance can favour the shorter reference for a very short reading.
         result["reasons"].append(
             f"reading: {len(result['sequence'])} cell visits, fewer than the shorter trending path ({shortest_path})"
         )
     if not result["reasons"]:
-        result.update(status="ok", closer_to=closer_to)
+        result.update(status="ok", closer_to=prediction["prediction"])
     return result
 
 
@@ -287,6 +292,21 @@ def self_test():
     # A, A again on another spot, E, outside the panel, I
     targets = [(0.2, 0.2), (0.3, 0.3), (0.5, 0.5), (0.02, 0.5), (0.8, 0.8)]
     rows, session = synthetic_session(targets)
+    saved = json.loads(predict.PATHS_FILE.read_text(encoding="utf-8"))
+    assert saved["code"] == "Code_A" and saved["grid"] == "3x3"
+    demo = analyse(rows, session, reference_paths())
+    assert demo["trending_paths"] == saved["paths"]
+    assert demo["similarity_pct"] == predict.predict("AAEI", saved)["similarity_percent"]
+    assert demo["closer_to"] is None and demo["status"] == "unreliable"
+    with tempfile.TemporaryDirectory() as folder:
+        csv_path = Path(folder) / "fixations.csv"
+        csv_path.write_text(
+            "developer,code,group,x,y,duration_ms\n"
+            "N1,Code A,novice,20,20,100\nN1,Code A,novice,20,20,200\nN1,Code A,novice,350,20,120\n"
+            "E1,Code A,experienced,20,20,100\nE1,Code A,experienced,350,220,120\n",
+            encoding="utf-8",
+        )
+        assert reference_paths(csv_path) == {"novice": "AB", "experienced": "AE"}
     result = analyse(rows, session, paths)
     assert result["status"] == "ok" and result["reasons"] == [], result
     assert result["sequence"] == "AEI" and result["closer_to"] == "experienced", result
@@ -322,7 +342,7 @@ def main():
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", nargs="?", type=Path)
-    parser.add_argument("--reference", type=Path, default=REFERENCE, help="fixations.csv of the reference readers")
+    parser.add_argument("--reference", type=Path, help="rebuild W4A paths from a Code A fixations.csv")
     parser.add_argument("--reuse", action="store_true", help="use the gaze CSV of an earlier run")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
@@ -333,7 +353,7 @@ def main():
         parser.error("video path required")
     video = args.video.resolve()
     session = load_session(video)
-    if not args.reference.exists():
+    if args.reference is not None and not args.reference.is_file():
         sys.exit(f"missing {args.reference}: see docs/dec-109-robustness.md for how to build it")
     paths = reference_paths(args.reference)
 

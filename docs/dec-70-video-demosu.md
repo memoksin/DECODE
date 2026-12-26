@@ -5,11 +5,11 @@ Durum: akış bağlandı ve sentetik kamerayla baştan sona geçti (22 Aralık 2
 ## Sonuç
 
 - **Tek akış:** `experiments/dec-70/web/session.html`. Onay (DEC-90) → oda ve kayıt (MiroTalk, DEC-82) → 9 kalibrasyon noktası → 4 kontrol noktası → kod okuma (DEC-83) → 4 kontrol noktası → yükleme.
-- **Tek komutla analiz:** `experiments/dec-70/analyze_video_demo.py`. Yalnız video, yanındaki JSON ve referans fixation'lar gerekir; sunucu gerekmez.
+- **Tek komutla analiz:** `experiments/dec-70/analyze_video_demo.py`. Video, yanındaki oturum JSON'u ve repodaki Code A yolları yeterli. Sunucu gerekmez.
 - **Ortak kimlik:** oturum JSON'u videoyla aynı ada sahip (`Rec_….webm`, `Rec_….json`). MiroTalk oturum kimliğini (`session_id`) sunucu yazar.
 - **Kalibrasyon hatası artık ölçülüyor**, simüle değil. Kalibrasyona girmeyen 4 noktada, okumadan önce ve sonra.
-- **Kısa okuma sonucu yanıltıyor:** referans okuyucuların dizisi ilk 10 ziyarete kırpılınca 36 kişinin 36'sı "novice" çıkıyor, 19 experienced dahil. Neden dizi uzunluğu. Bu yüzden kısa dizi `unreliable` sayılıyor.
-- Sonuç bir sınıflandırma değildir. STA referans veride şanstan iyi değil ve kararsız ([DEC-109](dec-109-robustness.md)); JSON'da `disclaimer` alanı bunu yazar.
+- **Kısa okuma:** Dizi iki referans yolun kısasından da kısaysa demo sonucu `unreliable` sayar. Aşağıdaki kırpma deneyi eski yollarla yapıldı.
+- İki benzerlik skoru kişinin deneyimini kanıtlamaz. Güncel testlerde başarı tutarlı değil ([DEC-102](dec-102-leave-one-out.md)).
 
 ## Yöntem
 
@@ -25,9 +25,11 @@ Durum: akış bağlandı ve sentetik kamerayla baştan sona geçti (22 Aralık 2
 - Kontrol noktalarında medyan hata yarım hücreden büyük (x veya y; önce veya sonra). Dayanak DEC-101; ekran yüzdesi olduğu için mesafe ölçüsü gerekmez.
 - Noktaların yarısından çoğunda fixation yok.
 - Kalibrasyonda yüz bulunan kare 60'tan az.
-- Dizi, kısa olan trending path'ten kısa (şu an 41 harf).
+- Dizi, iki referans yolun kısasından kısa (26 Aralık Code A JSON’unda 43 harf).
 
-**Karşılaştırma.** Trending path'ler Code A'daki 36 referans okuyucudan, `drop` varyantıyla (görsel dışı fixation atılır). Art arda aynı hücre iki tarafta da birleştirilir.
+**Karşılaştırma (26 Aralık 2026).** Bağımsız demo ve MiroTalk analizi Code A için aynı `experiments/dec-68/trending_paths.json` dosyasını ve `predict.py` fonksiyonunu kullanır. STA girdisinde her fixation ayrı kalır. Bireysel karşılaştırma dizisinde ardışık tekrarlar tek harfe iner. Aynı dizi için iki skor aynı olmalı. Oturum formatları ve güvenilirlik kuralları farklıdır.
+
+`--reference fixations.csv` yalnız özel denemeler içindir. Code A yollarını verilen veriden W4A uyarlamasıyla yeniden üretir. Görsel dışını atar. Farklı girdi farklı yol verebilir. Bu seçenek kayıtlı JSON'u değiştirmez.
 
 Çalıştırma:
 
@@ -110,7 +112,7 @@ Yüz olmayan sunucu kaydında da çökmedi: `unreliable`, neden "a face was foun
 | 75 | 3 / 14 (2 kararsız) | 5 / 10 (2 kararsız) |
 | tümü | 2 / 14 (3 kararsız) | 5 / 10 (2 kararsız) |
 
-Yollar: experienced 51, novice 41 harf. Uzun dizilerde yön tersine dönüyor. Referans okuyucularda medyan ziyaret 89 (experienced) ve 75 (novice); kişi başına toplam fixation süresi medyan 51 sn (8–135).
+Bu eski deneyde yollar experienced 51, novice 41 harfti. Uzun dizilerde yön tersine dönüyor. Referans okuyucularda medyan ziyaret 89 (experienced) ve 75 (novice); kişi başına toplam fixation süresi medyan 51 sn (8–135).
 
 ## Sınırlamalar
 
