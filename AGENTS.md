@@ -120,3 +120,9 @@ Supervisors and paper reviewers read this code. A first-time reader must follow 
 - uyms27.itu.edu.tr; submit by 15 Jan 2027 (hour TBA); TR+EN title and abstract
 - Question: does STA separate novice/experienced on code reading with a 3×3 AOI grid?
 - Writing starts after the final report (30 Dec); course deadlines come first
+
+## Memo's preferences
+
+- Commit success criteria before scoring; never tune on new recordings; report and drop meaningless results.
+- Teammate messages list only errors and gaps, never work they have not started.
+- Write spoken English answers for Memo at B1 level or below.
