@@ -15,10 +15,14 @@
 | 7 · Compare | [predict](sta/predict.py) → [classify](sta/compare.py) | Collapse repeats for the comparison string. Calculate Levenshtein similarity to both paths. A tie gives an undecided result. |
 | 8 · Report | [HTML template](analysis/report.html) → [PDF and email](server/Decode.js) | Show the two similarities and the reliability warning. A similarity percentage does not measure classification accuracy. |
 
+## Invite with a link
+
+`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi. Open `http://localhost:3010/decode/open.html` on that computer, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
+
 ## Decisions and limits
 
 - Session analysis uses [gaze-nc](analysis/gaze_model.py) with ONNX Runtime on CPU. [DEC-115](../docs/dec-115-bas-pozisyonu.md) measured gaze agreement. This does not establish experience classification accuracy. The [standalone video demo](../docs/dec-70-video-demosu.md) still uses its experimental pipeline.
-- The saved paths use the Python 3 W4A adaptation. See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). The upper-edge rule is still under review. Results vary by snippet and rule.
+- The saved paths use the Python 3 W4A adaptation. See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). Fixations above or outside the code image are dropped for now (supervisor, December 2026); the rule will be discussed again. Results vary by snippet and rule.
 - The 2° reliability limit is provisional. Missing validation or a changed window can also flag a result. See [session evidence and limitations](../docs/dec-70-mirotalk-entegrasyon.md).
 
 ## Local setup
