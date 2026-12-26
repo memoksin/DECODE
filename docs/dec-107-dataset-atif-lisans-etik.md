@@ -44,7 +44,7 @@ Kayıt: 20 Aralık 2026, Sude (agent yardımıyla); 21 Aralık düzeltme: atıft
 - [x] Participants bölümü okundu (21 Aralık): onay/etik kurul cümlesi yok.
 - [ ] Makalenin geri kalanında (Threats to Validity, Acknowledgments) onay/etik kurul cümlesi var mı?
 - [x] Makale atfının tam konferans adı ve sayfa numaraları (Crossref, Mehmet, 22 Aralık): s. 120–131.
-- [ ] DEC-88: demo kayıtları için yazılı katılımcı onay metni (video, saklama süresi, silme).
+- [x] DEC-88: demo kayıtları için yazılı katılımcı onay metni (`docs/dec-88-kayit-protokolu.md`, 24 Aralık).
 - [ ] Türetilmiş dosyalar repoya girerse (DEC-104) yanına atıf + lisans notu (`README.md`) ekle.
 
 ## SRS için cümle
