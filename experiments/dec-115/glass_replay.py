@@ -28,9 +28,9 @@ ACCENT = "#79eee7"
 TARGET = "#ff7a3d"
 TARGET_SIZE = 64
 LABEL_MS = 1500
-MARGIN = 46
+MARGIN = 60
 # The flat middle of the glass circle ends here, as a share of its radius.
-FLAT = 0.62
+FLAT = 0.5
 
 
 def self_test():
@@ -56,7 +56,9 @@ def degrees(millimetres):
 
 def bend(relative_radius):
     """Return how strongly the glass pulls the picture inwards: zero in the middle, strong at the rim."""
-    return 0.5 * np.clip((relative_radius - FLAT) / (1 - FLAT), 0, 1) ** 1.8
+    slope = np.clip((relative_radius - FLAT) / (1 - FLAT), 0, 1)
+    # The edge has the profile of a quarter circle, so the bend rises steeply at the very rim.
+    return 0.62 * (1 - np.sqrt(1 - slope**2))
 
 
 @lru_cache(maxsize=32)
@@ -102,7 +104,7 @@ def background(median_deg):
     shade = Image.new("L", CANVAS, 70)
     draw = ImageDraw.Draw(shade)
     stage_box = (STAGE_LEFT, STAGE_TOP, STAGE_LEFT + STAGE_WIDTH, STAGE_TOP + STAGE_HEIGHT)
-    draw.rounded_rectangle(stage_box, 26, 120)
+    draw.rounded_rectangle(stage_box, 26, 34)
     image = Image.composite(Image.new("RGB", CANVAS, "#071328"), wall, shade)
 
     # The card is frosted: a blurred and darker copy of the wallpaper behind it.
@@ -114,6 +116,10 @@ def background(median_deg):
     draw = ImageDraw.Draw(image, "RGBA")
     draw.rounded_rectangle(CARD, 28, outline=(255, 255, 255, 80), width=2)
     draw.rounded_rectangle(stage_box, 26, outline=(255, 255, 255, 90), width=2)
+    # A fine pattern shows the viewer how the glass bends the picture.
+    for x in np.arange(STAGE_LEFT + 30, STAGE_LEFT + STAGE_WIDTH, 30).tolist():
+        for y in np.arange(STAGE_TOP + 30, STAGE_TOP + STAGE_HEIGHT, 30).tolist():
+            draw.circle((x, y), 2, (255, 255, 255, 48))
     for step in (1, 2):
         x, y = np.rint(stage([step * 100 / 3] * 2)).tolist()
         draw.line((x, STAGE_TOP, x, STAGE_TOP + STAGE_HEIGHT), (255, 255, 255, 75), 2)
@@ -145,10 +151,43 @@ def draw_card(image, draw, median_deg):
         text(draw, (left, 806 + 38 * row), fact, 22, SOFT)
 
 
-def glass_circle(frame, center, radius):
-    """Bend, tint and light the picture in place where the glass circle lies."""
+def refract(frame, center, radius, xs, ys):
+    """Look through the glass at every pixel, averaging four points per pixel for clean edges."""
     import cv2
 
+    total = np.zeros((*xs.shape, 3))
+    for shift_x, shift_y in ((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)):
+        dx, dy = xs + shift_x - center[0], ys + shift_y - center[1]
+        pull = bend(np.minimum(np.hypot(dx, dy) / radius, 1))
+        # Blue bends more than red, as in real glass. This splits the colors near the rim.
+        for channel, strength in enumerate((0.96, 1.0, 1.04)):
+            scale = 1 - pull * strength
+            map_x = (center[0] + dx * scale).astype(np.float32)
+            map_y = (center[1] + dy * scale).astype(np.float32)
+            total[:, :, channel] += cv2.remap(frame[:, :, channel], map_x, map_y, cv2.INTER_LINEAR)
+    return total / 4
+
+
+def light_glass(glass, dx, dy, radius):
+    """Add what makes clear glass visible: vivid colors, a bright rim, a top reflection and inner shade."""
+    distance = np.hypot(dx, dy)
+    depth = np.maximum(radius - distance, 0)
+    gray = glass.mean(axis=2, keepdims=True)
+    glass = np.clip(gray + (glass - gray) * 1.2, 0, 255)
+    glass += (255 - glass) * 0.07
+
+    # Light comes from the top left. The rim is bright there and at the opposite side, and dim between.
+    facing = -(dx + dy) / (np.sqrt(2) * np.maximum(distance, 1))
+    lit = np.clip(facing, 0, 1)
+    echo = np.clip(-facing, 0, 1)
+    glass *= 1 - (0.30 * echo * np.exp(-(((depth - 0.16 * radius) / (0.12 * radius)) ** 2)))[:, :, None]
+    sheen = 0.42 * lit**2 * np.exp(-depth / (0.20 * radius)) + 0.24 * echo**3 * np.exp(-depth / (0.10 * radius))
+    line = np.exp(-(((depth - 1.5) / 1.3) ** 2)) * (0.30 + 0.70 * np.maximum(lit, 0.8 * echo) ** 1.4)
+    return glass + (255 - glass) * np.clip(sheen + line, 0, 1)[:, :, None]
+
+
+def glass_circle(frame, center, radius):
+    """Lay a clear glass circle over the picture in place, with a soft shadow below it."""
     half = int(np.ceil(radius)) + MARGIN
     column, row = np.floor(center).astype(int)
     x0, y0 = max(column - half, 0), max(row - half, 0)
@@ -157,41 +196,16 @@ def glass_circle(frame, center, radius):
         return
     xs, ys = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
     dx, dy = xs - center[0], ys - center[1]
-    distance = np.hypot(dx, dy)
-    relative = distance / radius
-    inside = np.clip(radius - distance + 0.5, 0, 1)
-
-    # Blue bends more than red, as in real glass. This gives the thin colored edge.
-    channels = []
-    for channel, strength in enumerate((0.88, 1.0, 1.12)):
-        scale = 1 - bend(relative) * strength
-        map_x = (center[0] + dx * scale).astype(np.float32)
-        map_y = (center[1] + dy * scale).astype(np.float32)
-        plane = frame[:, :, channel]
-        channels.append(cv2.remap(plane, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
-    glass = np.dstack(channels).astype(float)
-
-    # An even, light tint fills the circle. The glow grows softly from the middle to the edge.
-    depth = np.maximum(radius - distance, 0)
-    tint = 0.10 + 0.50 * np.exp(-depth / (0.16 * radius))
-    glass += (np.array([150, 244, 240]) - glass) * tint[:, :, None]
-    # Light comes from the top left. The opposite side catches a weaker reflection.
-    facing = -(dx + dy) / (np.sqrt(2) * np.maximum(distance, 1))
-    light = np.clip(facing, 0, 1) ** 1.6 + 0.65 * np.clip(-facing, 0, 1) ** 2.2
-    edge = np.exp(-(((radius - distance - 2.0) / 2.0) ** 2)) * (0.6 + 0.4 * light)
-    glass += (255 - glass) * np.clip(edge, 0, 1)[:, :, None]
+    glass = light_glass(refract(frame, center, radius, xs, ys), dx, dy, radius)
 
     patch = frame[y0:y1, x0:x1].astype(float)
-    outside = np.maximum(distance - radius, 0)
-    shadow = 0.34 * np.exp(-((np.maximum(np.hypot(dx, dy - 9) - radius, 0) / 15) ** 2))
-    patch *= 1 - shadow[:, :, None]
-    glow = 0.65 * np.exp(-outside / 12)
-    patch += (np.array([121, 238, 231]) - patch) * glow[:, :, None]
-    mixed = glass * inside[:, :, None] + patch * (1 - inside[:, :, None])
-    frame[y0:y1, x0:x1] = np.clip(mixed, 0, 255).astype(np.uint8)
+    below = np.maximum(np.hypot(dx, dy - 0.14 * radius) - 0.96 * radius, 0)
+    patch *= 1 - 0.45 * np.exp(-((below / (0.26 * radius)) ** 2))[:, :, None]
+    inside = np.clip(radius - np.hypot(dx, dy) + 0.5, 0, 1)[:, :, None]
+    frame[y0:y1, x0:x1] = np.clip(glass * inside + patch * (1 - inside), 0, 255).astype(np.uint8)
 
 
-def draw_target_note(draw, position, age_ms):
+def draw_target_note(draw, position, age_ms, above):
     """Name a new target for a moment and send out one wave to catch the viewer's eye."""
     if age_ms > LABEL_MS:
         return
@@ -199,8 +213,7 @@ def draw_target_note(draw, position, age_ms):
     if age_ms < 500:
         share = age_ms / 500
         draw.circle((x, y), 32 + 60 * share, outline=(255, 122, 61, round(230 * (1 - share))), width=5)
-    below = y < STAGE_TOP + STAGE_HEIGHT * 0.75
-    label_y = y + 60 if below else y - 60
+    label_y = y - 60 if above else y + 60
     draw.rounded_rectangle((x - 66, label_y - 20, x + 66, label_y + 20), 20, (8, 19, 41, 225))
     text(draw, (x, label_y), "Look here", 23, WHITE, "Semibold", "mm")
 
@@ -241,6 +254,11 @@ def frames(trace):
         tracked = point is not None and np.isfinite(point).all()
 
         image = base.copy()
+        draw = ImageDraw.Draw(image, "RGBA")
+        # The name goes to the side away from the gaze, but never outside the stage.
+        above = spot[1] > STAGE_TOP + 90 and (not tracked or point[1] > target[1] or target[1] > 85)
+        draw_target_note(draw, spot, max(stamp - event["onset_ms"], 0), above)
+        image.paste(sprite, (spot[0] - TARGET_SIZE // 2, spot[1] - TARGET_SIZE // 2), sprite)
         value = "no face"
         if tracked:
             picture = np.array(image)
@@ -248,10 +266,7 @@ def frames(trace):
             image = Image.fromarray(picture)
             offset = np.linalg.norm(kkscore.to_mm(point, size) - kkscore.to_mm(target, size))
             value = f"{degrees(offset):.1f}°"
-        # The target stays on top, because the glass would move it in the picture.
-        image.paste(sprite, (spot[0] - TARGET_SIZE // 2, spot[1] - TARGET_SIZE // 2), sprite)
         draw = ImageDraw.Draw(image, "RGBA")
-        draw_target_note(draw, spot, max(stamp - event["onset_ms"], 0))
         text(draw, (CARD[0] + 32, 482), value, 72, WHITE, "Bold")
         yield image
 
