@@ -93,8 +93,8 @@ def label(draw, x, y, value, size=20, color=WHITE, bold=False, anchor="lm"):
     draw.text((x, y), value, font=font(size, bold), fill=color, anchor=anchor)
 
 
-@lru_cache(maxsize=1)
-def halo():
+@lru_cache(maxsize=4)
+def halo(size=96):
     """Build a transparent cyan sight with a luminous rim, ticks and a precise center."""
     from PIL import Image, ImageDraw
 
@@ -108,7 +108,7 @@ def halo():
     for angle in range(0, 360, 90):
         draw.arc((40, 40, 344, 344), angle - 12, angle + 12, "#0082ad", 8)
     draw.circle((192, 192), 17, "#007dac", "white", 5)
-    return image.resize((96, 96), Image.Resampling.LANCZOS)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def canvas(title, subtitle, size):
