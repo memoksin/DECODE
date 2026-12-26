@@ -11,13 +11,13 @@
 | 3 · Saved paths | [A · LengthOfLast](sta/trending_paths_code_a.json) · [B · InsertSort](sta/trending_paths_code_b.json) | These JSON files are the reference models. No STA training runs during an interview. |
 | 4 · Meeting | [Room entry](web/decode.js) → [Interviewer](web/interviewer.js) · [Developer](web/session.js) | [Consent](web/consent.js), [calibration](web/calibration.js), [code](web/code.js), final check and [recording](web/recording.js). |
 | 5 · Server | [DecodeSessions](server/Decode.js) → [analyse](analysis/analyze_session.py) | When the video is ready, save the event timeline and queue analysis if enabled. |
-| 6 · Webcam | [L2CS](analysis/gaze.py) → [calibration](analysis/calibration.py) → [I-DT](analysis/idt.py) → [AOIs](analysis/code_grid.py) | Map gaze to page coordinates, check error before and after reading, then use the panel bounds at each fixation. |
+| 6 · Webcam | [gaze-nc](analysis/gaze_nc.py) → [calibration](analysis/calibration.py) → [I-DT](analysis/idt.py) → [AOIs](analysis/code_grid.py) | Calibrate the model with nine targets, convert millimetres to visual angles for I-DT and map each fixation back to the code panel. |
 | 7 · Compare | [predict](sta/predict.py) → [classify](sta/compare.py) | Collapse repeats for the comparison string. Calculate Levenshtein similarity to both paths. A tie gives an undecided result. |
 | 8 · Report | [HTML template](analysis/report.html) → [PDF and email](server/Decode.js) | Show the two similarities and the reliability warning. A similarity percentage does not measure classification accuracy. |
 
 ## Decisions and limits
 
-- The current runtime uses L2CS. The [gaze-nc experiments](../docs/dec-115-bas-pozisyonu.md) and [standalone video demo](../docs/dec-70-video-demosu.md) are separate. The standalone page has its own recording format and reliability rules.
+- Session analysis uses [gaze-nc](analysis/gaze_model.py) with ONNX Runtime on CPU. [DEC-115](../docs/dec-115-bas-pozisyonu.md) measured gaze agreement. This does not establish experience classification accuracy. The [standalone video demo](../docs/dec-70-video-demosu.md) still uses its experimental pipeline.
 - The saved paths use the Python 3 W4A adaptation. See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). The upper-edge rule is still under review. Results vary by snippet and rule.
 - The 2° reliability limit is provisional. Missing validation or a changed window can also flag a result. See [session evidence and limitations](../docs/dec-70-mirotalk-entegrasyon.md).
 
@@ -32,7 +32,16 @@ uv run --no-project --python 3.12 --with numpy==1.26.4 python src/analysis/analy
 
 The first command scores a short example. The second tests synthetic gaze. Neither measures real-world accuracy.
 
-For a recording, install the environment with `uv sync --locked --project src/analysis --python 3.12`. Put `l2cs_gaze360_resnet50.safetensors` from [py-feat/l2cs](https://huggingface.co/py-feat/l2cs) in `src/analysis/models/`. Existing installations can still use the weights in `experiments/dec-45/models/` and the server falls back to its old Python environment if needed. `DECODE_PYTHON` overrides the interpreter.
+The active Python checks live in [tests](../tests/). Existing `--test` commands and `python tools/check.py` run them without loading model weights.
+
+### Session analysis
+
+1. Run `uv sync --locked --project src/analysis --python 3.12`. The server uses that virtual environment unless `DECODE_PYTHON` overrides it.
+2. Place the [gaze-nc weights](https://huggingface.co/kkrausse/gaze-nc) in `src/analysis/models/gaze-nc/` (model.json, kv.fp32.onnx, xattn.fp32.onnx and xattn.fp32.onnx.data). Keep the [model licence](https://huggingface.co/kkrausse/gaze-nc/blob/main/LICENSE.md) with the files. The model card specifies non-commercial use only.
+3. Put MediaPipe Face Landmarker at `src/analysis/models/face_landmarker.task`. Existing DEC-115 installations can reuse both assets in `experiments/dec-115/models/kkrausse/`. Weights stay outside Git.
+4. Run `uv run --locked --project src/analysis python src/analysis/analyze_session.py rec/X.webm` with the matching X.json. Set `--screen-inch` and `--distance-cm` for the device when known. Defaults are 15.6 inches and 60 cm. Screen dimensions are in CSS pixels. The calibration uses the nearest detected face to each usable dot midpoint and requires six usable dots out of nine. Validation is separate.
+
+The new cache ends in `-gaze-nc.csv`. The yaw and pitch columns represent visual angles from the page centre. Use `--reuse` only with the original recording and events. Old L2CS caches are ignored. Historical scripts that need L2CS can use `uv run --project src/analysis --extra legacy ...`.
 
 Use the [MiroTalk setup](../docs/dec-70-mirotalk-entegrasyon.md). Keep the full checkout. MiroTalk stays in [app/mirotalk](../app/mirotalk/), serves only [web](web/) at `/decode` for the integrated UI and loads [the controller](server/Decode.js). The recording and matching event JSON stay together in the ignored `app/mirotalk/app/rec/` directory. After moving from the old layout, restart the local server before the next session. Leave existing local recordings, configuration and dependencies in place.
 

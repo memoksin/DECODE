@@ -5,13 +5,15 @@ from analyze_session import analyse, dot_windows, report_data, report_html
 
 
 def synthetic_recording():
-    """A session with known gaze: angles are a linear function of the place on a 1000 x 500 page."""
+    """A session with known gaze: visual angles map to known points on a 1000 x 500 page."""
     events = [{"t_ms": 0.0, "type": "window_size", "width": 1000, "height": 500}]
     rows = []
 
     def look_at(x_px, y_px, start_ms, duration_ms):
         for time_ms in np.arange(start_ms, start_ms + duration_ms, 1000 / 30):
-            rows.append({"t_ms": round(float(time_ms), 1), "yaw": (x_px - 500) / 25, "pitch": (250 - y_px) / 25})
+            scale = 15.6 * 25.4 / np.hypot(1000, 500)
+            yaw, pitch = np.degrees(np.arctan(np.array([x_px - 500, y_px - 250]) * scale / 600))
+            rows.append({"t_ms": round(float(time_ms), 1), "yaw": yaw, "pitch": pitch})
 
     def show_dots(places, start_ms, **label):
         for x_share, y_share in places:
