@@ -1,13 +1,14 @@
 """DEC-68: save the two trending paths to a file, then classify a new Developer with them.
 
-  predict.py --save <tsv folder> --sta <sta-ds-custom-participantbased.py>   run STA once, write the paths
+  predict.py --save <tsv folder>            run STA once, write the paths
   predict.py ABACBADEDB                     classify an AOI sequence, print JSON
   predict.py --tsv one_developer.tsv        classify every Developer in a STA-DS input file (DEC-66 output)
   predict.py --test                         self-check (stdlib only, no STA needed)
 
 The paths file (default: trending_paths.json next to this script) is what an application reads,
 so STA runs only when the dataset changes and not for every new Developer.
-The TSV folder holds the DEC-104 converter output: <code>_experienced.tsv and <code>_novice.tsv.
+The TSV folder holds the DEC-104 converter output made without --merge: <code>_experienced.tsv and
+<code>_novice.tsv. STA is the W4A code with a selected tolerance (dec-102/tolerance_sweep.py).
 """
 
 import argparse
@@ -21,7 +22,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "dec-102"))
 
 from compare import classify
-from leave_one_out import GROUPS, read_developers, sequence_of, sta_path_builder
+from leave_one_out import GROUPS, read_developers, sequence_of
+from tolerance_sweep import Group, fixations_of
 
 PATHS_FILE = HERE / "trending_paths.json"
 AOI_LETTERS = "ABCDEFGHI"
@@ -33,13 +35,14 @@ def merge_repeats(sequence: str) -> str:
     return "".join(letter for letter, _ in itertools.groupby(sequence))
 
 
-def save_paths(folder: Path, sta_script: Path, code: str, out: Path) -> dict:
+def save_paths(folder: Path, code: str, out: Path) -> dict:
     """Build both trending paths from all Developers of one code and write them to a JSON file."""
     paths = {}
     developer_counts = {}
     for group in GROUPS:
-        header, developers = read_developers(folder / f"{code}_{group}.tsv")
-        paths[group] = sta_path_builder(sta_script, header)(developers)
+        developers = read_developers(folder / f"{code}_{group}.tsv")[1]
+        readers = Group({name: fixations_of(rows) for name, rows in developers.items()})
+        paths[group] = readers.selected_path(None)[0]
         developer_counts[group] = len(developers)
     data = {"code": code, "grid": "3x3", "paths": paths, "developers": developer_counts, "source": SOURCE}
     out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -99,7 +102,6 @@ def main() -> int:
     parser.add_argument("sequence", nargs="?", help="AOI sequence of one new Developer")
     parser.add_argument("--tsv", type=Path, help="STA-DS input file with the new Developer(s)")
     parser.add_argument("--save", type=Path, metavar="FOLDER", help="build the paths from the converter files")
-    parser.add_argument("--sta", type=Path, help="path to sta-ds-custom-participantbased.py (with --save)")
     parser.add_argument("--code", default="Code_A", help="file name prefix of the code (with --save)")
     parser.add_argument("--paths", type=Path, default=PATHS_FILE, help="paths file to write or read")
     parser.add_argument("--test", action="store_true")
@@ -107,9 +109,7 @@ def main() -> int:
     if args.test:
         return self_test()
     if args.save:
-        if args.sta is None:
-            parser.error("--save needs --sta")
-        print(json.dumps(save_paths(args.save, args.sta, args.code, args.paths), indent=2))
+        print(json.dumps(save_paths(args.save, args.code, args.paths), indent=2))
         return 0
     if args.sequence is None and args.tsv is None:
         parser.error("give a sequence, --tsv or --save")

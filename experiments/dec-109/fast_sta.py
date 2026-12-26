@@ -145,7 +145,7 @@ def compare_with_reference(fixations_path: Path, sta_script: Path) -> None:
     fixations = convert.read_fixations(fixations_path)
     checked = 0
     for snap_top in permutation.VARIANTS.values():
-        for members in permutation.load_groups(fixations, snap_top).values():
+        for members in permutation.load_groups(fixations, snap_top, merge=True).values():
             for left_out in [None, *list(members)[::6]]:
                 rows = {name: lines for name, lines in members.items() if name != left_out}
                 header = convert.sta_lines([])[0]

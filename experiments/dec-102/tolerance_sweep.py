@@ -11,6 +11,7 @@ This rule comes from Eraslan's STA_withToleranceLevel.py; the W4A code itself do
 """
 
 import argparse
+import csv
 import json
 import sys
 from math import ceil
@@ -18,8 +19,9 @@ from pathlib import Path
 from statistics import median
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "dec-63"))
+sys.path[:0] = [str(HERE.parent / folder) for folder in ("dec-63", "dec-109")]
 
+import fast_sta
 import sta_w4a
 from leave_one_out import AOI_COLUMN, GROUPS, read_developers
 
@@ -47,6 +49,7 @@ class Group:
         self.numbered = {name: sta_w4a.number_fixations(rows) for name, rows in developers.items()}
         self.sequences = {name: sta_w4a.collapse(aoi for aoi, _ in rows) for name, rows in developers.items()}
         self.cache = {}
+        self.similarities = {}
 
     def path(self, percent: int, left_out: str | None) -> str:
         """Trending path at one tolerance level, without the left-out Developer."""
@@ -58,13 +61,20 @@ class Group:
             self.cache[key] = sta_w4a.trending_path(readers, needed)
         return self.cache[key]
 
+    def similarity_to(self, path: str, name: str) -> float:
+        """Similarity of a path to one Developer's sequence, computed once."""
+        if (path, name) not in self.similarities:
+            # the bit-parallel version of dec-109 gives the same value as sta_w4a.similarity, much faster
+            self.similarities[path, name] = fast_sta.similarity(path, self.sequences[name])
+        return self.similarities[path, name]
+
     def selected_path(self, left_out: str | None) -> tuple[str, int]:
         """The path closest to the training Developers, and its tolerance in percent."""
-        training = [self.sequences[name] for name in self.names if name != left_out]
+        training = [name for name in self.names if name != left_out]
         best_path, best_percent, best_median = "", 0, -1.0
         for percent in PERCENTS:
             path = self.path(percent, left_out)
-            middle = median(sta_w4a.similarity(path, sequence) for sequence in training)
+            middle = median(self.similarity_to(path, name) for name in training)
             if middle >= best_median:
                 best_path, best_percent, best_median = path, percent, middle
         return best_path, best_percent
@@ -159,6 +169,14 @@ def selected_result(groups: dict[str, Group]) -> dict:
     return summary
 
 
+def write_predictions(path: Path, code: str, predictions: list[dict]) -> None:
+    """One row per Developer, in the columns dec-109/significance.py reads."""
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["code", "method", "developer", "group", "predicted"])
+        writer.writeheader()
+        writer.writerows({"code": code, "method": "sta", **row} for row in predictions)
+
+
 def run(folder: Path, code: str, out: Path) -> None:
     """Write both results for one code and print the single one."""
     groups = {}
@@ -169,6 +187,7 @@ def run(folder: Path, code: str, out: Path) -> None:
     (out / f"{code}_tolerances.tsv").write_text("\n".join(tolerance_table(groups)) + "\n", encoding="utf-8")
     summary = selected_result(groups)
     (out / f"{code}_selected.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    write_predictions(out / f"{code}_predictions.csv", code, summary["predictions"])
     print(folder.name, code, {key: value for key, value in summary.items() if key != "predictions"})
 
 
