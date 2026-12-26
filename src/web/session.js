@@ -10,7 +10,7 @@ import { Calibration, CALIBRATION_HTML } from './calibration.js';
 import { CODE_HTML, CodeView } from './code.js';
 import {
     cameraErrorMessage,
-    CONSENT_HTML,
+    consentHtml,
     lockConsent,
     openCamera,
     setUpConsent,
@@ -34,14 +34,14 @@ const SCREENS = ['screen-consent', 'screen-calibration', 'screen-end'];
 let current = null; // the running session; one at a time
 
 class DeveloperSession {
-    constructor(socket, code) {
+    constructor(socket, code, teamRecording) {
         this.socket = socket;
         this.code = code;
         this.recording = null;
         this.calibration = null;
         this.codeView = null;
         this.ended = false;
-        this.view = addView(CONSENT_HTML + CALIBRATION_HTML + CODE_HTML + END_HTML);
+        this.view = addView(consentHtml(teamRecording) + CALIBRATION_HTML + CODE_HTML + END_HTML);
         this.view.classList.add('blocking');
         element('end-close').addEventListener('click', () => this.close());
         setUpConsent(
@@ -147,14 +147,16 @@ class DeveloperSession {
 
 /** Listens for what the Interviewer does, which the server passes on. */
 export function setUpDeveloper(socket) {
-    socket.on('decodeInvite', ({ code }) => {
+    socket.on('decodeInvite', ({ code, teamRecording }) => {
         current?.close();
-        current = new DeveloperSession(socket, code);
+        current = new DeveloperSession(socket, code, teamRecording);
     });
     socket.on('decodeEndReading', () => current?.finish()); // the server sends it only while the code is shown
-    socket.on('decodeStop', () => {
+    socket.on('decodeStop', ({ reason } = {}) => {
         current?.abort(
-            'The interviewer stopped the analysis. The recording is deleted. The interview goes on as normal.'
+            reason === 'interrupted'
+                ? 'The interviewer lost the connection. The recording has stopped and is deleted.'
+                : 'The interviewer stopped the analysis. The recording is deleted. The interview goes on as normal.'
         );
     });
     // The server ends the session of a lost connection, so the recording could not be finished.

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECODE · Open session</title>
+<!-- DECODE (DEC-86): the Interviewer opens a meeting here and sends its link. Works only on the server's computer. -->
+<link rel="stylesheet" href="open.css">
+</head>
+<body>
+<main>
+  <div class="eyebrow">DECODE</div>
+  <h1>Interview session</h1>
+  <p>Open a session and send the link to the Developer. They need only a browser and a webcam.</p>
+  <button class="primary" id="open" type="button">Open session</button>
+  <section id="opened" hidden>
+    <label for="link">Link for the Developer</label>
+    <div class="row"><input id="link" readonly><button id="copy" type="button">Copy</button></div>
+    <a class="primary" id="join">Join as Interviewer</a>
+    <p class="small">The session ends for everybody when you leave.</p>
+  </section>
+  <p id="message" role="status" hidden></p>
+</main>
+<script type="module" src="open.js"></script>
+</body>
+</html>

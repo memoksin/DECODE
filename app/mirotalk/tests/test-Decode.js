@@ -168,6 +168,19 @@ describe('test-Decode', () => {
         fs.existsSync(video()).should.equal(false);
     });
 
+    it('stops the recording on both sides when the Interviewer is gone, and only while one runs', () => {
+        sessions.interrupt(room);
+        sent.should.be.empty();
+        record();
+        sessions.interrupt(room);
+        sent.filter(({ event }) => event === 'decodeStop').should.deepEqual([
+            { id: 'developer', event: 'decodeStop', data: { reason: 'interrupted' } },
+        ]);
+        lastStage().should.equal('interrupted');
+        fs.existsSync(video()).should.equal(false);
+        sessions.isClosed('video.webm').should.equal(true);
+    });
+
     it('sends the next steps to an Interviewer who reloaded the page', () => {
         sessions.start(room, interviewer, request);
         room.getPeers().delete('interviewer');

@@ -4,6 +4,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { DecodeRooms } = require('../../../src/server/DecodeRooms'); // DECODE (DEC-86)
 const sinon = require('sinon');
 const jwt = require('jsonwebtoken');
 const { getJwtKeys } = require('../app/src/JwtSecret');
@@ -27,6 +28,7 @@ describe('Room creation authorization (Socket.IO createRoom)', () => {
         const socket = { id: 'anon', on: (event, handler) => (handlers[event] = handler) };
         const roomList = new Map([['existing', {}]]);
         const context = vm.createContext({
+            decodeRooms: new DecodeRooms({ stopRecording() {}, closeRoom() {} }), // DECODE (DEC-86)
             socket,
             jwt,
             jwtKeys,

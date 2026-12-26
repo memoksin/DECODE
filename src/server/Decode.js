@@ -8,6 +8,10 @@
   events is saved next to the video and the analysis runs (src/analysis/analyze_session.py). Then the
   report goes to the Interviewer and the video is deleted, as the consent text says.
 
+  A video never outlives that promise: at the latest 90 minutes after the recording ended it is deleted, also
+  after a failed or switched-off analysis. A marker file next to the video keeps this rule over a restart.
+  TEMPORARY: the "team recording" option (keeps the team's own test videos) must be removed before release.
+
   Server.js creates one DecodeSessions object and passes the socket events to it. Everything about a person
   (name, role, room) comes from the server's own data, never from the message.
 
@@ -39,6 +43,9 @@ const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
 const REPORTED_STAGES = { calibrating: 'calibrating', reading: 'reading', declined: 'declined', failed: 'interrupted' };
 const MAX_EVENTS = 20000; // a session has about 60; every window change adds two
 const LATE_UPLOAD_MS = 10000; // a part that was on its way when the session ended has arrived by then
+const RETENTION_MS = 90 * 60 * 1000; // the consent text promises this (src/web/consent.js)
+const DELETE_RETRY_MS = 60 * 1000;
+const MARKER_SUFFIX = '.retention.json'; // video.webm -> video.webm.retention.json
 const CHROME_PATHS = [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -54,11 +61,25 @@ function analysisPython() {
     return path.join(REPO, 'src/analysis/.venv', inside);
 }
 
-/** Runs the analysis. Resolves when the result and the report are next to the video. */
-function analyseVideo(videoPath) {
+/** Runs the analysis. Resolves when the result and the report are next to the video. The signal stops it. */
+function analyseVideo(videoPath, { signal } = {}) {
     const script = path.join(REPO, 'src/analysis/analyze_session.py');
     const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
-    return runProgram(analysisPython(), [script, videoPath], { env, maxBuffer: 1e8 });
+    return runProgram(analysisPython(), [script, videoPath], { env, maxBuffer: 1e8, signal });
+}
+
+/**
+ * Writes the retention marker of a video. Written aside and renamed: a crash must not leave half a marker,
+ * because a broken one is ignored.
+ *
+ * @param {string} videoPath
+ * @param {{finished: boolean, delete_at: ?number}} marker delete_at is in ms since 1970; null: no limit set.
+ */
+function writeMarker(videoPath, marker) {
+    const markerPath = videoPath + MARKER_SUFFIX;
+    fs.mkdirSync(path.dirname(markerPath), { recursive: true });
+    fs.writeFileSync(`${markerPath}.tmp`, JSON.stringify(marker));
+    fs.renameSync(`${markerPath}.tmp`, markerPath);
 }
 
 /** Prints the HTML report as a PDF. Returns the file to send: the PDF, or the HTML when there is no Chrome. */
@@ -107,14 +128,26 @@ class DecodeSessions {
      * @param {(room, peer) => boolean} options.isPresenter
      * @param {object} options.log
      * @param {object} [options.steps] Replaces analyse, print or email in tests.
+     * @param {boolean} [options.allowTeamRecording] Development only: a session may keep its video.
+     * @param {(room) => string} [options.shareUrl] Link of a meeting for the Developer; empty when it has none.
      */
-    constructor({ recDir, canRecord, issueUpload, isPresenter, log, steps = {} }) {
-        Object.assign(this, { recDir, canRecord, issueUpload, isPresenter, log });
+    constructor({
+        recDir,
+        canRecord,
+        issueUpload,
+        isPresenter,
+        log,
+        steps = {},
+        allowTeamRecording = false,
+        shareUrl = () => '',
+    }) {
+        Object.assign(this, { recDir, canRecord, issueUpload, isPresenter, log, allowTeamRecording, shareUrl });
         this.steps = { analyse: analyseVideo, print: printReport, email: emailReport, ...steps };
         this.canAnalyse = process.env.DECODE_ANALYSIS !== 'false';
         this.canEmail = this.canAnalyse && Boolean(process.env.EMAIL_HOST);
         this.sessions = new Map(); // room id -> latest session of the room
         this.closedFiles = new Set(); // videos that take no more parts
+        this.timers = new Map(); // video path -> the timer that will delete it
         this.queue = Promise.resolve(); // one analysis at a time: each one uses the whole CPU
     }
 
@@ -129,13 +162,24 @@ class DecodeSessions {
         const session = this.sessions.get(room.id);
         // The Interviewer's page was reloaded: it has a new id. Another presenter only looks.
         if (session && !room.getPeer(session.interviewerId)) session.interviewerId = peer.id;
-        const { canAnalyse, canEmail } = this;
-        return { developers, canAnalyse, canEmail, session: session ? this.describe(session) : null };
+        const { canAnalyse, canEmail, allowTeamRecording: canRecordTeam } = this;
+        return {
+            developers,
+            canAnalyse,
+            canEmail,
+            canRecordTeam,
+            shareUrl: this.shareUrl(room),
+            session: session ? this.describe(session) : null,
+        };
     }
 
     /** Invites a Developer. Nothing is recorded before they accept. */
-    start(room, peer, { developerId, code, email } = {}) {
+    start(room, peer, { developerId, code, email, teamRecording } = {}) {
         this.requirePresenter(room, peer);
+        const isTeamRecording = teamRecording === true;
+        if (isTeamRecording && !this.allowTeamRecording) {
+            throw new Error('Team recordings are only possible on a development server.');
+        }
         if (!this.canRecord) throw new Error('Recording is switched off on this server.');
         if (!CODES.includes(code)) throw new Error('Choose one of the two codes.');
         const developer = room.getPeer(developerId);
@@ -155,19 +199,33 @@ class DecodeSessions {
             emailed: false,
             fileName: null,
             stage: 'invited',
+            teamRecording: isTeamRecording,
+            analysed: false,
+            limit: new AbortController(), // aborted when the 90 minutes are over
         };
         this.sessions.set(room.id, session);
-        room.sendTo(developer.id, 'decodeInvite', { code });
+        const invite = isTeamRecording ? { code, teamRecording: true } : { code };
+        room.sendTo(developer.id, 'decodeInvite', invite);
         return this.describe(session);
     }
 
     /** Stops a running session and deletes its video. */
     stop(room, peer) {
         this.requirePresenter(room, peer);
+        this.cancel(room, 'stopped');
+    }
+
+    /** The Interviewer is gone (DecodeRooms.js): nothing more may be recorded. It does not start again by itself. */
+    interrupt(room) {
+        this.cancel(room, 'interrupted');
+    }
+
+    /** Ends a running session on both sides. */
+    cancel(room, stage) {
         const session = this.sessions.get(room.id);
         if (!RUNNING_STAGES.includes(session?.stage)) return;
-        room.sendTo(session.developerId, 'decodeStop', {});
-        this.discard(session, 'stopped');
+        room.sendTo(session.developerId, 'decodeStop', { reason: stage });
+        this.discard(session, stage);
     }
 
     /** Ends the reading. The Developer still looks at the last validation dots, then the analysis starts. */
@@ -186,6 +244,8 @@ class DecodeSessions {
         const session = this.sessionOf(room, peer);
         if (session.fileName) throw new Error('The recording has already started.');
         const upload = this.issueUpload(room, peer);
+        // Before the first part arrives: a server that crashes during the recording must find a trace.
+        writeMarker(path.resolve(this.recDir, upload.fileName), { finished: false, delete_at: null });
         session.fileName = upload.fileName;
         return upload;
     }
@@ -207,8 +267,17 @@ class DecodeSessions {
             throw new Error('The list of events is not valid.');
         }
         this.closedFiles.add(session.fileName);
-        const description = { ...recording, developer: session.developer, room: room.id, code: session.code };
+        const description = {
+            ...recording,
+            developer: session.developer,
+            room: room.id,
+            code: session.code,
+            team_recording: session.teamRecording || undefined, // left out of the JSON for a normal session
+        };
         fs.writeFileSync(videoPath.replace(/\.webm$/, '.json'), JSON.stringify(description, null, 2));
+        const deleteAt = session.teamRecording ? null : Date.now() + RETENTION_MS;
+        writeMarker(videoPath, { finished: true, delete_at: deleteAt });
+        if (deleteAt) this.schedule(videoPath, RETENTION_MS, () => this.reachLimit(session, videoPath));
         this.setStage(session, this.canAnalyse ? 'analysing' : 'not_analysed');
         if (this.canAnalyse) this.queue = this.queue.then(() => this.analyse(session, videoPath));
         return { saved: true };
@@ -223,19 +292,99 @@ class DecodeSessions {
         if (room?.getPeersCount() === 0) this.sessions.delete(room.id); // a running analysis goes on without it
     }
 
+    // ---------- retention ----------
+
+    /** Runs one task later for this video. It replaces the task that was waiting for the same video. */
+    schedule(videoPath, delayMs, task) {
+        clearTimeout(this.timers.get(videoPath));
+        const timer = setTimeout(task, delayMs);
+        timer.unref();
+        this.timers.set(videoPath, timer);
+    }
+
+    /** The 90 minutes are over: stops the analysis and deletes the video. */
+    reachLimit(session, videoPath) {
+        session.limit.abort();
+        this.expire(videoPath, () => this.showExpired(session));
+    }
+
+    /** Deletes a video that must not stay. Tries again every minute until it is gone. */
+    expire(videoPath, onDeleted = () => {}) {
+        if (this.deleteRecording(videoPath)) onDeleted();
+        else this.schedule(videoPath, DELETE_RETRY_MS, () => this.expire(videoPath, onDeleted));
+    }
+
+    /** Deletes the video, then its marker. False when one of them is still there. */
+    deleteRecording(videoPath) {
+        if (!this.deleteVideo(videoPath)) return false;
+        try {
+            fs.rmSync(videoPath + MARKER_SUFFIX, { force: true });
+        } catch (error) {
+            this.log.warn('[DECODE] Marker not deleted', { video: videoPath, error: error.message });
+            return false;
+        }
+        clearTimeout(this.timers.get(videoPath));
+        this.timers.delete(videoPath);
+        return true;
+    }
+
+    /** Tells the Interviewer, unless there is a report or the panel already shows a newer running session. */
+    showExpired(session) {
+        const latest = this.sessions.get(session.room.id);
+        if (session.analysed || (latest !== session && RUNNING_STAGES.includes(latest?.stage))) return;
+        this.setStage(session, 'expired');
+    }
+
+    /** Called once when the server starts: applies the rule to the videos of the run before. */
+    restoreVideos() {
+        if (!fs.existsSync(this.recDir)) return;
+        for (const name of fs.readdirSync(this.recDir)) {
+            // The video is named by the marker's own file name, never by its content.
+            if (name.endsWith(`.webm${MARKER_SUFFIX}`)) {
+                this.restoreVideo(path.resolve(this.recDir, name.slice(0, -MARKER_SUFFIX.length)));
+            }
+        }
+    }
+
+    /** Deletes one marked video now or later. A broken marker is ignored. */
+    restoreVideo(videoPath) {
+        let marker;
+        try {
+            marker = JSON.parse(fs.readFileSync(videoPath + MARKER_SUFFIX, 'utf8'));
+        } catch (error) {
+            this.log.warn('[DECODE] Marker not readable', { video: videoPath, error: error.message });
+            return;
+        }
+        if (marker?.finished === false) {
+            this.expire(videoPath); // the recording can no longer be finished
+            return;
+        }
+        // A finished team recording has no delete_at: it stays.
+        if (marker?.finished !== true || !Number.isFinite(marker.delete_at)) return;
+        // Never longer than the limit, also when the clock of the computer was set back.
+        const remainingMs = Math.min(marker.delete_at - Date.now(), RETENTION_MS);
+        if (remainingMs <= 0) this.expire(videoPath);
+        else this.schedule(videoPath, remainingMs, () => this.expire(videoPath));
+    }
+
     // ---------- analysis and report ----------
 
     /** Never throws: a failed analysis must not stop the ones that wait behind it. */
     async analyse(session, videoPath) {
+        const { signal } = session.limit;
+        if (signal.aborted) return; // the video expired while it waited in the queue
         try {
-            await this.steps.analyse(videoPath);
+            await this.steps.analyse(videoPath, { signal });
         } catch (error) {
-            // The video stays, so the analysis can be started again by hand.
+            if (signal.aborted) return;
+            // The video stays until the limit, so the analysis can be started again by hand.
             this.log.error('[DECODE] Analysis failed', { video: videoPath, error: error.stderr || error.message });
             this.setStage(session, 'analysis_failed');
             return;
         }
-        const deleted = this.deleteVideo(videoPath);
+        if (signal.aborted) return;
+        session.analysed = true;
+        const deleted = !session.teamRecording && this.deleteRecording(videoPath);
         this.log.info('[DECODE] Analysis finished', { video: videoPath, deleted });
         await this.deliver(session, videoPath.replace(/\.webm$/, '-report.html'));
         this.setStage(session, 'reported');
@@ -282,8 +431,10 @@ class DecodeSessions {
         this.setStage(session, stage);
         if (!session.fileName) return;
         this.closedFiles.add(session.fileName);
-        this.deleteVideo(this.videoPath(session));
-        setTimeout(() => this.deleteVideo(this.videoPath(session)), LATE_UPLOAD_MS).unref();
+        const videoPath = this.videoPath(session);
+        this.deleteVideo(videoPath);
+        // The marker stays until this second delete: a restart in between still finds a late part.
+        this.schedule(videoPath, LATE_UPLOAD_MS, () => this.expire(videoPath));
     }
 
     /** False while a part is still being written (Windows); the second call then deletes the file. */
@@ -303,8 +454,9 @@ class DecodeSessions {
     }
 
     /** What the Interviewer may know: the step, never the result. */
-    describe({ developer, stage, email, emailed }) {
-        return { developer, stage, email, emailed };
+    describe({ developer, stage, email, emailed, teamRecording }) {
+        const description = { developer, stage, email, emailed };
+        return teamRecording ? { ...description, teamRecording: true } : description;
     }
 }
 
