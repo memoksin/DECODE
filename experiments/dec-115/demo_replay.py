@@ -19,8 +19,9 @@ import yaw
 FPS = 30
 CANVAS = (1920, 1080)
 # The stage keeps the 1728 x 1084 shape of the recorded browser page.
-STAGE_LEFT, STAGE_TOP, STAGE_WIDTH, STAGE_HEIGHT = 338, 145, 1243, 780
+STAGE_LEFT, STAGE_TOP, STAGE_WIDTH, STAGE_HEIGHT = 48, 128, 1440, 903
 STAGE_RIGHT, STAGE_BOTTOM = STAGE_LEFT + STAGE_WIDTH, STAGE_TOP + STAGE_HEIGHT
+CARD_LEFT, CARD_RIGHT = 1536, 1872
 FONT = "/System/Library/Fonts/SFNS.ttf"
 BACKGROUND = "#091728"
 STAGE_COLOR = "#f6f9fc"
@@ -29,6 +30,8 @@ LETTER_COLOR = "#8498aa"
 WHITE = "#f3f8ff"
 SOFT = "#a0b4ca"
 CYAN = "#55e5fc"
+DIVIDER = "#2b4058"
+WARNING = "#ffb76b"
 TARGET = (255, 106, 43)
 ERROR_LINE = (196, 88, 30)
 TARGET_RADIUS = 17
@@ -93,22 +96,13 @@ def draw_target(picture, center):
 
 
 def background(median_deg):
-    """Draw everything that does not move: header, light stage with the 3 x 3 grid, and the legend."""
+    """Draw everything that does not move: header, light stage with the 3 x 3 grid, and the side panel."""
     from PIL import Image, ImageDraw
 
     image = Image.new("RGB", CANVAS, BACKGROUND)
     draw = ImageDraw.Draw(image)
-    text(draw, (STAGE_LEFT, 54), "DECODE", 28, CYAN, "Bold")
-    text(draw, (STAGE_LEFT + 150, 54), "Webcam gaze test", 38, WHITE, "Bold")
-    text(draw, (STAGE_LEFT, 112), "gaze-nc · 9-point calibration", 27, CYAN, "Bold")
-    text(
-        draw,
-        (STAGE_RIGHT, 112),
-        "MacBook Pro camera, 1080p, 30 fps   /   60 cm   /   one person",
-        21,
-        SOFT,
-        anchor="rm",
-    )
+    text(draw, (STAGE_LEFT, 68), "DECODE", 30, CYAN, "Bold")
+    text(draw, (STAGE_LEFT + 160, 68), "Webcam gaze test", 40, WHITE, "Bold")
 
     draw.rectangle((STAGE_LEFT, STAGE_TOP, STAGE_RIGHT, STAGE_BOTTOM), STAGE_COLOR)
     for step in (1, 2):
@@ -117,19 +111,39 @@ def background(median_deg):
         draw.line((STAGE_LEFT, y, STAGE_RIGHT, y), GRID_COLOR, 4)
     for index in range(9):
         x, y = stage([index % 3 * 100 / 3, index // 3 * 100 / 3])
-        text(draw, (x + 20, y + 32), chr(65 + index), 30, LETTER_COLOR, "Bold")
+        text(draw, (x + 22, y + 36), chr(65 + index), 34, LETTER_COLOR, "Bold")
 
-    text(draw, (STAGE_LEFT, 972), "Distance to target", 25, SOFT)
-    text(draw, (STAGE_RIGHT - 80, 972), "Median error", 25, SOFT, anchor="rm")
-    text(draw, (STAGE_RIGHT, 972), f"{median_deg:.1f}°", 34, CYAN, "Bold", "rm")
-    text(draw, (STAGE_LEFT + 62, 1034), "Where to look", 23)
-    text(draw, (STAGE_LEFT + 322, 1034), "Webcam gaze (circle size = median error)", 23)
-
-    small = replay.halo(58)
-    image.paste(small, (STAGE_LEFT + 252, 1005), small)
+    draw_facts(draw, median_deg)
+    small = replay.halo(72)
+    image.paste(small, (CARD_LEFT + 30 - 36, 236 - 36), small)
+    draw.line((CARD_LEFT + 4, 312, CARD_LEFT + 56, 312), ERROR_LINE, 5)
     picture = np.array(image)
-    draw_target(picture, (STAGE_LEFT + 24, 1034))
+    draw_target(picture, (CARD_LEFT + 30, 160))
     return Image.fromarray(picture)
+
+
+def draw_facts(draw, median_deg):
+    """Write the legend, the median error and the fixed facts of the recording in the side panel."""
+    left = CARD_LEFT
+    text(draw, (left + 80, 160), "Where to look", 28, WHITE, "Semibold")
+    text(draw, (left + 80, 236), "Webcam gaze", 28, WHITE, "Semibold")
+    text(draw, (left + 80, 312), "Error", 28, WHITE, "Semibold")
+    text(draw, (left, 406), "Error now", 24, SOFT)
+    text(draw, (left, 646), "Median error", 24, SOFT)
+    text(draw, (left, 704), f"{median_deg:.1f}°", 62, CYAN, "Bold")
+    text(draw, (left, 758), "= radius of the circle", 22, SOFT)
+    for y in (362, 602, 800):
+        draw.line((left, y, CARD_RIGHT, y), DIVIDER, 2)
+    facts = (
+        "Model: gaze-nc",
+        "9-point calibration",
+        "MacBook Pro camera",
+        "1080p, 30 fps",
+        "60 cm, with glasses",
+        "One person, one recording",
+    )
+    for row, fact in enumerate(facts):
+        text(draw, (left, 838 + 37 * row), fact, 23, SOFT)
 
 
 def load(trace):
@@ -163,23 +177,25 @@ def draw_moment(base, target, point, radius, age_ms):
         cv2.line(picture, fixed(spot), fixed(place), ERROR_LINE, 4, cv2.LINE_AA, SUBPIXEL_BITS)
         disc(picture, place, 6, (0, 125, 172))
     draw_target(picture, spot)
-    # The halo may reach over the edge of the stage; the captions around it stay clean.
+    # The halo may reach over the edge of the stage; the header and the panel stay clean.
     clean = np.array(base)
-    area = np.s_[STAGE_TOP - 6 : STAGE_BOTTOM + 7, STAGE_LEFT - 60 : STAGE_RIGHT + 61]
+    area = np.s_[STAGE_TOP - 6 : STAGE_BOTTOM + 7, STAGE_LEFT - 40 : STAGE_RIGHT + 41]
     clean[area] = picture[area]
     return Image.fromarray(clean)
 
 
 def draw_captions(image, event, stamp, value):
-    """Write the values that change: the distance, the phase and the time of the recording."""
+    """Write the values that change: the error, the phase and the time of the recording."""
     from PIL import ImageDraw
 
     draw = ImageDraw.Draw(image)
-    text(draw, (STAGE_LEFT + 232, 972), value, 34, CYAN, "Bold")
-    moving = stamp < event["use_from_ms"]
-    phase = "Eyes still move, first 0.5 s not counted" if moving else "Measuring"
-    text(draw, ((STAGE_LEFT + STAGE_RIGHT) / 2 + 40, 972), phase, 23, "#ffb76b" if moving else SOFT, anchor="mm")
-    text(draw, (STAGE_RIGHT, 54), f"{stamp / 1000:.1f} s", 25, SOFT, anchor="rm")
+    text(draw, (CARD_LEFT, 470), value, 74, WHITE, "Bold")
+    if stamp < event["use_from_ms"]:
+        text(draw, (CARD_LEFT, 534), "Eyes still move,", 23, WARNING)
+        text(draw, (CARD_LEFT, 564), "first 0.5 s not counted", 23, WARNING)
+    else:
+        text(draw, (CARD_LEFT, 534), "Measuring", 23, SOFT)
+    text(draw, (CARD_RIGHT, 68), f"{stamp / 1000:.1f} s", 26, SOFT, anchor="rm")
 
 
 def frames(trace):
