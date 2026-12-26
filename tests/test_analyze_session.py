@@ -1,5 +1,13 @@
 """Self-checks for analyze_session."""
 
+import io
+import json
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import analyze_session
 import numpy as np
 from analyze_session import analyse, dot_windows, report_data, report_html
 
@@ -46,13 +54,75 @@ def synthetic_recording():
     return rows, recording
 
 
+def check_cache():
+    """Only reuse gaze-nc angles with matching geometry and sampling."""
+    rows, recording = synthetic_recording()
+    with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+        video = Path(folder) / "demo.webm"
+        video.with_suffix(".json").write_text(json.dumps(recording), encoding="utf-8")
+        args = ["analyze_session.py", str(video), "--step", "3"]
+        with (
+            patch.object(analyze_session.gaze_nc, "gaze_of", return_value=(rows, {})) as infer,
+            patch("sys.argv", args),
+        ):
+            analyze_session.main()
+        source, dots, screen, keep, step = infer.call_args.args
+        assert source == video.resolve() and len(dots) == 17 and step == 3 and screen.distance_mm == 600
+        assert keep(750) and keep(9750) and keep(14000) and keep(15750)
+        assert not keep(200) and not keep(9200) and not keep(19500)
+        (video.parent / "demo-result.json").rename(video.parent / "initial-result.json")
+        reuse = [*args, "--reuse"]
+        with patch("sys.argv", reuse):
+            analyze_session.main()
+        result = json.loads((video.parent / "demo-result.json").read_text(encoding="utf-8"))
+        assert result["gaze_model"] == "gaze-nc" and result["sequence"] == "AEI"
+        for option, value in [("--screen-inch", "17"), ("--distance-cm", "70"), ("--step", "2")]:
+            with (
+                patch("sys.argv", [*reuse, option, value]),
+                np.testing.assert_raises_regex(ValueError, "geometry or sampling"),
+            ):
+                analyze_session.main()
+        changed = dict(recording, events=[dict(recording["events"][0], width=900), *recording["events"][1:]])
+        video.with_suffix(".json").write_text(json.dumps(changed), encoding="utf-8")
+        with patch("sys.argv", reuse), np.testing.assert_raises_regex(ValueError, "geometry or sampling"):
+            analyze_session.main()
+        video.with_suffix(".json").write_text(json.dumps(recording), encoding="utf-8")
+        (video.parent / "demo-gaze-nc.csv").rename(video.parent / "demo-gaze.csv")
+        with patch("sys.argv", reuse), np.testing.assert_raises(FileNotFoundError):
+            analyze_session.main()
+
+
 def self_test():
     """Check the sequence, the error, the reliability rules and the report on a session with known gaze."""
+    import runpy
+
+    check_video = runpy.run_path(str(Path(__file__).with_name("session_video.py")))["check_video"]
+    check_video(synthetic_recording()[1])
+    check_cache()
     rows, recording = synthetic_recording()
+    dots = dot_windows(recording["events"])
+    with np.testing.assert_raises_regex(ValueError, "invalid screen size"):
+        analyze_session.session_screen(dict(recording, screen={"width": 0, "height": 500}), dots, 15.6, 60)
+    with np.testing.assert_raises_regex(ValueError, "viewing distance"):
+        analyze_session.session_screen(recording, dots, 15.6, np.nan)
+    bigger = dict(recording, screen={"width": 2000, "height": 1000})
+    screen = analyze_session.session_screen(bigger, dot_windows(recording["events"]), 15.6, 60)
+    np.testing.assert_allclose(
+        screen.target({"x_px": 100, "y_px": 50}), np.array([400, -200]) * 15.6 * 25.4 / np.hypot(2000, 1000)
+    )
     result, found = analyse(rows, recording, 15.6, 60)
     assert result["sequence"] == "AEI" and len(found) == 4, (result, found)
     assert result["gaze_error_deg"]["before_reading"] < 0.1 and result["reliable"], result
     assert result["prediction"] in ("novice", "experienced", "undecided")
+
+    missing = [event for event in recording["events"] if event["t_ms"] <= 15000]
+    result, _ = analyse(rows, dict(recording, events=missing), 15.6, 60)
+    assert not result["reliable"] and result["unreliable_reasons"] == [
+        "The gaze error after reading could not be measured."
+    ]
+    resized = recording["events"] + [{"type": "window_size", "t_ms": 13500, "width": 900, "height": 500}]
+    result, _ = analyse(rows, dict(recording, events=sorted(resized, key=lambda event: event["t_ms"])), 15.6, 60)
+    assert not result["reliable"] and result["unreliable_reasons"] == ["The window size changed after calibration."]
 
     # the head moved during reading: the check after reading must catch it
     shifted = [dict(row, yaw=row["yaw"] + 8) if row["t_ms"] >= 15000 else row for row in rows]
@@ -67,6 +137,9 @@ def self_test():
     ]
     assert len(dot_windows(old_try + recording["events"])) == 17
 
+    no_calibration = [event for event in recording["events"] if event.get("set") != "calibration"]
+    with np.testing.assert_raises_regex(ValueError, "no calibration"):
+        analyse(rows, dict(recording, events=no_calibration), 15.6, 60)
     no_face = [dict(row, yaw="", pitch="") for row in rows]
     for bad_rows, bad_recording in ((no_face, recording), (rows, dict(recording, events=recording["events"][:5]))):
         try:
