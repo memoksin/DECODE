@@ -129,8 +129,10 @@ class DecodeSessions {
             .filter((other) => other.id !== peer.id && other.peer_lobby !== true)
             .map((other) => ({ id: other.id, name: other.peer_name }));
         const session = this.sessions.get(room.id);
-        // The Interviewer's page was reloaded: it has a new id. Another presenter only looks.
-        if (session && !room.getPeer(session.interviewerId)) session.interviewerId = peer.id;
+        // The Interviewer's page was reloaded: it has a new id. Another presenter only looks. MiroTalk can make the
+        // Developer the presenter while the Interviewer is away: the steps still wait for the Interviewer.
+        const isDeveloper = session?.developerId === peer.id;
+        if (session && !isDeveloper && !room.getPeer(session.interviewerId)) session.interviewerId = peer.id;
         const { canAnalyse, canEmail } = this;
         return { developers, canAnalyse, canEmail, session: session ? this.describe(session) : null };
     }
@@ -156,6 +158,7 @@ class DecodeSessions {
             email: (this.canEmail && email) || '',
             emailed: false,
             fileName: null,
+            videoKept: false, // true when the video should be gone but could not be deleted
             stage: 'invited',
         };
         this.sessions.set(room.id, session);
@@ -237,8 +240,8 @@ class DecodeSessions {
             this.setStage(session, 'analysis_failed');
             return;
         }
-        const deleted = this.deleteVideo(videoPath);
-        this.log.info('[DECODE] Analysis finished', { video: videoPath, deleted });
+        this.removeVideo(session);
+        this.log.info('[DECODE] Analysis finished', { video: videoPath, deleted: !session.videoKept });
         await this.deliver(session, videoPath.replace(/\.webm$/, '-report.html'));
         this.setStage(session, 'reported');
     }
@@ -276,16 +279,35 @@ class DecodeSessions {
 
     setStage(session, stage) {
         session.stage = stage;
-        session.room.sendTo(session.interviewerId, 'decodeStatus', this.describe(session));
+        this.sendStatus(session);
+    }
+
+    /** Tells the Interviewer the step. An analysis can end while the next session of the room is running. */
+    sendStatus(session) {
+        const earlier = this.sessions.get(session.room.id) !== session;
+        session.room.sendTo(session.interviewerId, 'decodeStatus', { ...this.describe(session), earlier });
     }
 
     /** Ends a session without a result and deletes the video that was uploaded so far. */
     discard(session, stage) {
+        if (session.fileName) {
+            this.closedFiles.add(session.fileName);
+            this.removeVideo(session);
+        }
         this.setStage(session, stage);
-        if (!session.fileName) return;
-        this.closedFiles.add(session.fileName);
-        this.deleteVideo(this.videoPath(session));
-        setTimeout(() => this.deleteVideo(this.videoPath(session)), LATE_UPLOAD_MS).unref();
+    }
+
+    /** Deletes the video now and once more later: a part may be on its way, or another program has the file open. */
+    removeVideo(session) {
+        const videoPath = this.videoPath(session);
+        session.videoKept = !this.deleteVideo(videoPath);
+        const deleteAgain = () => {
+            const videoKept = !this.deleteVideo(videoPath);
+            if (videoKept === session.videoKept) return;
+            session.videoKept = videoKept;
+            this.sendStatus(session);
+        };
+        setTimeout(deleteAgain, LATE_UPLOAD_MS).unref();
     }
 
     /** False while a part is still being written (Windows); the second call then deletes the file. */
@@ -305,8 +327,8 @@ class DecodeSessions {
     }
 
     /** What the Interviewer may know: the step, never the result. */
-    describe({ developer, stage, email, emailed }) {
-        return { developer, stage, email, emailed };
+    describe({ developer, stage, email, emailed, videoKept }) {
+        return { developer, stage, email, emailed, videoKept };
     }
 }
 

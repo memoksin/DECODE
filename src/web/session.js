@@ -40,6 +40,7 @@ class DeveloperSession {
         this.recording = null;
         this.calibration = null;
         this.codeView = null;
+        this.handedOver = false; // the event list was sent; only the server knows whether it arrived
         this.ended = false;
         this.view = addView(CONSENT_HTML + CALIBRATION_HTML + CODE_HTML + END_HTML);
         this.view.classList.add('blocking');
@@ -88,8 +89,7 @@ class DeveloperSession {
     }
 
     async read() {
-        await this.codeView.open();
-        this.tellServer('reading');
+        if (await this.codeView.open()) this.tellServer('reading');
     }
 
     /** The Interviewer ended the reading: last dots, stop, wait for the upload, hand the event list to the server. */
@@ -104,6 +104,7 @@ class DeveloperSession {
         element('end-text').textContent = 'Please keep this page open for a moment.';
         try {
             const description = await this.recording.stop();
+            this.handedOver = true;
             await this.socket.request('decodeFinish', { recording: description });
         } catch (error) {
             console.error('DECODE finish failed', error);
@@ -113,11 +114,20 @@ class DeveloperSession {
         this.end('Thank you', 'The recording is complete and has stopped. Your camera is now used only for the call.');
     }
 
-    /** Ends the session because something went wrong; the server deletes what was uploaded. */
+    /** Ends the session because something went wrong; the server deletes a recording that is not complete. */
     fail(reason) {
         if (this.ended) return;
         this.tellServer('failed');
-        this.abort(`${reason} The recording has stopped and is deleted. The interview goes on as normal.`);
+        this.abort(`${reason} ${this.recordingText()} The interview goes on as normal.`);
+    }
+
+    /** What happens to the recording of a failed session. This page cannot see whether the server deleted it. */
+    recordingText() {
+        if (!this.handedOver) return 'The recording has stopped. The server deletes a recording that is not complete.';
+        return (
+            'The recording has stopped. We could not confirm that all of it arrived. ' +
+            'If it did, it is analysed as you agreed. If not, the server deletes it.'
+        );
     }
 
     /** Stops everything at any step and shows why. */
@@ -154,9 +164,9 @@ export function setUpDeveloper(socket) {
     socket.on('decodeEndReading', () => current?.finish()); // the server sends it only while the code is shown
     socket.on('decodeStop', () => {
         current?.abort(
-            'The interviewer stopped the analysis. The recording is deleted. The interview goes on as normal.'
+            'The interviewer stopped the analysis. The recording has stopped and the server deletes it. The interview goes on as normal.'
         );
     });
     // The server ends the session of a lost connection, so the recording could not be finished.
-    socket.on('disconnect', () => current?.abort('The connection was lost. The recording has stopped and is deleted.'));
+    socket.on('disconnect', () => current?.abort(`The connection was lost. ${current.recordingText()}`));
 }

@@ -41,12 +41,14 @@ export class CodeView {
     constructor(code, recording) {
         this.snippet = SNIPPETS[code];
         this.recording = recording;
+        this.closed = false;
         this.onResize = () => this.layOut();
         // loaded early, so the code appears at once
         element('code-image').src = new URL(this.snippet.file, import.meta.url).href;
     }
 
     close() {
+        this.closed = true;
         window.removeEventListener('resize', this.onResize);
         element('code-view').hidden = true;
     }
@@ -57,14 +59,20 @@ export class CodeView {
         this.close();
     }
 
-    /** Shows the code. Full screen comes first, so the code does not move after it appears. */
+    /**
+     * Shows the code. Full screen comes first, so the code does not move after it appears.
+     *
+     * @returns {Promise<boolean>} False when the session was ended meanwhile.
+     */
     async open() {
         await enterFullscreen();
         await element('code-image').decode();
+        if (this.closed) return false;
         element('code-view').hidden = false;
         window.addEventListener('resize', this.onResize);
         this.layOut();
         this.recording.logEvent('code_start');
+        return true;
     }
 
     /** Biggest centred rectangle in the white area with the image's aspect ratio; viewport CSS px. */

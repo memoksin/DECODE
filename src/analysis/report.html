@@ -110,7 +110,7 @@
     block.append(head);
 
     const measured = developer.calibration_error_deg !== null;
-    const error = measured ? developer.calibration_error_deg.toFixed(1) + "°" : "not measured";
+    const error = measured ? developer.calibration_error_deg.toFixed(2) + "°" : "not measured";
     const limit = limitDeg.toFixed(1) + "°";
     if (!developer.reliable) {
       block.append(makeElement("p", "warning", `Unreliable result. ${unreliableReason(developer, error, limit)} ` +

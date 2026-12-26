@@ -200,8 +200,9 @@ def unreliable_reasons(errors, window_changed):
         if error is None:
             reasons.append(f"The gaze error {when} reading could not be measured.")
         elif error > CALIBRATION_LIMIT_DEG:
+            # two decimals: 2.04 must not read as "2.0°, above the 2.0° limit"
             reasons.append(
-                f"The gaze error {when} reading is {error:.1f}°, above the {CALIBRATION_LIMIT_DEG:.1f}° limit."
+                f"The gaze error {when} reading is {error:.2f}°, above the {CALIBRATION_LIMIT_DEG:.1f}° limit."
             )
     if window_changed:
         reasons.append("The window size changed after calibration.")
@@ -363,6 +364,9 @@ def self_test():
     shifted = [dict(row, yaw=row["yaw"] + 8) if row["t_ms"] >= 15000 else row for row in rows]
     result, _ = analyse(shifted, recording, 15.6, 60)
     assert not result["reliable"] and "after reading" in result["unreliable_reasons"][0], result
+
+    just_above = unreliable_reasons({"before_reading": CALIBRATION_LIMIT_DEG + 0.04, "after_reading": 0.0}, False)
+    assert just_above == ["The gaze error before reading is 2.04°, above the 2.0° limit."], just_above
 
     # an older, bad calibration try must not be used
     old_try = [

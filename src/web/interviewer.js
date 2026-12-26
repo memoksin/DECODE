@@ -12,13 +12,17 @@ const STAGE_TEXT = {
     reading: 'Recording. The Developer is reading the code.',
     checking: 'Recording. The Developer looks at the last dots.',
     declined: 'The Developer declined. Nothing is recorded.',
-    stopped: 'Stopped. The recording is deleted.',
-    interrupted: 'The session was interrupted. The recording is deleted.',
+    stopped: 'Stopped.',
+    interrupted: 'The session was interrupted.',
     analysing: 'Recording complete. The analysis has started; it can take a few hours.',
     not_analysed: 'Recording complete. The analysis is switched off on this server.',
     analysis_failed: 'The analysis did not finish. The recording is kept on the server.',
 };
 const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
+
+// The server tries to delete the recording again after a few seconds and then sends a new status.
+const DELETED_TEXT = 'The recording is deleted.';
+const VIDEO_KEPT_TEXT = 'The recording could not be deleted. It is still on the server.';
 
 const NO_EMAIL_TEXT = 'E-mail is not set up on this server. The report is saved on the server.';
 const NO_ANALYSIS_TEXT = 'The analysis is switched off on this server. Only the recording is saved.';
@@ -60,16 +64,27 @@ function reportText({ emailed, email }) {
     return 'The report is ready. It is saved on the server.';
 }
 
+/** Text of one step. It says that a recording is deleted only when the server has deleted it. */
+function stageText(session) {
+    const text = session.stage === 'reported' ? reportText(session) : STAGE_TEXT[session.stage];
+    if (session.videoKept) return `${text} ${VIDEO_KEPT_TEXT}`;
+    return ['stopped', 'interrupted'].includes(session.stage) ? `${text} ${DELETED_TEXT}` : text;
+}
+
 /** Shows one step of the session, or the start form when none is running. */
 function showSession(session) {
+    if (session?.earlier) {
+        // the buttons belong to the session that is running now
+        showStatus(`${session.developer}, earlier session: ${stageText(session)}`);
+        return;
+    }
     const running = RUNNING_STAGES.includes(session?.stage);
     element('start-form').hidden = running;
     const reading = session?.stage === 'reading';
     element('end-row').hidden = !reading;
     element('stop-row').hidden = !running || reading; // only one button while reading (docs/dec-96-diyagram-uyumu.md)
     if (!session) return;
-    const text = session.stage === 'reported' ? reportText(session) : STAGE_TEXT[session.stage];
-    showStatus(`${session.developer}: ${text}`);
+    showStatus(`${session.developer}: ${stageText(session)}`);
 }
 
 function showDevelopers(developers) {

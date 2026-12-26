@@ -5,6 +5,7 @@ require('should');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const sinon = require('sinon');
 const { DecodeSessions } = require('../../../src/server/Decode');
 
 describe('test-Decode', () => {
@@ -132,6 +133,8 @@ describe('test-Decode', () => {
             stage: 'reported',
             email: 'ada@example.com',
             emailed: true,
+            videoKept: false,
+            earlier: false,
         });
     });
 
@@ -177,5 +180,85 @@ describe('test-Decode', () => {
         sessions.getState(room, reloaded).session.stage.should.equal('invited');
         sessions.reportStage(room, developer, { stage: 'reading' });
         sent.at(-1).id.should.equal('interviewer-2');
+    });
+
+    describe('when the video cannot be deleted', () => {
+        let clock, locked;
+
+        beforeEach(() => {
+            clock = sinon.useFakeTimers({ toFake: ['setTimeout'] });
+            locked = true;
+            const deleteVideo = sessions.deleteVideo.bind(sessions);
+            sessions.deleteVideo = (videoPath) => !locked && deleteVideo(videoPath);
+        });
+
+        afterEach(() => clock.restore());
+
+        const lastStatus = () => sent.filter(({ event }) => event === 'decodeStatus').at(-1).data;
+
+        it('tells the Interviewer after an analysis, tries again, and tells them when it worked', async () => {
+            record();
+            sessions.finish(room, developer, { recording });
+            await sessions.queue;
+            lastStatus().should.containEql({ stage: 'reported', videoKept: true });
+            locked = false;
+            clock.tick(10000);
+            fs.existsSync(video()).should.equal(false);
+            lastStatus().should.containEql({ stage: 'reported', videoKept: false });
+        });
+
+        it('does not say that a stopped or interrupted recording is deleted', () => {
+            record();
+            sessions.stop(room, interviewer);
+            lastStatus().should.containEql({ stage: 'stopped', videoKept: true });
+            clock.tick(10000);
+            lastStatus().videoKept.should.equal(true);
+
+            record();
+            sessions.leave(room, 'developer');
+            lastStatus().should.containEql({ stage: 'interrupted', videoKept: true });
+        });
+    });
+
+    it('refuses a late "failed" from the Developer once the server has the whole recording', async () => {
+        record();
+        sessions.finish(room, developer, { recording });
+        (() => sessions.reportStage(room, developer, { stage: 'failed' })).should.throw(/no running session/);
+        await sessions.queue;
+        lastStage().should.equal('reported');
+    });
+
+    it('marks the result of an earlier session while the next one is running', async () => {
+        record();
+        let finishAnalysis;
+        analyse = () => new Promise((resolve) => (finishAnalysis = resolve));
+        sessions.finish(room, developer, { recording });
+        await new Promise(setImmediate);
+        sessions.start(room, interviewer, request);
+        sessions.reportStage(room, developer, { stage: 'reading' });
+        sent.at(-1).data.should.containEql({ stage: 'reading', earlier: false });
+        finishAnalysis();
+        await sessions.queue;
+        sent.at(-1).data.should.containEql({ stage: 'reported', earlier: true });
+    });
+
+    it('keeps the reading open when the Interviewer leaves, until a presenter ends it', () => {
+        record();
+        sessions.reportStage(room, developer, { stage: 'reading' });
+        room.getPeers().delete('interviewer');
+        sessions.leave(room, 'interviewer');
+        sessions.sessions.get(room.id).stage.should.equal('reading');
+        fs.existsSync(video()).should.equal(true);
+
+        // MiroTalk makes the Developer the presenter meanwhile; the next steps must still go to the Interviewer
+        sessions.isPresenter = () => true;
+        sessions.getState(room, developer);
+        const returned = { id: 'interviewer-2', peer_name: 'Ada' };
+        room.getPeers().set(returned.id, returned);
+        sessions.getState(room, returned).session.stage.should.equal('reading');
+        sessions.endReading(room, returned);
+        const status = sent.filter(({ event }) => event === 'decodeStatus').at(-1);
+        status.id.should.equal('interviewer-2');
+        status.data.stage.should.equal('checking');
     });
 });
