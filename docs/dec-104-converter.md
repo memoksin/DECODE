@@ -9,7 +9,7 @@ Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerç
 - Toplantı notundaki `[A, 188], [C, ...]` gösterimi bu dosyadaki satır sırasının mantıksal halidir: her satır bir fixation, aynı Developer'ın satırları zaman sırasında.
 - AOI: (x, y) noktası 3×3 grid hücresine çevrilir; hücre sınırları DEC-64'teki `grid.py` ile aynı.
 - Converter'ın çıktısı, DEC-63'ün STA-DS'te çalıştırdığı `synthetic_novice.tsv` ile aynı dizilerde (N1, N2) satır satır aynı.
-- **Gerçek veri (21 Aralık 2026):** 7790 I-DT fixation'ı (Code A, 36 Developer); 688'i görsel dışı. STA girdisi `--merge` olmadan üretilir (DEC-67, DEC-102). Ayrıntı aşağıdaki tarihli bölümlerde. Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
+- **Gerçek veri (26 Aralık 2026):** güncel I-DT ile 7799 fixation (Code A, 36 Developer); 689'u görsel dışı. STA girdisi `--merge` olmadan üretilir (DEC-67, DEC-102). Aşağıdaki tarihli bölümlerdeki 7790 / 688 sayıları `b88cd72` öncesi kuralla üretildi, tarihseldir (`docs/dec-102-leave-one-out.md`). Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
 
 ## Yöntem
 
@@ -243,4 +243,4 @@ Her Developer'ın fixation'ları kod görselinin üstüne çizildi (`experiments
 
 ### Üst kenar kuralının DEC-102 sonucuna etkisi (26 Aralık 2026)
 
-Üst kenarın üstündeki fixation'ların atılması (A) ile en çok 100 px üstündekilerin ilk satıra sayılması (B). **Duyarlılık**; hangisinin doğru olduğunu söylemez. Code A, 36 Developer: A 25/36, B 17/36. Ayrıntı `docs/dec-102-leave-one-out.md`.
+Üst kenarın üstündeki fixation'ların atılması (A) ile en çok 100 px üstündekilerin ilk satıra sayılması (B). **Duyarlılık**; hangisinin doğru olduğunu söylemez. Code A, 36 Developer: A 18/36, B 16/36 (güncel 7799 girdisi; eski 7790 ile 25/36 ve 17/36 idi). Ayrıntı `docs/dec-102-leave-one-out.md`.

@@ -1,19 +1,21 @@
 # DEC-109: İstatistik testi, doğruluk şans düzeyinden ve baseline'dan anlamlı farklı mı?
 
-Durum: **taslak** (26 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı). Hakem sorusu: "Bu fark şans eseri olabilir mi?" Cevap: **STA hiçbir baseline'dan tutarlı biçimde ayrılmıyor; şanstan ayrıldığı tek koşu Code A / görsel dışı atılmış, o da diğer varyantta ve Code B'de tekrarlanmıyor.**
+Durum: **taslak** (26 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı). Hakem sorusu: "Bu fark şans eseri olabilir mi?" Cevap: **STA hiçbir baseline'dan tutarlı biçimde ayrılmıyor; dört koşunun hiçbirinde şanstan ayrılmıyor.**
 
 ## Sonuç
+
+> Code A sayıları 26 Aralık 2026'da güncel I-DT girdisiyle (7799 fixation) yenilendi (Mehmet onayı, DEC-54). Eski 7790 girdisine dayanan sayılar tarihseldir: `docs/dec-102-leave-one-out.md`, "Code A yeniden üretilebilirlik".
 
 STA tahminleri W4A kodunun uyarlamasından (birleştirilmemiş girdi, seçilen tolerans); baseline tahminleri DEC-108'in dosyaları. "A" görsel dışı atılmış, "B" üst satıra sayılmış (en çok 100 px).
 
 | Kod | Varyant | STA doğru | p (iki yönlü, şansa karşı) | p (tek yönlü) | McNemar p: majority / dwell_share / forward_share |
 |---|---|---|---|---|---|
-| Code A (36) | A | 25 | 0,029 | 0,014 | 0,180 / 0,077 / 0,118 |
-| Code A (36) | B | 17 | 0,868 | 0,691 | 0,832 / 0,344 / 0,210 |
+| Code A (36) | A | 18 | 1,000 | 0,566 | 1,000 / 1,000 / 1,000 |
+| Code A (36) | B | 16 | 0,618 | 0,797 | 0,648 / 0,344 / 0,332 |
 | Code B (34) | A | 15 | 0,608 | 0,804 | 0,648 / 0,424 / 0,405 |
 | Code B (34) | B | 18 | 0,864 | 0,432 | 1,000 / 0,008 / 1,000 |
 
-- Code A / A'da STA şanstan ayrılıyor (p = 0,029), ama **hiçbir baseline'dan anlamlı farklı değil** ve sonuç diğer varyantta ve Code B'de tekrarlanmıyor. Çoklu karşılaştırma düzeltmesi yapılmadı.
+- Code A'da STA iki varyantta da şans düzeyinde ve hiçbir baseline'dan anlamlı farklı değil. Çoklu karşılaştırma düzeltmesi yapılmadı.
 - Code B / B'deki p = 0,008, `dwell_share` baseline'ı şans altında (6/34) olduğu için STA lehine kanıt sayılmaz (`docs/dec-108-baseline.md`).
 
 ## Yöntem
@@ -51,4 +53,4 @@ Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel 
 
 ## SRS için cümle
 
-> With 36 Developers (19 experienced, 17 novice), the leave-one-out accuracy of STA with string matching was 69.4% when gaze above the code image was discarded (exact binomial test against chance, two-sided p = 0.029) and 47.2% when it was assigned to the top row (p = 0.868); in neither case did it differ significantly from the majority-class, fixation-time-share or forward-move-share baselines (exact McNemar test, p between 0.077 and 0.832).
+> With 36 Developers (19 experienced, 17 novice), the leave-one-out accuracy of STA with string matching was 50.0% when gaze above the code image was discarded (exact binomial test against chance, two-sided p = 1.000) and 44.4% when it was assigned to the top row (p = 0.618); in neither case did it differ significantly from the majority-class, fixation-time-share or forward-move-share baselines (exact McNemar test, p between 0.332 and 1.000).

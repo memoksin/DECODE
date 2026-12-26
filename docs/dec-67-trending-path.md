@@ -4,12 +4,14 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kural
 
 ## Sonuç
 
+> Code A sayıları 26 Aralık 2026'da güncel I-DT girdisiyle (7799 fixation) yenilendi (Mehmet onayı, DEC-54). Eski 7790 girdisine dayanan sayılar tarihseldir: `docs/dec-102-leave-one-out.md`, "Code A yeniden üretilebilirlik".
+
 | Kod | Üst kenar | Grup | Yol uzunluğu | Tolerance | Benzerlik medyan / min / max (%) |
 |---|---|---|---|---|---|
-| A | atıldı | experienced | 104 | 0,26 | 45,19 / 34,93 / 51,92 |
-| A | atıldı | novice | 43 | 0,52 | 46,75 / 13,46 / 58,14 |
-| A | üst satıra | experienced | 89 | 0,31 | 47,01 / 31,30 / 51,69 |
-| A | üst satıra | novice | 86 | 0,29 | 48,84 / 20,93 / 56,98 |
+| A | atıldı | experienced | 78 | 0,36 | 45,53 / 29,67 / 56,41 |
+| A | atıldı | novice | 53 | 0,41 | 46,75 / 11,32 / 55,22 |
+| A | üst satıra | experienced | 92 | 0,31 | 47,37 / 31,30 / 54,35 |
+| A | üst satıra | novice | 84 | 0,29 | 50,00 / 19,05 / 58,33 |
 | B | atıldı | experienced | 50 | 0,50 | 43,74 / 24,08 / 58,00 |
 | B | atıldı | novice | 72 | 0,37 | 44,44 / 16,67 / 50,00 |
 | B | üst satıra | experienced | 50 | 0,55 | 46,81 / 21,72 / 58,00 |
@@ -18,19 +20,19 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Üst kenar kural
 
 Kayıtlı yollar (görsel dışı atılmış; `src/sta/trending_paths_code_a.json` ve `trending_paths_code_b.json`):
 
-- A, experienced: `ABACBABABCABCABDABDBACBEAEABABCBDEDEDBDBCADEAGAEDCFEDEADBECDAEAEBEGAEDBEBDGBDBDABABDBCBEAHFAEGEAEADBDEBE`
-- A, novice: `ABABACBACBABABABECADEBEDADEDCDBDBEDEBGDADGE`
+- A, experienced: `ABCABABABCBABACABABDADBACBAEABCDEBDEDEDBCDADAGEAEDCEFDEADBECDAEBEGBDEGDBABDBFG`
+- A, novice: `ABABACBACBABABABECADEBEAEDEDCDBDEDBEBGBDEADABDAGABDED`
 - B, experienced: `CBCBCBCBCBABFBEBCBAEFECEABEBEAEGAFABCDBCBFHECEBCEG`
 - B, novice: `BCBCBCBCABCEBCBCAEBACBEBCGCDEBAECFBCFBEBABFHEAFEGBGBFBEBCHBCACFEBEBFHBDE`
 
 "Üst satıra" yolları repoda değil, yerelde `experiments/dec-104/rec/out/w4a/unmerged_snap100/`.
 
-- Bireysel dizilerin yola benzerliği düşük: medyan %44–49.
+- Bireysel dizilerin yola benzerliği düşük: medyan %44–50.
 - Farkın sınıflandırmaya yetip yetmediğini ölçen iş DEC-102 (sonuç: tutarlı biçimde şanstan iyi değil).
 
 ## Yöntem
 
-W4A 2020 STA kodunun Python 3 uyarlaması (`src/sta/sta_w4a.py`). Girdi birleştirilmemiş; tolerans 0,01–1,00 arasında, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (`src/sta/tolerance_sweep.py`). Ayrıntı `docs/dec-102-leave-one-out.md`.
+`STA_withToleranceLevel.py`'nin Python 3 uyarlaması (`src/sta/sta_tolerance.py`; W4A STA uyarlamasıyla aynı yolları verdi). Girdi birleştirilmemiş; tolerans 0,00–1,00 arasında, eğitim kişilerine medyan benzerliği en yüksek yol olarak seçilir (`src/sta/tolerance_sweep.py`). Ayrıntı `docs/dec-102-leave-one-out.md`.
 
 ```
 python src/sta/predict.py --save <tsv klasörü>

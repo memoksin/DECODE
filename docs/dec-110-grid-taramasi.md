@@ -4,18 +4,20 @@ Durum: **taslak** (22 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştı
 
 ## Sonuç
 
+> Code A sayıları 26 Aralık 2026'da güncel I-DT girdisiyle (7799 fixation) yenilendi (Mehmet onayı, DEC-54). Eski 7790 girdisine dayanan sayılar tarihseldir: `docs/dec-102-leave-one-out.md`, "Code A yeniden üretilebilirlik".
+
 DEC-102 ile aynı leave-one-out ve W4A STA hattı, yalnız grid boyutu değişti. İki varyant: **A** (görsel dışı fixation atıldı) ve **B** (görselin en çok 100 px üstü üst satıra sayıldı); tanımlar `docs/dec-104-converter.md`. p: şansa (0,5) karşı kesin binom, iki yönlü; "kararsız" yanlış sayıldı.
 
 ### Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice)
 
 | Grid | Varyant | Experienced | Novice | Toplam | Kararsız | Dengeli doğruluk | p |
 |---|---|---|---|---|---|---|---|
-| 2×2 | A | 16/19 (%84,2) | 7/17 (%41,2) | 23/36 (%63,9) | 0 | %62,7 | 0,132 |
-| **3×3** | A | 15/19 (%78,9) | 10/17 (%58,8) | 25/36 (%69,4) | 0 | %68,9 | 0,029 |
-| 4×4 | A | 15/19 (%78,9) | 7/17 (%41,2) | 22/36 (%61,1) | 0 | %60,1 | 0,243 |
-| 2×2 | B | 14/19 (%73,7) | 8/17 (%47,1) | 22/36 (%61,1) | 1 | %60,4 | 0,243 |
-| **3×3** | B | 7/19 (%36,8) | 10/17 (%58,8) | 17/36 (%47,2) | 1 | %47,8 | 0,868 |
-| 4×4 | B | 12/19 (%63,2) | 8/17 (%47,1) | 20/36 (%55,6) | 1 | %55,1 | 0,618 |
+| 2×2 | A | 16/19 (%84,2) | 3/17 (%17,6) | 19/36 (%52,8) | 4 | %50,9 | 0,868 |
+| **3×3** | A | 11/19 (%57,9) | 7/17 (%41,2) | 18/36 (%50,0) | 0 | %49,5 | 1,000 |
+| 4×4 | A | 12/19 (%63,2) | 9/17 (%52,9) | 21/36 (%58,3) | 0 | %58,0 | 0,405 |
+| 2×2 | B | 14/19 (%73,7) | 10/17 (%58,8) | 24/36 (%66,7) | 0 | %66,3 | 0,065 |
+| **3×3** | B | 8/19 (%42,1) | 8/17 (%47,1) | 16/36 (%44,4) | 0 | %44,6 | 0,618 |
+| 4×4 | B | 9/19 (%47,4) | 4/17 (%23,5) | 13/36 (%36,1) | 0 | %35,4 | 0,132 |
 
 ### Code B (InsertSort), 34 Developer (18 experienced, 16 novice; P61 indirilemedi)
 
@@ -28,8 +30,8 @@ DEC-102 ile aynı leave-one-out ve W4A STA hattı, yalnız grid boyutu değişti
 | 3×3 | B | 9/18 | 9/16 | 18/34 | 0 | %53,1 | 0,864 |
 | 4×4 | B | 10/18 | 8/16 | 18/34 | 2 | %52,8 | 0,864 |
 
-- **Tek p < 0,05 Code A, A, 3×3** (0,029). 12 koşudan biri, çoklu karşılaştırma düzeltmesi yapılmadı; diğer varyantta ve Code B'de tekrarlanmıyor.
-- **En iyi boyut değişiyor:** Code A'da A varyantında 3×3, B varyantında 2×2; Code B'de 2×2 (A) ya da 3×3 ve 4×4 (B).
+- **12 koşunun hiçbiri şanstan anlamlı biçimde iyi değil** (en düşük p = 0,065: Code A, B, 2×2; çoklu karşılaştırma düzeltmesi yapılmadı).
+- **En iyi boyut değişiyor:** Code A'da A varyantında 4×4, B varyantında 2×2; Code B'de 2×2 (A) ya da 3×3 ve 4×4 (B).
 - Sonuca bakıp grid seçmek test verisine göre ayar yapmak olur.
 
 ### Webcam gaze hatası ile hücre boyutu (DEC-101 notu)
@@ -45,7 +47,9 @@ DEC-101'in geometrisi (HP ProBook 15.6", 60 cm, Code A görseli ekranın %76 × 
 - **4×4 webcam'de anlamsız:** L2CS fixation hatası (1,8–2,2°, DEC-84) yarım hücreyi (1,8°) aşıyor veya ona eşit; fixation komşu hücreye kayabilir. 2×2 ve 3×3'te hata yarım hücreden küçük.
 - Hata değerleri yeni ölçülmedi, DEC-84'ten alındı. Bu hesap yalnız HP ProBook 15.6" ekranı ve 60 cm mesafe için.
 
-## Code B (InsertSort), 23 Aralık 2026
+## Tarihsel: Code B (InsertSort), 23 Aralık 2026 (W4A öncesi STA-DS)
+
+> Bu tablo yukarıdaki güncel Code B tablosuyla değiştirildi; yalnız geçmiş kaydı.
 
 34 Developer (18 experienced, 16 novice; P61 indirilemedi). Aynı hat, görsel 615×385 px. 3×3 satırları DEC-102'den.
 
@@ -101,4 +105,4 @@ Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel 
 
 ## SRS için cümle
 
-> We repeated the leave-one-out test on 2×2, 3×3 and 4×4 grids over two code images (36 and 34 Developers): no grid size was consistently best across codes and fixation-processing variants, and only one of twelve runs differed from chance (3×3, two-sided p = 0.029, not corrected for multiple comparisons); at 4×4 the half-cell height (1.8°) is no larger than the measured webcam gaze error (1.8–2.2°), so 4×4 cells are too small for webcam gaze.
+> We repeated the leave-one-out test on 2×2, 3×3 and 4×4 grids over two code images (36 and 34 Developers): no grid size was consistently best across codes and fixation-processing variants, and none of the twelve runs was significantly better than chance (lowest two-sided p = 0.065, not corrected for multiple comparisons); at 4×4 the half-cell height (1.8°) is no larger than the measured webcam gaze error (1.8–2.2°), so 4×4 cells are too small for webcam gaze.

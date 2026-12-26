@@ -62,7 +62,7 @@ python experiments/dec-109/sensitivity.py --rec experiments/dec-104/rec --code B
 
 ### Tek kişinin ziyareti elenmiyor
 
-Makaleye göre herkesçe paylaşılmayan bir ziyaret, ancak paylaşılanların en azı kadar fixation ve süre almışsa kalır [1]. W4A kodunda (ve uyarlamamızda) yalnız bir kişinin yaptığı ziyaret hep kalıyor: kişi sayısının tutulduğu alan "önemli" işareti olarak okunuyor ve Python'da `1 == True`. `sta_w4a.py` özgün kodla aynı kalmak için davranışı koruyor. Şükrü Hoca'ya sorulmalı.
+Makaleye göre herkesçe paylaşılmayan bir ziyaret, ancak paylaşılanların en azı kadar fixation ve süre almışsa kalır [1]. W4A kodunda (ve uyarlamamızda) yalnız bir kişinin yaptığı ziyaret hep kalıyor: kişi sayısının tutulduğu alan "önemli" işareti olarak okunuyor ve Python'da `1 == True`. `sta_tolerance.py` özgün kodla aynı kalmak için davranışı koruyor. Şükrü Hoca'ya sorulmalı.
 
 ## Sınırlamalar
 

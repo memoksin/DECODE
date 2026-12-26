@@ -8,7 +8,7 @@
 The paths file (default: trending_paths_code_a.json next to this script) is what an application reads,
 so STA runs only when the dataset changes and not for every new Developer.
 The TSV folder holds the DEC-104 converter output made without --merge: <code>_experienced.tsv and
-<code>_novice.tsv. STA is the W4A code with a selected tolerance (tolerance_sweep.py).
+<code>_novice.tsv. STA and the tolerance level come from STA_withToleranceLevel.py (sta_tolerance.py).
 """
 
 import argparse

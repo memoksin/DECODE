@@ -7,7 +7,7 @@
 | Step | Open | What to show |
 |---|---|---|
 | 1 · Offline | [Reference readers](dataset/batch_fixations.py) → [3×3 grid](sta/convert.py) | Peitek data, one row per fixation. Out-of-image points are dropped by default. |
-| 2 · Offline | [W4A STA](sta/sta_w4a.py) → [tolerance selection](sta/tolerance_sweep.py) → [save_paths](sta/predict.py) | Build a path for each group and snippet. Six consecutive B fixations count as six, with their durations. |
+| 2 · Offline | [STA with tolerance](sta/sta_tolerance.py) → [tolerance selection](sta/tolerance_sweep.py) → [save_paths](sta/predict.py) | Build a path for each group and snippet. Six consecutive B fixations count as six, with their durations. |
 | 3 · Saved paths | [A · LengthOfLast](sta/trending_paths_code_a.json) · [B · InsertSort](sta/trending_paths_code_b.json) | These JSON files are the reference models. No STA training runs during an interview. |
 | 4 · Meeting | [Room entry](web/decode.js) → [Interviewer](web/interviewer.js) · [Developer](web/session.js) | [Consent](web/consent.js), [calibration](web/calibration.js), [code](web/code.js), final check and [recording](web/recording.js). |
 | 5 · Server | [DecodeSessions](server/Decode.js) → [analyse](analysis/analyze_session.py) | When the video is ready, save the event timeline and queue analysis if enabled. |
@@ -18,7 +18,7 @@
 ## Decisions and limits
 
 - Session analysis uses [gaze-nc](analysis/gaze_model.py) with ONNX Runtime on CPU. [DEC-115](../docs/dec-115-bas-pozisyonu.md) measured gaze agreement. This does not establish experience classification accuracy. The [standalone video demo](../docs/dec-70-video-demosu.md) still uses its experimental pipeline.
-- The saved paths use the Python 3 W4A adaptation. See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). The upper-edge rule is still under review. Results vary by snippet and rule.
+- The saved paths use the Python 3 port of STA_withToleranceLevel.py; accuracy follows the W4A code ([sta_w4a](sta/sta_w4a.py)). See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). The upper-edge rule is still under review. Results vary by snippet and rule.
 - The 2° reliability limit is provisional. Missing validation or a changed window can also flag a result. See [session evidence and limitations](../docs/dec-70-mirotalk-entegrasyon.md).
 
 ## Local setup

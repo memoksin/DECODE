@@ -1,4 +1,4 @@
-"""DEC-102: leave-one-out test with the W4A 2020 STA code, per tolerance level and with a selected one.
+"""DEC-102: leave-one-out test of STA, per tolerance level and with a selected one.
 
   tolerance_sweep.py <tsv folder> <code> --out <folder>    e.g. Code_A --out rec/out/w4a
   tolerance_sweep.py --test                                self-check (stdlib only)
@@ -7,7 +7,10 @@ The tsv folder holds the DEC-104 converter output. Two results are written:
 <code>_tolerances.tsv, one row per tolerance level with the columns of the original study, and
 <code>_selected.json, the single result. There the tolerance is chosen per group and per left-out
 Developer: the path closest (median similarity) to the training Developers, ties to the higher level.
-This rule comes from Eraslan's STA_withToleranceLevel.py; the W4A code itself does not choose.
+
+STA and the choice of the tolerance level come from Eraslan's STA_withToleranceLevel.py
+(sta_tolerance.py). The assignment to a group and the accuracy metrics come from the W4A 2020 code
+(sta_w4a.py). The leave-one-out scheme and the "undecided" tie are DECODE's own.
 """
 
 import argparse
@@ -15,9 +18,9 @@ import csv
 import json
 from math import ceil
 from pathlib import Path
-from statistics import median
 
 import fast_similarity
+import sta_tolerance
 import sta_w4a
 from sta_input import AOI_COLUMN, GROUPS, read_developers
 
@@ -27,7 +30,7 @@ PERCENTS = range(1, 101)
 METRICS = ("TP", "Precision", "Recall", "Specificity", "F", "Accuracy", "Error")
 
 
-def fixations_of(rows: list[str]) -> sta_w4a.Fixations:
+def fixations_of(rows: list[str]) -> sta_tolerance.Fixations:
     """(AOI letter, duration) per converter row."""
     fixations = []
     for row in rows:
@@ -39,11 +42,11 @@ def fixations_of(rows: list[str]) -> sta_w4a.Fixations:
 class Group:
     """One experience group with its trending paths, each computed once."""
 
-    def __init__(self, developers: dict[str, sta_w4a.Fixations]):
+    def __init__(self, developers: dict[str, sta_tolerance.Fixations]):
         """Number every Developer's fixations; the numbering does not depend on the others."""
         self.names = list(developers)
-        self.numbered = {name: sta_w4a.number_fixations(rows) for name, rows in developers.items()}
-        self.sequences = {name: sta_w4a.collapse(aoi for aoi, _ in rows) for name, rows in developers.items()}
+        self.numbered = {name: sta_tolerance.number_fixations(rows) for name, rows in developers.items()}
+        self.sequences = {name: sta_tolerance.collapse(aoi for aoi, _ in rows) for name, rows in developers.items()}
         self.cache = {}
         self.similarities = {}
 
@@ -54,7 +57,7 @@ class Group:
         # reader counts are integers, so levels with the same rounded-up need give the same path
         key = (ceil(needed), left_out)
         if key not in self.cache:
-            self.cache[key] = sta_w4a.trending_path(readers, needed)
+            self.cache[key] = sta_tolerance.trending_path(readers, needed)
         return self.cache[key]
 
     def similarity_to(self, path: str, name: str) -> float:
@@ -67,13 +70,12 @@ class Group:
     def selected_path(self, left_out: str | None) -> tuple[str, int]:
         """The path closest to the training Developers, and its tolerance in percent."""
         training = [name for name in self.names if name != left_out]
-        best_path, best_percent, best_median = "", 0, -1.0
-        for percent in PERCENTS:
-            path = self.path(percent, left_out)
-            middle = median(self.similarity_to(path, name) for name in training)
-            if middle >= best_median:
-                best_path, best_percent, best_median = path, percent, middle
-        return best_path, best_percent
+
+        def path_at(percent: int) -> str:
+            """The group's path at one level, without the left-out Developer."""
+            return self.path(percent, left_out)
+
+        return sta_tolerance.highest_fidelity(path_at, self.similarity_to, training)
 
 
 def decide(sequence: str, paths: dict[str, str]) -> str:
@@ -106,20 +108,6 @@ def leave_one_out(groups: dict[str, Group], choose_path) -> list[tuple[str, str,
     return results
 
 
-def group_metrics(results: list[tuple[str, str, str]], group: str) -> list[float]:
-    """The seven metrics of the original study for one group, with its zero guards."""
-    true_positive = sum(true == group and predicted == group for _, true, predicted in results)
-    false_negative = sum(true == group and predicted != group for _, true, predicted in results)
-    false_positive = sum(true != group and predicted == group for _, true, predicted in results)
-    true_negative = len(results) - true_positive - false_negative - false_positive
-    precision = true_positive / (true_positive + false_positive) if true_positive else 0
-    recall = true_positive / (true_positive + false_negative) if true_positive else 0
-    specificity = true_negative / (true_negative + false_positive) if true_negative else 0
-    f_score = 2 * precision * recall / (precision + recall) if precision + recall else 0
-    accuracy = (true_positive + true_negative) / len(results) * 100
-    return [true_positive, precision, recall, specificity, f_score, accuracy, 100 - accuracy]
-
-
 def results_at(groups: dict[str, Group], percent: int) -> list[tuple[str, str, str]]:
     """Leave-one-out with the same tolerance level for every path."""
 
@@ -140,7 +128,7 @@ def tolerance_table(groups: dict[str, Group]) -> list[str]:
         results = results_at(groups, percent)
         cells = [percent / 100]
         for group in GROUPS:
-            cells += [round(value, 4) for value in group_metrics(results, group)]
+            cells += [round(value, 4) for value in sta_w4a.group_metrics(results, group)]
         cells.append(sum(true == predicted for _, true, predicted in results))
         cells.append(sum(predicted == UNDECIDED for _, _, predicted in results))
         cells.append(len(results))
