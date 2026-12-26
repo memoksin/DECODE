@@ -7,7 +7,15 @@ Kayıt: 24 Aralık 2026, Sude (agent yardımıyla). Güncelleme 26 Aralık 2026 
 - **Kapsam:** bu protokol ve metin, sunucusuz kayıt sayfası (`decode-session.html`) içindir. MiroTalk içindeki oturumun ayrı bir onay ekranı ve otomatik silmesi var; karşılaştırma aşağıda ("MiroTalk oturumu").
 - Kayıt adımları, geçerlilik şartları, yazılı onay metni (Türkçe ve İngilizce) ve kayıt planı bu dosyada.
 - **Bu dosya ilk kayıtlardan sonra yazıldı.** Sude'ye kayıttan önce neyin kaydedildiği ve videonun kime gideceği anlatıldı, kabul etti; kayıt sayfasında da onay ekranı var. Diğerlerinin onayı: not recorded. Kayıt veren herkes aşağıdaki metni sonradan okuyup kabul etmeli; kabul etmeyenin kaydı silinir.
-- **Saklama süresi (Sude, 24 Aralık 2026):** videolar en geç **30 Haziran 2027**'de silinir. Dosyalar Mehmet'te olduğu için onun da onayı gerekiyor (Todo).
+- **Saklama kararı (Mehmet, 26 Aralık 2026, DEC-54):**
+
+| Video | Ne kadar kalır | Durum |
+|---|---|---|
+| Ekip videoları (bu protokol) | Süresiz | Karar; kayıt sahiplerinin onayı gerekiyor |
+| Gerçek görüşme videoları (MiroTalk) | Kayıt bittikten sonra en çok 90 dakika; analiz başarılıysa hemen silinir | Karar; **sistem 90 dakikayı henüz garanti etmiyor** |
+
+  "Kayıt bittikten sonra" başlangıcı koordinatör agent'ın yorumudur. Karar yalnız videolar içindir; rapor, sonuç ve olay listesinin (JSON) süresi belli değil.
+- **Eski metin:** 24 Aralık'ta Sude'nin seçtiği tarih 30 Haziran 2027 idi. 26 Aralık kararıyla geçersiz oldu. Bu sürümü yazılı kabul eden olmadı.
 
 ## Yöntem
 
@@ -54,9 +62,9 @@ Uymayan kayıt kullanılmaz, yenisi alınır.
 > - **Ne kaydediliyor:** Yüzünüzün videosu; noktaların ve kodun ekranda göründüğü zamanlar; adınız veya baş harfleriniz, ekrana mesafeniz, gözlük ve ışık bilgisi; kameranızın adı, tarayıcı ve bilgisayar bilgisi. Ses ve ekran kaydı yoktur.
 > - **Ne için kullanılıyor:** Bakış noktalarını ve kod okuma sırasını çıkarmak için. Sonuçlar proje raporunda, demoda ve bildiride kullanılabilir.
 > - **Kim görüyor:** Videoyu yalnız DECODE ekibi görür. Yüzünüz raporda, demoda veya bildiride gösterilmez. Bunun için ayrıca izniniz istenir.
-> - **Ne kadar saklanıyor:** Videoyu Mehmet'e özel mesajla (ör. WhatsApp) siz gönderirsiniz. Ekibin bilgisayarında tutulur, herkese açık bir yere konmaz ve en geç 30 Haziran 2027'de silinir. Bakış noktaları ve sonuçlar adınız olmadan, bir kodla saklanır.
+> - **Ne kadar saklanıyor:** Videoyu Mehmet'e özel mesajla (ör. WhatsApp) siz gönderirsiniz. Ekibin bilgisayarında tutulur, herkese açık bir yere konmaz. **Bir silme tarihi yoktur, video süresiz saklanır.** Siz istediğinizde silinir. Bakış noktaları ve sonuçlar adınız olmadan, bir kodla saklanır.
 > - **Bu bir beceri testi değildir.** Sonuç işe alımda veya notlandırmada kullanılmaz.
-> - **Gönüllüdür.** Neden göstermeden vazgeçebilirsiniz. İsterseniz videonuzu ve bakış verinizi daha erken sileriz. Yayımlanmış sonuçlar geri alınamaz.
+> - **Gönüllüdür.** Neden göstermeden vazgeçebilirsiniz. İsterseniz videonuzu ve bakış verinizi sileriz. Yayımlanmış sonuçlar geri alınamaz.
 >
 > Soru ve silme isteği için: kaydı isteyen DECODE ekip üyesi.
 >
@@ -75,9 +83,9 @@ Uymayan kayıt kullanılmaz, yenisi alınır.
 > - **What is recorded:** A video of your face; the times when the dots and the code are on the screen; your name or initials, your distance to the screen, glasses and lighting; the name of your camera, and browser and computer details. There is no sound and no screen recording.
 > - **What it is used for:** To find your gaze points and your reading order. The results may appear in the project report, the demo and a paper.
 > - **Who sees it:** Only the DECODE team sees the video. Your face is not shown in the report, the demo or the paper. We ask for separate permission for that.
-> - **How long it is kept:** You send the video to Mehmet in a private message (e.g. WhatsApp). It stays on the team's computers, is not put in any public place and is deleted by 30 June 2027 at the latest. Gaze points and results are kept under a code, without your name.
+> - **How long it is kept:** You send the video to Mehmet in a private message (e.g. WhatsApp). It stays on the team's computers, and is not put in any public place. **There is no deletion date: the video is kept without a time limit.** We delete it when you ask. Gaze points and results are kept under a code, without your name.
 > - **This is not a skill test.** The result is not used for hiring or grading.
-> - **It is voluntary.** You can stop without giving a reason. If you ask, we delete your video and gaze data earlier. Published results cannot be withdrawn.
+> - **It is voluntary.** You can stop without giving a reason. If you ask, we delete your video and gaze data. Published results cannot be withdrawn.
 >
 > For questions or deletion: the DECODE team member who asked you for the recording.
 >
@@ -91,12 +99,14 @@ Uymayan kayıt kullanılmaz, yenisi alınır.
 
 Kayıt günü: 22 Aralık 2026 (Mehmet'in isteği, DEC-70). Herkes kendi bilgisayarında kaydeder. PE-III: 28 Aralık 2026.
 
-| Kişi | Kayıt | Mehmet'e gönderildi | Dosya kontrolü | Yazılı onay |
+| Kişi | Kayıt | Mehmet'e gönderildi | Dosya kontrolü | Yazılı onay (26 Aralık metni) |
 |---|---|---|---|---|
-| Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Bekliyor |
-| İrem | 23 Aralık (DEC-70 yorumu) | not recorded | not recorded | Bekliyor |
-| Burcu | not recorded | not recorded | not recorded | Bekliyor |
-| Mehmet | not recorded | – | not recorded | Bekliyor |
+| Sude | 22–24 Aralık arası, tam tarih not recorded | Evet, WhatsApp (kendi beyanı) | Yapılmadı | Yok |
+| İrem | 23 Aralık (DEC-70 yorumu) | not recorded | not recorded | Yok |
+| Burcu | not recorded | not recorded | not recorded | Yok |
+| Mehmet | not recorded | – | not recorded | Yok |
+
+Durum 26 Aralık 2026: hiç kimse yazılı onay vermedi. Sude kayıttan önce yalnız şunu kabul etti: neyin kaydedildiği ve videonun Mehmet'e gideceği, "yalnız bu araştırma için" saklanacağı. Süresiz saklama ona o zaman söylenmedi.
 
 ### Kayıt sayfasındaki onay ekranı ile fark
 
@@ -106,7 +116,7 @@ Karşılaştırılan: `experiments/dec-70/build_standalone.py` ve `experiments/d
 |---|---|---|
 | Video nerede | Kişinin bilgisayarında, Mehmet'e elle gönderilir | Aynı |
 | Kullanım | "only for this research" | Rapor, demo ve bildiri açıkça yazıyor |
-| Silme tarihi | Yok | 30 Haziran 2027 |
+| Silme tarihi | Yok | Yok; süresiz saklandığı açıkça yazıyor |
 | Yüzün gösterilmesi | Geçmiyor | Ayrı izin |
 | Gaze noktaları ve sonuç | 22 Aralık sürümünde geçmiyor | Adsız, kodla saklanır |
 
@@ -120,12 +130,12 @@ Onay ekranı (`src/web/consent.js`): "The video is deleted after analysis. Your 
 |---|---|---|
 | Developer reddeder | Hiç kaydedilmez | Uyumlu |
 | Analiz başarılı | Silinir. Silme hata verirse yalnız sunucu günlüğüne yazılır, yeniden denenmez | Uyumlu; hata durumunda değil |
-| Analiz başarısız | Süresiz kalır | **Uyumsuz** |
-| Analiz kapalı (`DECODE_ANALYSIS=false`) | Süresiz kalır; komut satırı analizi videoyu silmez | **Uyumsuz** |
+| Analiz başarısız | Süresiz kalır | **Uyumsuz**; 90 dakika kararına da |
+| Analiz kapalı (`DECODE_ANALYSIS=false`) | Süresiz kalır; komut satırı analizi videoyu silmez | **Uyumsuz**; 90 dakika kararına da |
 | Developer'ın bağlantısı kopar, kamera kaybolur veya Interviewer durdurur | O ana kadar yüklenen her şey silinir | Uyumlu |
 | Interviewer'ın bağlantısı kopar | Kayıt sürer | Ekranda geçmiyor |
 | Bitiş mesajının yanıtı kaybolur | Sunucu videoyu analiz eder, Developer ise "silindi" yazısını görür | **Uyumsuz** (dar bir an) |
-| Sunucu kayıt sırasında kapanır | Yarım video kalır, yeni sunucu ona dokunmaz | **Uyumsuz** |
+| Sunucu kayıt sırasında kapanır | Yarım video kalır, yeni sunucu ona dokunmaz | **Uyumsuz**; 90 dakika kararına da |
 
 Ekranda geçmeyenler: olay listesinde ve dosya adında Developer'ın **adı** kalıyor; kamera, tarayıcı ve ekran bilgisi de saklanıyor; rapor Interviewer'a e-postayla gidebiliyor; saklanan dosyaların süresi yok; onayın verildiği an kaydedilmiyor.
 
@@ -138,20 +148,22 @@ Ekranda geçmeyenler: olay listesinde ve dosya adında Developer'ın **adı** ka
 - Katılımcılar ekip üyeleri: kodu ve projeyi biliyorlar. Kayıtlar hattın çalıştığını gösterir, sınıflandırma doğruluğunu göstermez.
 - Linear'daki kayıt sayfasının kendisi açılmadı; karşılaştırma onu üreten koda dayanıyor.
 - Dosyalar WhatsApp'tan gönderildi; telefonlarda ve sohbette kalan kopyalar da silinmeli.
+- KVKK md. 4 ve GDPR md. 5, kişisel verinin amaç için gereken süreden uzun tutulmamasını ister. Süresiz saklama bu ilkeyle çelişebilir; danışmanlara sorulmalı.
 - Metin hukuki görüş değildir. Ekip dışından katılımcı alınırsa etik kurul onayı gerekip gerekmediği önce danışmanlara sorulmalı.
 - Makineye bağlı: çözünürlük ve fps kameraya bağlıdır.
 
 ## Todo
 
-- [ ] Mehmet: 30 Haziran 2027 silme tarihini onayla.
+- [x] Saklama süresi: Mehmet'in kararı, 26 Aralık 2026 (Sonuç).
+- [ ] Süresiz saklamanın danışmanlara sorulması (Sınırlamalar).
 - [ ] Sude, İrem, Burcu, Mehmet: onay metnini okuyup DEC-88'e "kabul ediyorum" yaz.
 - [ ] Mehmet: tablodaki eksikleri doldur, dosyaları kontrol et.
-- [ ] 30 Haziran 2027: bütün kopyaları sil (bilgisayar, WhatsApp, yedekler).
+- [ ] Silme isteği gelirse bütün kopyaları sil (bilgisayar, WhatsApp, yedekler).
 
 - [ ] Karar: adı kodla kim, ne zaman değiştirecek?
-- [ ] Karar (Mehmet, DEC-70): başarısız, yapılmamış veya yarım kalan analizde video ne kadar kalacak; saklanan sonuçlar ne zaman silinecek?
+- [ ] Karar (Mehmet, DEC-70): saklanan sonuçlar, rapor ve olay listesi ne zaman silinecek?
 - [ ] İrem: onay ekranının ve hata mesajlarının buna göre düzeltilmesi.
 
 ## SRS için cümle
 
-> Demo recordings are voluntary and need written consent. The face videos stay within the team and are deleted by 30 June 2027 at the latest.
+> Demo recordings are voluntary and need written consent. The team's face videos stay within the team, without a fixed deletion date, and are deleted on request.
