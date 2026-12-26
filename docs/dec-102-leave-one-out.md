@@ -106,7 +106,7 @@ Kayıt: Burcu Baran'ın isteğiyle agent; Dell G15 5510, Windows 11 Home; fixati
 ## Todo
 
 - [ ] Ekran dışı bakışların değerlendirilmesi (tolerans açısı, `degreeOfAccuracy`) Şükrü Hoca ile konuşulacak; şimdilik atılıyor.
-- [ ] Code B için permütasyon ve zaman kaydırma testleri.
+- [x] Code B için permütasyon ve zaman kaydırma testleri (26 Aralık 2026, `docs/dec-109-robustness.md`).
 - [ ] P61 eklenip Code B yeniden çalıştırılacak.
 - [ ] DEC-62, DEC-103, DEC-110 ve DEC-115 için yeniden çalıştırma gerekip gerekmediği.
 - [ ] Ek kodlar (ArrayAverage, DumpSorting) için fixation dosyaları üretilmedi.

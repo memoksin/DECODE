@@ -24,9 +24,33 @@ Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), STA doğru sayısı:
 | drop | 14 | 20 | 23 | 18 |
 | snap100 | 12 | 16 | 24 | 16 |
 
-- **25/36 kararlı bir sonuç değil.** Kaydırma testinde kaydırmasız satır 18/36 veriyor; ana koşu (25/36, snap100'de 17/36) ile fark incelenmedi. Kaydırma betiği fixation'ları ham örneklerden yeniden çıkarıyor.
+- **Yukarıdaki Code A permütasyon tablosu eski 7790 fixation girdisine ait** (25/36 ve 17/36; `docs/dec-102-leave-one-out.md`, "Code A yeniden üretilebilirlik"). Güncel girdiyle (18/36 ve 16/36) permütasyon yeniden çalıştırılmadı. Kaydırma tablosu güncel kuralla uyumlu.
 - Kayıt: 26 Aralık 2026; Dell G15 5510, Windows 11 Home, Python 3.14.0; süre ölçülmedi. Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/permutation_A.txt`, `sensitivity_A.txt`.
-- Code B'de STA testleri bu kodla çalıştırılmadı.
+- Code B sonuçları aşağıda ("Code B (InsertSort), STA ile").
+
+### Code B (InsertSort), STA ile (26 Aralık 2026)
+
+34 Developer, 2000 karıştırma, `sta_tolerance.py`.
+
+| Varyant | Yöntem | Doğru | Karıştırma ortalaması | p |
+|---|---|---|---|---|
+| drop | STA | 15/34 (2 kararsız) | 16,3 | 0,699 |
+| drop | dwell_share | 11/34 | 16,8 | 0,904 |
+| drop | forward_share | 20/34 | 16,9 | 0,328 |
+| snap100 | STA | 18/34 | 16,3 | 0,376 |
+| snap100 | dwell_share | 6/34 | 16,8 | 0,979 |
+| snap100 | forward_share | 19/34 | 17,1 | 0,392 |
+
+Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), STA doğru sayısı:
+
+| Varyant | En düşük | Ortanca | En yüksek | Kaydırmasız |
+|---|---|---|---|---|
+| drop | 9 | 16 | 20 | 15 |
+| snap100 | 10 | 17 | 21 | 18 |
+
+- Code B'de de STA iki varyantta şanstan ayrılmıyor ve zamanlamaya duyarlı.
+- Baseline'ların değerleri 23 Aralık koşusuyla aynı (aşağıda).
+- Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home. Kaydırma (Python 3.12 + numpy 1.26.4) yaklaşık 4 dakika, permütasyon (Python 3.14.0, 16 işlem) yaklaşık 24 dakika; süreler makineye bağlı. Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/permutation_B.txt`, `sensitivity_B.txt`.
 
 ## Yöntem
 
@@ -66,15 +90,16 @@ Makaleye göre herkesçe paylaşılmayan bir ziyaret, ancak paylaşılanların e
 
 ## Sınırlamalar
 
-- STA testleri tek kodda, 36 kişi. Küçük bir farkı bu testler büyük olasılıkla göremez: "fark yok" değil, "fark gösterilemedi".
+- STA testleri iki kodda, 36 ve 34 kişi. Küçük bir farkı bu testler büyük olasılıkla göremez: "fark yok" değil, "fark gösterilemedi".
 - Kaydırmalar aynı kişilerin verisi; bağımsız tekrar sayılmaz.
 - Göz izleyici verisi, webcam sonucu değil.
 - Rastgelelik yalnız karıştırmada, tohum sabit.
 
 ## Todo
 
-- [ ] W4A koduyla Code B permütasyon ve zaman kaydırma testleri.
-- [ ] W4A ana koşusu (25/36) ile kaydırmasız satır (18/36) farkının nedeni.
+- [x] Code B permütasyon ve zaman kaydırma testleri (26 Aralık 2026).
+- [ ] Code A permütasyonu güncel 7799 girdisiyle yeniden çalıştırılacak.
+- [x] 25/36 ile 18/36 farkının nedeni: eski fixation girdisi (DEC-102).
 - [ ] STA neden küçük zaman farklarına bu kadar duyarlı?
 - [ ] `== True` davranışını Şükrü Hoca'ya sor.
 

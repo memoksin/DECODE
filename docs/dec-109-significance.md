@@ -42,7 +42,7 @@ Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel 
 - İki kod; tek eşik (100 px), I-DT 3°, kalibrasyon kayması düzeltilmedi, QC'de işaretli Developer'lar dahil (DEC-104).
 - Esas kural şimdilik A (görsel dışı atılır; 26 Aralık 2026 kararı). Sonuç kurala duyarlı.
 - Şans düzeyi 0,5 alındı; sınıf dengesizliği nedeniyle gerçek taban %52,8 (`majority`). İki ayrı satır olarak verildi.
-- Leave-one-out tahminleri birbirinden bağımsız değil (her eğitim kümesi 34/35 ortak), oysa binom ve McNemar bağımsız gözlem varsayar. Bu yüzden p-değerleri biraz iyimser olabilir; permütasyon testi bunu gideriyor; Code A için yapıldı, Code B için yapılmadı.
+- Leave-one-out tahminleri birbirinden bağımsız değil (her eğitim kümesi 34/35 ortak), oysa binom ve McNemar bağımsız gözlem varsayar. Bu yüzden p-değerleri biraz iyimser olabilir; permütasyon testi bunu gideriyor; sonuçları `docs/dec-109-robustness.md` içinde.
 - Makine: Windows, saniyelik deterministik hesap; sonuç makineye bağlı değil.
 
 ## Todo
