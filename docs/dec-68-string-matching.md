@@ -1,37 +1,32 @@
 # DEC-68: Yeni bir bakış dizisi hangi modele yakın (string matching)
 
-Durum: **taslak** (16 Aralık 2026, Burcu, agent yardımıyla; gerçek veri sonuçları 21 Aralık 2026'da eklendi). Script gerçek veriyle çalıştı; doğruluk DEC-102'de ölçülüyor.
+Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Script gerçek veriyle çalıştı; doğruluk DEC-102'de ölçülüyor.
 
-> **Not (21 Aralık 2026):** gerçek veriyle (36 Developer) çalıştırıldı, sonuçlar "Gerçek veri" bölümünde. Bu belgenin sentetik bölümleri 16 Aralık'tan kalma ve "sentetik" etiketiyle duruyor. Üstteki fixation'ların atılması ya da sayılması ekip kararı bekliyor (`docs/dec-104-converter.md`), bu yüzden gerçek sonuçlar iki varyantla verildi.
+## W4A STA yollarıyla (26 Aralık 2026)
 
-## Gerçek veri (21 Aralık 2026)
+- `predict.py --save` artık W4A STA kodunun uyarlamasını kullanıyor (`tolerance_sweep.py`); `--sta` seçeneği kaldırıldı ve girdi klasörü `convert.py` ile `--merge` **olmadan** üretilir. `trending_paths.json` ve `trending_paths_code_b.json` yeni yolları içeriyor (görsel dışı atılmış; yollar `docs/dec-67-trending-path.md`).
+- Code A, 36 Developer'ın birleştirilmiş dizileri yeni yollarla karşılaştırıldı (dizi uzunluğu 12–209):
 
-**Veri ve koşullar.** Code A (LengthOfLast), 36 Developer (19 experienced, 17 novice; P09'un göz verisi OSF'te yok, bkz. `docs/dec-104-converter.md`). Fixation: I-DT 3°, art arda aynı AOI birleştirilmiş. İki varyant: **A** görsel dışındaki fixation'lar atıldı (688 / 7790); **B** görselin en çok 100 px üstündeki fixation'lar üst satıra sayıldı (`convert.py --snap-top 100`, 58 fixation atıldı). 100 px kaynaksız bir seçim. Hangi varyantın doğru olduğu ekip kararı bekliyor.
-Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e` (Windows klonunda 16.330 B; satır sonları dışında DEC-63'teki 15.882 B'lık dosyayla aynı). Kayıt: 21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı. Dell G15 5510, Intel Core i7-10870H, Windows 11 Home (10.0.26300), Python 3.14.0, numpy 2.3.3.
-
-Her Developer'ın birleştirilmiş AOI dizisi, DEC-67'nin gerçek trending path'leriyle `compare.py --table` ile karşılaştırıldı.
-
-| Varyant | Experienced (doğru / yanlış / kararsız) | Novice (doğru / yanlış / kararsız) | Toplam |
+| Grup | Doğru | Yanlış | Kararsız |
 |---|---|---|---|
-| A (atıldı) | 12 / 4 / 3 | 6 / 10 / 1 | 18 / 14 / 4 |
-| B (üst satıra sayıldı) | 11 / 5 / 3 | 7 / 7 / 3 | 18 / 12 / 6 |
+| Experienced (19) | 12 | 7 | 0 |
+| Novice (17) | 9 | 8 | 0 |
 
-- **Bu bir doğruluk ölçümü değil:** yollar bu 36 Developer'ın hepsinden kurulduğu için her Developer kendi verisini içeren bir yolla karşılaştırılıyor (sızıntı). Doğru ölçüm leave-one-out, DEC-102'de.
-- Script gerçek dizilerle (12–230 harf) hatasız çalışıyor; eşit benzerlikte `undecided` veriyor (A'da 4, B'de 6).
-- Benzerlikler düşük ve yakın: çoğu Developer için iki yola benzerlik arasındaki fark birkaç puan.
-- Dizi uzunlukları çok değişken (A'da 12–209, B'de 23–230 harf); normalize edilmiş Levenshtein benzerliği çok kısa ve çok uzun dizilerde farklı davranır, bu incelenmedi.
-- Çıktı tabloları yerelde: `experiments/dec-104/rec/out/results/sta_drop_dec68.txt`, `sta_snap100_dec68.txt` (git'e girmiyor).
-
-## Kayıtlı yollar ve yeni Developer için sınıflandırma (23 Aralık 2026, Burcu Baran'ın isteğiyle agent yazdı)
-
-- `experiments/dec-68/predict.py`, iki trending path'i bir kez STA ile kurup `trending_paths.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu). Uygulamanın (sonuç ekranı, DEC-85) okuyabileceği biçim budur; uygulamaya henüz bağlanmadı.
-- Kayıtlı yollar: Code A, 3×3, 19 experienced ve 17 novice, varyant A (görsel dışı fixation atıldı; ekip kararı bekliyor). DEC-67'deki A yollarıyla aynı.
-- `--tsv` girdisi DEC-66 `to_aoi.py` çıktısıdır; art arda aynı hücre, yollar kurulurken olduğu gibi birleştirilir.
-- Sınırlamalar: yalnız Code A; yöntem şans düzeyinden ayrılmıyor (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok. Webcam verisiyle denenmedi.
-- Donanım: Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0; STA-DS commit `8c3939e`.
+- **Bu bir doğruluk ölçümü değil:** yollar aynı 36 Developer'dan kuruldu (sızıntı). Doğruluk DEC-102'de.
+- Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0.
 
 ```
-python experiments/dec-68/predict.py --save experiments/dec-104/rec/out/sta --sta <STA>
+python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out <klasör>
+python experiments/dec-68/predict.py --save <klasör>
+```
+
+## Kayıtlı yollar ve yeni Developer için sınıflandırma
+
+- `predict.py` iki trending path'i bir kez STA ile kurup `trending_paths.json` dosyasına yazar; yeni bir dizi için STA çalıştırmadan bu dosyayı okuyup sonucu JSON olarak verir (`prediction`, iki yola benzerlik yüzdesi, dizi uzunluğu).
+- `--tsv` girdisi DEC-66 `to_aoi.py` çıktısıdır; yeni dizide art arda aynı hücre karşılaştırmadan önce birleştirilir.
+- Sınırlamalar: yöntem tutarlı biçimde şanstan iyi çıkmadı (DEC-102, DEC-109), bu yüzden çıktı bir kişi hakkında karar için kullanılmaz. Güven yüzdesi ve "unreliable" uyarısı yok.
+
+```
 python experiments/dec-68/predict.py ABACBADEDB
 python experiments/dec-68/predict.py --tsv out.tsv
 ```
@@ -40,7 +35,7 @@ python experiments/dec-68/predict.py --tsv out.tsv
 
 - `experiments/dec-68/compare.py` bir Developer'ın AOI dizisini novice ve experienced trending path ile karşılaştırır ve daha yakın olanı söyler: `novice`, `experienced` veya eşitse `undecided`.
 - Ölçü: Levenshtein edit distance; benzerlik = 100 × (1 − uzaklık / uzun dizinin boyu).
-- DEC-63'ün sentetik novice dizileri ve `ABDEFGAHEGI` yolu için en düşük ve en yüksek benzerlik (54,55 / 72,73) STA-DS'in yazdığı değerlerle aynı.
+- DEC-63'ün sentetik novice dizileri ve `ABDEFGAHEGI` yolu için en düşük ve en yüksek benzerlik 54,55 / 72,73.
 - Uydurma 6 dizide 6 doğru, 0 yanlış, 0 kararsız. **Bu bir doğruluk ölçümü değil** (bkz. Sınırlamalar).
 
 ## Yöntem
@@ -73,7 +68,7 @@ Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında 
 
 ## Sınırlamalar
 
-- Gerçek veri yalnız Code A; 36 Developer'ın karşılaştırmasında yollar kendi verilerini içerir, doğruluk DEC-102'de ölçüldü (şans düzeyinden anlamlı farklı değil).
+- Gerçek veri yalnız Code A; 36 Developer'ın karşılaştırmasında yollar kendi verilerini içerir, doğruluk DEC-102'de ölçüldü (tutarlı biçimde şanstan iyi değil).
 - 16 Aralık'taki sentetik denemede diziler elle yazıldı (E2 yolun aynısı); 6/6 yalnız script'in beklendiği gibi çalıştığını gösterir.
 - Benzerlik ölçüsü seçimi henüz ekip kararı değil (`docs/sdd/sdd-inatci-sorular.md`, T7).
 - Güven yüzdesi ve güvenilirlik uyarısı (SRS F8) bu script'te yok.
@@ -81,7 +76,7 @@ Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında 
 
 ## Todo
 
-- [x] DEC-67'nin gerçek trending path'leriyle çalıştırıldı (21 Aralık 2026), iki varyantla.
+- [x] DEC-67'nin gerçek trending path'leriyle çalıştırıldı (26 Aralık 2026).
 - [x] 36 Developer'la denendi; yollar kendi verisini içerdiği için doğru/yanlış sayısı doğruluk değil, doğruluk DEC-102'de.
 - [ ] Ölçü kararı: Levenshtein yeterli mi (alternatifler: ScanMatch, MultiMatch).
 
@@ -91,13 +86,13 @@ Code B'nin yolları `experiments/dec-68/trending_paths_code_b.json` dosyasında 
 
 ## Kaynaklar
 
-1. Eraslan, S. (2025). *STA: Scanpath trend analysis* [Computer software]. GitHub. https://github.com/SukruEraslan/sta (commit 8c3939e, 21 Oct 2025)
+1. Eraslan, S., Yesilada, Y., Yaneva, V., & Harper, S. (2020). *Autism detection based on eye movement sequences on the web* [kod ve veri]. Zenodo. https://doi.org/10.5281/zenodo.3668740
 2. Eraslan, S., Yesilada, Y., & Harper, S. (2016). Scanpath trend analysis on web pages: Clustering eye tracking data. *ACM Transactions on the Web, 10*(4), Article 20. https://doi.org/10.1145/2970818
 3. Levenshtein, V. I. (1966). Binary codes capable of correcting deletions, insertions, and reversals. *Soviet Physics Doklady, 10*(8), 707–710.
 
 ## İlgili çalışma: STA ile otizm tespiti (16 Aralık 2026, Burcu Baran'ın verdiği PDF, agent okudu)
 
-Eraslan, S., Yesilada, Y., Yaneva, V., & Harper, S. (2020). Autism detection based on eye movement sequences on the web: A scanpath trend analysis approach. *W4A '20*. https://doi.org/10.1145/3371300.3383340. Veri ve kod: https://zenodo.org/records/3668740 (CC BY 4.0; indirilmedi).
+Eraslan, S., Yesilada, Y., Yaneva, V., & Harper, S. (2020). Autism detection based on eye movement sequences on the web: A scanpath trend analysis approach. *W4A '20*. https://doi.org/10.1145/3371300.3383340. Veri ve kod: https://zenodo.org/records/3668740 (CC BY 4.0; kod 26 Aralık 2026'da kullanıldı, bkz. DEC-102).
 
 - Aynı düzen: grup başına STA trending path, sonra Levenshtein benzerliği `100 × (1 − D / uzun yolun boyu)`; `compare.py` ile aynı formül.
 - Fark: eşitlikte onlar "autism" sınıfını veriyor, biz `undecided` diyoruz.

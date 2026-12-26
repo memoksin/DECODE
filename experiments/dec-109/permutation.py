@@ -6,7 +6,8 @@
 The group labels are shuffled (group sizes stay the same) and the whole leave-one-out run is repeated.
 p = (shuffles at least as good as the real labels + 1) / (shuffles + 1). Unlike the binomial test in
 significance.py, this does not assume that the leave-one-out predictions are independent.
-The baselines are the ones of DEC-108. STA uses fast_sta.py, which gives the same paths as STA-DS.
+The baselines are the ones of DEC-108. STA is the W4A code with a selected tolerance (tolerance_sweep.py),
+on fixations that are not merged: STA merges them itself.
 """
 
 import argparse
@@ -14,7 +15,7 @@ import random
 import sys
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache, partial
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +25,7 @@ import baseline
 import convert
 import fast_sta
 import leave_one_out as loo
-from compare import classify
+import tolerance_sweep
 
 # code letter -> name in the fixations file, snippet name and image size in pixels (DEC-87)
 CODES = {"A": ("Code A", "LengthOfLast", (747, 435)), "B": ("Code B", "InsertSort", (615, 385))}
@@ -47,9 +48,9 @@ def select_code(letter: str) -> str:
     return snippet
 
 
-def load_groups(fixations: list[dict], snap_top: int) -> Groups:
-    """Merged converter rows (DEC-104) per group and Developer."""
-    records, _ = convert.convert(fixations, {CODE_NAME: IMAGE_SIZE}, merge=True, snap_top=snap_top)
+def load_groups(fixations: list[dict], snap_top: int, merge: bool = False) -> Groups:
+    """Converter rows (DEC-104) per group and Developer; merge is only for the old fast_sta.py."""
+    records, _ = convert.convert(fixations, {CODE_NAME: IMAGE_SIZE}, merge=merge, snap_top=snap_top)
     groups = {group: {} for group in loo.GROUPS}
     for (_, group), visits in records.items():
         for row in convert.sta_lines(visits)[1:]:
@@ -64,27 +65,18 @@ def visits_of(rows: list[str]) -> fast_sta.Visits:
 
 
 def sta_results(groups: Groups) -> list[dict]:
-    """DEC-102's leave-one-out STA classification with the faster path builder."""
-    numbered, sequences = {}, {}
-    for members in groups.values():
-        for name, rows in members.items():
-            visits = visits_of(rows)
-            numbered[name] = fast_sta.number_visits(visits)
-            sequences[name] = fast_sta.sequence_of(visits)
-
-    @cache
-    def path_without(group: str, left_out: str | None) -> str:
-        """Trending path of a group; None keeps every reader."""
-        names = [name for name in groups[group] if name != left_out]
-        return fast_sta.best_path([numbered[name] for name in names], [sequences[name] for name in names])
-
-    results = []
+    """DEC-102's leave-one-out STA classification with the W4A code and a selected tolerance."""
+    readers = {}
     for group, members in groups.items():
-        for name in members:
-            paths = {other: path_without(other, name if other == group else None) for other in groups}
-            predicted = classify(sequences[name], paths["novice"], paths["experienced"])[0]
-            results.append({"developer": name, "group": group, "predicted": predicted})
-    return results
+        fixations = {name: tolerance_sweep.fixations_of(rows) for name, rows in members.items()}
+        readers[group] = tolerance_sweep.Group(fixations)
+
+    def selected(group: tolerance_sweep.Group, left_out: str | None) -> str:
+        """The selected path of a group without the left-out Developer."""
+        return group.selected_path(left_out)[0]
+
+    results = tolerance_sweep.leave_one_out(readers, selected)
+    return [{"developer": name, "group": group, "predicted": predicted} for name, group, predicted in results]
 
 
 def baseline_results(name: str, groups: Groups) -> list[dict]:

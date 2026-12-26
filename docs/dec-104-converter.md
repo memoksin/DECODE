@@ -9,7 +9,7 @@ Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerç
 - Toplantı notundaki `[A, 188], [C, ...]` gösterimi bu dosyadaki satır sırasının mantıksal halidir: her satır bir fixation, aynı Developer'ın satırları zaman sırasında.
 - AOI: (x, y) noktası 3×3 grid hücresine çevrilir; hücre sınırları DEC-64'teki `grid.py` ile aynı.
 - Converter'ın çıktısı, DEC-63'ün STA-DS'te çalıştırdığı `synthetic_novice.tsv` ile aynı dizilerde (N1, N2) satır satır aynı.
-- **Gerçek veri (21 Aralık 2026):** 7790 I-DT fixation'ından `Code_A_experienced.tsv` (19 Developer, 1819 satır) ve `Code_A_novice.tsv` (17 Developer, 1316 satır) üretildi (`--merge`; 688 fixation görsel dışı). STA-DS bu dosyalarla çalıştı (DEC-67, DEC-102). Ayrıntı aşağıdaki tarihli bölümlerde. Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
+- **Gerçek veri (21 Aralık 2026):** 7790 I-DT fixation'ı (Code A, 36 Developer); 688'i görsel dışı. STA girdisi `--merge` olmadan üretilir (DEC-67, DEC-102). Ayrıntı aşağıdaki tarihli bölümlerde. Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
 
 ## Yöntem
 
@@ -47,7 +47,7 @@ python experiments/dec-104/convert.py --test
 ## Todo
 
 - [x] Fixation listesi üretildi (`batch_fixations.py`, 21 Aralık 2026) ve Code A dosyaları yazıldı.
-- [x] Dosyalar STA-DS ile çalıştırıldı (DEC-67, DEC-102).
+- [x] Dosyalar STA ile çalıştırıldı (DEC-67, DEC-102).
 - [x] Art arda aynı hücre birleştirilir (Burcu Baran, 20 Aralık 2026).
 - [ ] Ekip kararı: üst kenarın üstündeki fixation'lar (A: atılır, B: üst satıra sayılır).
 - [x] Kod görselleri (DEC-87, DEC-106): LengthOfLast 747×435, InsertSort 615×385, ArrayAverage 593×310, DumpSorting 736×735.
@@ -194,30 +194,22 @@ Sınırlamalar:
 
 ### Gerçek veriyle DEC-67 / 68 / 102 çalıştırma sırası (20 Aralık 2026, hazırlık)
 
-Hazırlık notu: komutlar kısmi veriyle (6 Developer: P01, P66, P67, P68, P70, P71) uçtan uca çalıştırılıp doğrulandı; çıktılar geçici klasörde, **bulgu değil**, kayıt altına alınmadı. Gerçek çalıştırma 37 Developer inince yapılacak.
+Komutlar (`--merge` **kullanılmaz**; STA birleştirmeyi kendisi yapar):
 
-Önkoşul: STA-DS tek dosyası (`sta-ds-custom-participantbased.py`, commit `8c3939e`), repoya konmaz (lisans yok), yerelde bir yerde durur. Aşağıda `<STA>` yerine yolu yaz.
-
-1. Hat (37 Developer, art arda aynı AOI birleşik):
+1. Hat:
 
 ```
 python experiments/dec-104/batch_fixations.py
-python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --merge --out experiments/dec-104/rec/out/sta
+python experiments/dec-104/convert.py experiments/dec-104/rec/out/fixations.csv --size "Code A=747x435" --out experiments/dec-104/rec/out/sta
 ```
 
 2. `experiments/dec-104/rec/out/qc.csv` içindeki `flags` dolu satırlara bak, işaretlenenleri çalıştırmadan önce karara bağla (dışarıda bırakılacaksa `fixations.csv`'den çıkarıp 1'in ikinci komutunu yeniden çalıştır).
-3. DEC-67, trending path (her grup için bir komut):
-
-```
-python experiments/dec-63/run_sta.py <STA> experiments/dec-104/rec/out/sta/Code_A_experienced.tsv
-python experiments/dec-63/run_sta.py <STA> experiments/dec-104/rec/out/sta/Code_A_novice.tsv
-```
-
-4. DEC-68, bir Developer'ı iki yola karşılaştırma: yollar 3. adımdan alınır, dizi `fixations.csv`'den; tek dizi için `python experiments/dec-68/compare.py <dizi> --novice <yol> --experienced <yol>`.
+3. DEC-67 ve DEC-68, trending path'leri kur: `python experiments/dec-68/predict.py --save experiments/dec-104/rec/out/sta`
+4. Tek dizi sınıflandırma: `python experiments/dec-68/predict.py <dizi>`
 5. DEC-102, leave-one-out doğruluk:
 
 ```
-python experiments/dec-102/leave_one_out.py experiments/dec-104/rec/out/sta --sta <STA>
+python experiments/dec-102/tolerance_sweep.py experiments/dec-104/rec/out/sta Code_A --out experiments/dec-104/rec/out/w4a
 ```
 
 6. Sonuçlar `docs/dec-67-trending-path.md`, `dec-68-string-matching.md`, `dec-102-leave-one-out.md` içine yazılır (ölçümler, tarih, donanım) ve üçünün üstündeki "yalnız sentetik veri" uyarısı kaldırılır; gerçek çalıştırmada kaç Developer'ın işlendiği ve kaçının QC'de işaretlendiği açıkça yazılır.
@@ -249,26 +241,6 @@ Her Developer'ın fixation'ları kod görselinin üstüne çizildi (`experiments
 - P42'de yalnız 58 fixation var (0,92/s) ve %47'si üst kenarın üstünde: bu Developer'ın verisi güvenilir görünmüyor.
 - Karar bekliyor (ekip): (a) atılmaya devam + not, (b) Developer başına dikey kayma düzeltmesi (yöntem gerekir), (c) en bozuk Developer'ları (P24, P42, P60) analizden çıkarmak, (d) üst kenara yakın fixation'ları ilk satıra saymak. Öneri: karar verilene kadar DEC-67/68/102'yi (a) ve (d) ile iki kez çalıştırıp farkı rapor etmek.
 
-### DEC-102 gerçek veriyle, iki yöntemle (21 Aralık 2026, Burcu Baran'ın isteğiyle agent çalıştırdı)
+### Üst kenar kuralının DEC-102 sonucuna etkisi (26 Aralık 2026)
 
-Amaç: üst kenarın üstündeki fixation'ların atılması (A) ile ilk satıra sayılması (B) sonucu değiştiriyor mu. **Yöntem duyarlılığı**; hangisinin doğru olduğunu söylemez. Veri: 36 Developer (19 experienced, 17 novice), Code A, I-DT 3°, art arda aynı AOI birleştirilmiş (`convert.py --merge`).
-
-- A: `--snap-top` yok; 688 fixation görsel dışı olduğu için atıldı (7790'ın %8,8).
-- B: `--snap-top 100`; görselin en çok 100 px üstündeki ve genişliği içindeki 630 fixation üst satıra sayıldı, 58 atıldı. 100 px kaynaksız seçim (dışarı düşenlerin %90'ı 93 px içinde).
-- Araç: STA-DS `sta-ds-custom-participantbased.py`, commit `8c3939e`, Windows klonunda 16.330 B (CRLF; satır sonları dışında DEC-63'te kullanılan 15.882 B'lık dosyayla aynı). `leave_one_out.py`, tolerance 0,50–0,99 yalnız eğitim verisinde seçilir.
-
-| | A: atıldı | B: üst satıra sayıldı |
-|---|---|---|
-| Experienced doğru | 15/19 (%78,9) | 11/19 (%57,9) |
-| Novice doğru | 8/17 (%47,1) | 10/17 (%58,8) |
-| Toplam doğru | **23/36 (%63,9)** | **21/36 (%58,3)** |
-| Kararsız | 2 | 2 |
-| Toplam için %95 güven aralığı (Wilson) | %47,6–77,5 | %42,2–72,9 |
-| Şansa (%50) karşı tek yönlü binom p | 0,066 | 0,203 |
-| Çoğunluk sınıfına (19/36, %52,8) karşı p | 0,121 | 0,309 |
-
-- **İki yöntemde de doğruluk şans düzeyinden anlamlı farklı değil** (p > 0,05; güven aralıkları %50'yi ve çoğunluk sınıfını içeriyor).
-- Toplam doğruluk A'da 2 Developer daha iyi, ama grup bazında fark büyük: experienced 4 Developer azaldı, novice 2 Developer arttı. A'da sınıflandırıcı experienced'a kayıyor (experienced %79, novice %47); B'de dengeli (%58 / %59). Yani A'nın toplamdaki avantajı, bir gruba yanlı çalışmasından gelebilir.
-- Bu 36 kişilik veride 1–2 Developer'lık farklar gürültü sınırında; A ile B arasındaki 2 Developer'lık toplam fark yorumlanmamalı.
-- Sınırlamalar: tek kod (Code A), tek eşik (100 px), I-DT 3° tek ayar, kalibrasyon kayması düzeltilmedi, QC'de işaretlenen 19 Developer dahil. DEC-108 (baseline) ve DEC-109 (istatistik testi) bu sonuçla karşılaştırılmadı.
-- Ham sonuç dosyaları: `experiments/dec-104/rec/out/loo_drop.txt`, `loo_snap100.txt` (yerelde).
+Üst kenarın üstündeki fixation'ların atılması (A) ile en çok 100 px üstündekilerin ilk satıra sayılması (B). **Duyarlılık**; hangisinin doğru olduğunu söylemez. Code A, 36 Developer: A 25/36, B 17/36. Ayrıntı `docs/dec-102-leave-one-out.md`.
