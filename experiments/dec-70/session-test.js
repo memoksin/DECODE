@@ -27,7 +27,7 @@ const path = require('path');
 const { chromium } = require('playwright-core');
 
 const MIROTALK = path.join(__dirname, '../../app/mirotalk');
-const REC = path.join(MIROTALK, 'app/rec');
+const REC = path.join(__dirname, 'rec/videos'); // not app/rec: a new server deletes the unfinished videos there
 const PORT = 3070; // not MiroTalk's 3010: a server of your own may be running
 const MAIL_PORT = 3071;
 const URL = `https://localhost:${PORT}`;
@@ -94,6 +94,7 @@ function startServer() {
             PORT,
             SFU_ANNOUNCED_IP: '127.0.0.1',
             RECORDING_ENABLED: 'true',
+            RECORDING_DIR: path.relative(path.join(MIROTALK, 'app/src'), REC),
             STATS_ENABLED: 'false',
             DECODE_ANALYSIS: String(analyse),
             EMAIL_HOST: '127.0.0.1',
@@ -270,7 +271,8 @@ async function runComplete(openBrowser, mails) {
 
     if (!analyse) {
         await status(interviewer, 'analysis is switched off');
-        for (const file of [video, video.replace('.webm', '.json')]) fs.rmSync(path.join(REC, file));
+        for (const file of [video, video.replace('.webm', '.json'), `${video}.retention.json`])
+            fs.rmSync(path.join(REC, file));
         return;
     }
     await status(interviewer, 'analysis has started');
@@ -284,7 +286,7 @@ async function runComplete(openBrowser, mails) {
 }
 
 (async () => {
-    fs.mkdirSync(path.join(__dirname, 'rec'), { recursive: true });
+    fs.mkdirSync(REC, { recursive: true });
     if ([...videos('dec70cancel'), ...videos('dec70full')].length) throw new Error(`old test videos in ${REC}`);
     const mails = [];
     const mailServer = startMailServer(mails);
@@ -315,10 +317,14 @@ async function runComplete(openBrowser, mails) {
         }
         throw error;
     } finally {
-        await Promise.all(browsers.map((browser) => browser.close()));
+        await Promise.race([
+            Promise.all(browsers.map((browser) => browser.close())),
+            new Promise((resolve) => setTimeout(resolve, 5000)), // Chrome sometimes closes without an answer
+        ]);
         server.kill();
         mailServer.close();
     }
+    process.exit(); // a browser without an answer would keep this program running
 })().catch((error) => {
     console.error(error);
     process.exit(1);
