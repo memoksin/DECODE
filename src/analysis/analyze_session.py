@@ -1,15 +1,15 @@
 """DEC-70: one recorded session -> gaze -> fixations -> AOI sequence -> classification report.
 
   analyze_session.py rec/X.webm                 full analysis; X.json (the events) must sit next to it
-  analyze_session.py rec/X.webm --reuse         skip the gaze model, use the cached X-gaze.csv
+  analyze_session.py rec/X.webm --reuse         skip the gaze model, use the cached X-gaze-nc.csv
   analyze_session.py --test                     self-check (numpy only, no models)
 
 Input is the recording of the DEC-116 screens, made inside MiroTalk (docs/dec-70-mirotalk-entegrasyon.md).
-Each step is the existing one: gaze and fixations DEC-84, screen mapping DEC-39, 3x3 cells DEC-66,
+Calibrated gaze-nc points (DEC-115), I-DT (DEC-84), 3x3 cells (DEC-66),
 trending paths and string matching DEC-68, report page DEC-85. This file only connects them.
-Output next to the video: X-gaze.csv, X-fixations.csv, X-result.json, X-report.html.
+Output next to the video: X-gaze-nc.csv, X-fixations.csv, X-result.json, X-report.html.
 
-Run from src/analysis with the L2CS weights (see src/README.md):
+Run from src/analysis with the gaze-nc weights (see src/README.md):
   uv run --python 3.12 python analyze_session.py rec/X.webm
 """
 
@@ -25,8 +25,9 @@ HERE = Path(__file__).resolve().parent
 STA = HERE.parent / "sta"
 sys.path.insert(0, str(STA))
 
+import gaze_nc
 import idt
-from calibration import fit, px_to_deg
+from calibration import px_to_deg
 from code_grid import image_cell
 from predict import predict
 
@@ -34,7 +35,6 @@ REPORT_PAGE = HERE / "report.html"
 REPORT_DATA_TAG = '<script type="application/json" id="embedded-results">'
 CELL_NAMES = "ABCDEFGHI"
 DISCARD_MS = 500  # the eyes still travel to a new dot; same value as the DEC-39 pilot
-MIN_DOTS = 6  # fewer calibration dots with a face: no fit (DEC-39)
 CALIBRATION_LIMIT_DEG = 2.0  # placeholder: the team has not decided it yet (DEC-69)
 
 # Snippets of the code screen: size in the dataset's own pixels, and the trending paths of that code.
@@ -119,23 +119,18 @@ def samples_in(rows, start_ms, end_ms):
     return np.array(angles).reshape(-1, 2)
 
 
-def fit_screen(rows, dots, window):
-    """Fit gaze angles -> percent of the page on the calibration dots (DEC-39 ridge regression).
-
-    Raises:
-        ValueError: too few dots have frames with a face.
-    """
-    angles, targets, used_dots = [], [], 0
-    for dot in dots:
-        samples = samples_in(rows, dot["from_ms"], dot["to_ms"])
-        if dot["group"] != "calibration" or not len(samples):
-            continue
-        used_dots += 1
-        angles.append(samples)
-        targets.append(np.tile([100 * dot["x_px"] / window[0], 100 * dot["y_px"] / window[1]], (len(samples), 1)))
-    if used_dots < MIN_DOTS:
-        raise ValueError(f"the face was visible on only {used_dots} calibration dots, {MIN_DOTS} are needed")
-    return fit(np.concatenate(angles), np.concatenate(targets))
+def session_screen(recording, dots, screen_inch, distance_cm):
+    """Derive physical scale from screen CSS dimensions and the assumed diagonal."""
+    calibration = [dot for dot in dots if dot["group"] == "calibration"]
+    if not calibration:
+        raise ValueError("the recording has no calibration")
+    window = window_at(recording["events"], calibration[-1]["to_ms"])
+    screen = recording["screen"]
+    dimensions = (screen.get("width"), screen.get("height"), *window, screen_inch, distance_cm)
+    if not all(value and math.isfinite(value) and value > 0 for value in dimensions):
+        raise ValueError("invalid screen size or viewing distance")
+    mm_per_px = screen_inch * 25.4 / math.hypot(screen["width"], screen["height"])
+    return gaze_nc.Screen(window, mm_per_px, distance_cm * 10)
 
 
 def validation_error(rows, dots, group, to_percent, geometry):
@@ -147,7 +142,7 @@ def validation_error(rows, dots, group, to_percent, geometry):
         rows: gaze rows.
         dots: result of dot_windows().
         group: "before_reading" or "after_reading".
-        to_percent: result of fit_screen().
+        to_percent: visual angles to page percentages.
         geometry: {window, px_per_cm, distance_cm}.
     """
     predicted, targets = [], []
@@ -214,8 +209,8 @@ def analyse(rows, recording, screen_inch, distance_cm):
     Args:
         rows: gaze rows (t_ms, yaw, pitch) of the whole recording.
         recording: content of the events JSON.
-        screen_inch: assumed screen diagonal; only used to turn the error into degrees.
-        distance_cm: assumed distance to the screen; same use.
+        screen_inch: assumed screen diagonal; sets the calibration scale.
+        distance_cm: assumed distance for visual angles.
 
     Returns:
         (result dict, fixation list).
@@ -223,20 +218,12 @@ def analyse(rows, recording, screen_inch, distance_cm):
     events = recording["events"]
     start_ms, end_ms = reading_window(events)
     dots = dot_windows(events)
-    calibration_dots = [dot for dot in dots if dot["group"] == "calibration"]
-    if not calibration_dots:
-        raise ValueError("the recording has no calibration")
-    window = window_at(events, calibration_dots[-1]["to_ms"])
-    to_percent = fit_screen(rows, dots, window)
-
-    screen = recording["screen"]
-    if not screen.get("width") or not screen.get("height"):
-        raise ValueError("the recording has no screen size")
-    geometry = {
-        "window": window,
-        "px_per_cm": math.hypot(screen["width"], screen["height"]) / (screen_inch * 2.54),
-        "distance_cm": distance_cm,
-    }
+    screen = session_screen(recording, dots, screen_inch, distance_cm)
+    window = screen.page
+    to_percent = screen.percent
+    geometry = {"window": window, "px_per_cm": 10 / screen.mm_per_px, "distance_cm": distance_cm}
+    if not any(row["yaw"] not in ("", None) for row in rows):
+        raise ValueError("no face detected after calibration")
     errors = {}
     for group in ("before_reading", "after_reading"):
         errors[group] = validation_error(rows, dots, group, to_percent, geometry)
@@ -255,6 +242,7 @@ def analyse(rows, recording, screen_inch, distance_cm):
     window_changed = window_at(events, start_ms) != window or bool(sizes - {window})
     reasons = unreliable_reasons(errors, window_changed)
     return {
+        "gaze_model": "gaze-nc",
         "snippet": snippet,
         "sequence": sequence,
         "prediction": prediction["prediction"] if prediction else None,
@@ -311,78 +299,13 @@ def report_html(data):
 # ---------- self-check ----------
 
 
-def synthetic_recording():
-    """A session with known gaze: angles are a linear function of the place on a 1000 x 500 page."""
-    events = [{"t_ms": 0.0, "type": "window_size", "width": 1000, "height": 500}]
-    rows = []
-
-    def look_at(x_px, y_px, start_ms, duration_ms):
-        for time_ms in np.arange(start_ms, start_ms + duration_ms, 1000 / 30):
-            rows.append({"t_ms": round(float(time_ms), 1), "yaw": (x_px - 500) / 25, "pitch": (250 - y_px) / 25})
-
-    def show_dots(places, start_ms, **label):
-        for x_share, y_share in places:
-            place = {"x_px": 1000 * x_share, "y_px": 500 * y_share}
-            events.append({"t_ms": start_ms, "type": "dot_start", **label, **place})
-            look_at(place["x_px"], place["y_px"], start_ms, 1000)
-            events.append({"t_ms": start_ms + 1000, "type": "dot_end"})
-            start_ms += 1000
-
-    grid = [(x, y) for y in (0.1, 0.5, 0.9) for x in (0.1, 0.5, 0.9)]
-    checks = [(x, y) for y in (0.3, 0.7) for x in (0.3, 0.7)]
-    events.append({"t_ms": 0.0, "type": "calibration_start"})
-    show_dots(grid, 0.0, set="calibration")
-    show_dots(checks, 9000.0, set="validation", round="before_reading")
-    panel = {"left": 100, "top": 50, "width": 800, "height": 400}
-    layout = {"snippet": "LengthOfLast", "panel": panel, "viewport": {"width": 1000, "height": 500}}
-    events += [{"t_ms": 13000.0, "type": "code_layout", **layout}, {"t_ms": 13000.0, "type": "code_start"}]
-    # cells A, E, I, then the white margin outside the code
-    for index, (x_px, y_px) in enumerate([(200, 100), (500, 250), (800, 400), (30, 20)]):
-        look_at(x_px, y_px, 13000 + 500 * index, 500)
-    events.append({"t_ms": 15000.0, "type": "code_end"})
-    show_dots(checks, 15000.0, set="validation", round="after_reading")
-    recording = {
-        "started_at": "2026-12-25T01:02:03.000Z",
-        "duration_ms": 19000,
-        "screen": {"width": 1000, "height": 500},
-        "developer": "</script>",
-        "events": events,
-    }
-    return rows, recording
-
-
 def self_test():
-    """Check the sequence, the error, the reliability rules and the report on a session with known gaze."""
-    rows, recording = synthetic_recording()
-    result, found = analyse(rows, recording, 15.6, 60)
-    assert result["sequence"] == "AEI" and len(found) == 4, (result, found)
-    assert result["gaze_error_deg"]["before_reading"] < 0.1 and result["reliable"], result
-    assert result["prediction"] in ("novice", "experienced", "undecided")
+    """Run the standalone checks for analyze_session."""
+    import runpy
+    from pathlib import Path
 
-    # the head moved during reading: the check after reading must catch it
-    shifted = [dict(row, yaw=row["yaw"] + 8) if row["t_ms"] >= 15000 else row for row in rows]
-    result, _ = analyse(shifted, recording, 15.6, 60)
-    assert not result["reliable"] and "after reading" in result["unreliable_reasons"][0], result
-
-    # an older, bad calibration try must not be used
-    old_try = [
-        {"t_ms": -2000.0, "type": "calibration_start"},
-        {"t_ms": -2000.0, "type": "dot_start", "set": "calibration", "x_px": 1, "y_px": 1},
-        {"t_ms": -1000.0, "type": "dot_end"},
-    ]
-    assert len(dot_windows(old_try + recording["events"])) == 17
-
-    no_face = [dict(row, yaw="", pitch="") for row in rows]
-    for bad_rows, bad_recording in ((no_face, recording), (rows, dict(recording, events=recording["events"][:5]))):
-        try:
-            analyse(bad_rows, bad_recording, 15.6, 60)
-        except ValueError:
-            continue
-        raise AssertionError("a recording without calibration or reading must be refused")
-
-    page = report_html(report_data(result, recording))
-    assert "\\u003c/script>" in page and '"synthetic": false' in page
-    print("ok")
+    checks = runpy.run_path(str(Path(__file__).resolve().parents[2] / "tests" / "test_analyze_session.py"))
+    return checks["self_test"]()
 
 
 def parse_args():
@@ -410,18 +333,24 @@ def main():
         return
     video = args.video.resolve()
     recording = json.loads(video.with_suffix(".json").read_text(encoding="utf-8"))
-    windows = [(dot["from_ms"], dot["to_ms"]) for dot in dot_windows(recording["events"])]
+    dots = dot_windows(recording["events"])
+    screen = session_screen(recording, dots, args.screen_inch, args.distance_cm)
+    windows = [(dot["from_ms"], dot["to_ms"]) for dot in dots]
     windows.append(reading_window(recording["events"]))
 
     def is_needed(time_ms):
         return any(start <= time_ms <= end for start, end in windows)
 
-    gaze_csv = video.with_name(video.stem + "-gaze.csv")
+    gaze_csv = video.with_name(video.stem + "-gaze-nc.csv")
+    cache_key = f"{screen.page}-{screen.mm_per_px}-{screen.distance_mm}-{args.step}"
     if args.reuse:
         rows, info = idt.read_gaze_csv(gaze_csv), {}
+        if not rows or rows[0].get("geometry") != cache_key:
+            raise ValueError("gaze-nc geometry or sampling changed, rerun without --reuse")
     else:
-        rows, info = idt.gaze_of(video, keep=is_needed, step=args.step)
-        idt.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch"])
+        rows, info = gaze_nc.gaze_of(video, dots, screen, is_needed, args.step)
+        rows[0]["geometry"] = cache_key
+        idt.write_csv(gaze_csv, rows, ["t_ms", "yaw", "pitch", "geometry"])
     result, found = analyse(rows, recording, args.screen_inch, args.distance_cm)
     result.update(info)
     columns = ["start_ms", "dur_ms", "yaw", "pitch", "n", "x_pct", "y_pct", "cell"]

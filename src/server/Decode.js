@@ -47,13 +47,11 @@ const CHROME_PATHS = [
     '/usr/bin/chromium',
 ];
 
-/** Python of the DEC-45 environment, which has the gaze model's packages. */
+/** Use the gaze-nc environment unless the operator supplied an interpreter. */
 function analysisPython() {
     if (process.env.DECODE_PYTHON) return process.env.DECODE_PYTHON;
     const inside = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';
-    const python = path.join(REPO, 'src/analysis/.venv', inside);
-    const legacy = path.join(REPO, 'experiments/dec-45/.venv', inside);
-    return !fs.existsSync(python) && fs.existsSync(legacy) ? legacy : python;
+    return path.join(REPO, 'src/analysis/.venv', inside);
 }
 
 /** Runs the analysis. Resolves when the result and the report are next to the video. */
