@@ -30,6 +30,7 @@ const WEB_PORT = 3010;
 const TURN_PORT = 3478;
 const PUBLIC_WEB_PORT = 443; // Funnel allows only 443, 8443 and 10000
 const PUBLIC_TURN_PORT = 8443;
+const SERVER_LOG = path.join(os.tmpdir(), 'decode-server.log'); // of the last start
 const TAILSCALE_STATE = path.join(os.homedir(), '.decode-tailscale'); // the sign-in is kept here
 const TAILSCALE_NAME = 'decode'; // first part of the public address
 
@@ -162,7 +163,7 @@ function run(programs, cleanUp, running = []) {
             stopAll(1);
         });
         child.on('exit', (code) => {
-            if (!stopping) console.error(`${name} ended (${code}). Everything is stopped.`);
+            if (!stopping) console.error(`${name} ended (${code}). Everything is stopped. Server log: ${SERVER_LOG}`);
             stopAll(1);
         });
         children.push(child);
@@ -170,18 +171,43 @@ function run(programs, cleanUp, running = []) {
     for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopAll(0));
 }
 
+/** Waits until the meeting server answers, then prints where to go. A server that ended has said so itself. */
+async function showAddress() {
+    const address = `http://localhost:${WEB_PORT}/decode/open.html`;
+    while (process.exitCode === undefined) {
+        const response = await fetch(address).catch(() => null); // not started yet
+        if (response?.ok) {
+            console.log(`\n  DECODE is running. Keep this window open; Ctrl+C stops it.`);
+            console.log(`  Open on this computer:  ${address}`);
+            console.log(`  Server log:             ${SERVER_LOG}\n`);
+            return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+}
+
 async function main(args) {
+    // Another server would answer in place of ours. After Ctrl+C the old one may need 30 seconds to end.
+    const isBusy = await fetch(`http://localhost:${WEB_PORT}/`).then(
+        () => true,
+        () => false
+    );
+    if (isBusy) throw new SetupError(`Port ${WEB_PORT} is in use: DECODE is already running or still closing.`);
     const team = args.includes('--team');
     const address = localAddress();
     const server = { name: 'MiroTalk', command: process.execPath, args: ['app/src/Server.js'] };
-    const startServer = (settings) => ({ ...server, options: { cwd: MIROTALK, env: { ...process.env, ...settings } } });
-    const showAddress = () =>
-        console.log(`\n  Open on this computer:  http://localhost:${WEB_PORT}/decode/open.html\n`);
+    // MiroTalk writes hundreds of lines, which would push the address off the screen.
+    fs.rmSync(SERVER_LOG, { force: true });
+    const log = fs.openSync(SERVER_LOG, 'w', 0o600);
+    const startServer = (settings) => ({
+        ...server,
+        options: { cwd: MIROTALK, env: { ...process.env, ...settings }, stdio: ['ignore', log, log] },
+    });
 
     if (args.includes('--local')) {
         const publicUrl = `https://${address}:${WEB_PORT}`;
         run([startServer(serverSettings({ address, team, publicUrl }))], () => {});
-        showAddress();
+        await showAddress();
         return;
     }
 
@@ -204,7 +230,7 @@ async function main(args) {
         () => fs.rmSync(folder, { recursive: true, force: true }),
         [daemon]
     );
-    showAddress();
+    await showAddress();
 }
 
 if (require.main === module) {
