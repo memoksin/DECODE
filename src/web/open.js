@@ -9,15 +9,36 @@ function showMessage(text) {
     element('message').hidden = false;
 }
 
-async function openSession() {
+async function loadSettings() {
+    try {
+        const response = await fetch('/decode/report-settings');
+        if (!response.ok) throw new Error('Report settings are unavailable.');
+        const { canAnalyse, canEmail } = await response.json();
+        element('report-label').hidden = !canEmail;
+        element('report-email').hidden = !canEmail;
+        element('report-email').disabled = !canEmail;
+        element('delivery').textContent = canEmail ? 'Check the address before starting the reading.' :
+            canAnalyse ? 'E-mail is not configured. Reports stay on the server.' : 'Automatic analysis is off.';
+        element('open').disabled = false;
+    } catch (error) {
+        showMessage(error.message);
+    }
+}
+
+async function openSession(event) {
+    event.preventDefault();
     element('open').disabled = true;
     try {
-        const response = await fetch('/decode/open', { method: 'POST' });
+        const response = await fetch('/decode/open', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: element('report-email').value.trim() }),
+        });
         const answer = await response.json();
         if (!response.ok) throw new Error(answer.error);
         element('link').value = answer.shareUrl;
         element('join').href = answer.hostUrl;
-        element('open').hidden = true;
+        element('open-form').hidden = true;
         element('opened').hidden = false;
         element('message').hidden = true;
     } catch (error) {
@@ -36,5 +57,6 @@ async function copyLink() {
     }
 }
 
-element('open').addEventListener('click', openSession);
+element('open-form').addEventListener('submit', openSession);
+loadSettings();
 element('copy').addEventListener('click', copyLink);

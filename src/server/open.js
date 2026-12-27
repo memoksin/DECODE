@@ -138,6 +138,8 @@ function serverSettings({ address, team, publicUrl, turnSecret, turnUrl }) {
         SERVER_HOST_URL: publicUrl,
         SFU_ANNOUNCED_IP: address,
         RECORDING_ENABLED: 'true',
+        DECODE_ANALYSIS: 'true',
+        DECODE_MAIL_FILE: path.join(os.homedir(), '.config', 'decode', 'mail.json'),
         DECODE_ONLY_OPENED: 'true',
         DECODE_PUBLIC_URL: publicUrl,
     };

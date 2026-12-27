@@ -103,7 +103,7 @@ const { assignFallbackPresenter, isConfiguredPresenter, isOidcConfiguredPresente
 const ServerApi = require('./ServerApi');
 const { getForcedExitTargets, scheduleForcedDisconnect } = require('./ForcedExit');
 const { getJwtKeys } = require('./JwtSecret');
-const { DecodeSessions } = require('../../../../src/server/Decode'); // DECODE (DEC-70)
+const { DecodeSessions, validAddress } = require('../../../../src/server/Decode'); // DECODE (DEC-70)
 const { DecodeRooms } = require('../../../../src/server/DecodeRooms'); // DECODE (DEC-86)
 const { iceServers: decodeIceServers } = require('../../../../src/server/turn'); // DECODE (DEC-86)
 const Logger = require('./Logger');
@@ -856,11 +856,19 @@ function startServer() {
         closeRoom: closeDecodeRoom,
         onlyOpened: process.env.DECODE_ONLY_OPENED === 'true',
     });
-    app.post('/decode/open', (req, res) => {
+    app.get('/decode/report-settings', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ canAnalyse: decodeSessions.canAnalyse, canEmail: decodeSessions.canEmail });
+    });
+    app.post('/decode/open', express.json({ limit: '1kb' }), (req, res) => {
         if (!decodeRooms.mayOpen(req)) {
             return res.status(403).json({ error: "Open this page on the server's own computer, at localhost." });
         }
-        const { roomId, cookie } = decodeRooms.open();
+        const email = req.body?.email;
+        if (decodeSessions.canEmail && !validAddress(email)) {
+            return res.status(400).json({ error: 'Enter a valid report e-mail address.' });
+        }
+        const { roomId, cookie } = decodeRooms.open(decodeSessions.canEmail ? email : '');
         res.setHeader('Set-Cookie', `${cookie}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`);
         res.json({ hostUrl: `/join/${roomId}?name=Interviewer&notify=0`, shareUrl: decodeShareUrl(roomId) });
     });
@@ -5668,7 +5676,10 @@ function startServer() {
                 }
             });
         };
-        onDecode('decodeState', (room, peer) => decodeSessions.getState(room, peer));
+        onDecode('decodeState', (room, peer) => ({
+            ...decodeSessions.getState(room, peer),
+            reportEmail: decodeRooms.reportEmail(room.id, peer.id),
+        }));
         onDecode('decodeStart', (room, peer, data) => decodeSessions.start(room, peer, data));
         onDecode('decodeStop', (room, peer) => decodeSessions.stop(room, peer));
         onDecode('decodeEndReading', (room, peer) => decodeSessions.endReading(room, peer));

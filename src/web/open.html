@@ -12,7 +12,12 @@
   <div class="eyebrow">DECODE</div>
   <h1>Interview session</h1>
   <p>Open a session and send the link to the Developer. They need only a browser and a webcam.</p>
-  <button class="primary" id="open" type="button">Open session</button>
+  <form id="open-form">
+    <label id="report-label" for="report-email" hidden>Interviewer e-mail for the PDF report</label>
+    <input id="report-email" type="email" autocomplete="email" maxlength="254" hidden disabled required>
+    <p id="delivery" class="small" role="status"></p>
+    <button class="primary" id="open" disabled>Open session</button>
+  </form>
   <section id="opened" hidden>
     <label for="link">Link for the Developer</label>
     <div class="row"><input id="link" readonly><button id="copy" type="button">Copy</button></div>

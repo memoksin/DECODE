@@ -16,7 +16,10 @@ const STAGE_TEXT = {
     interrupted: 'The session was interrupted. The recording is deleted.',
     analysing: 'Recording complete. The analysis has started.',
     not_analysed: 'Recording complete. The analysis is switched off on this server.',
-    analysis_failed: 'The analysis did not finish.',
+    analysis_failed: 'Analysis failed. No report was sent.',
+    pdf_failed: 'PDF creation failed. No e-mail was sent.',
+    smtp_failed: 'The mail server did not confirm acceptance. The PDF is saved on the server.',
+    mail_unconfigured: 'E-mail is not configured. The PDF is saved on the server.',
     expired: 'The 90-minute limit was reached. The video is deleted and there is no report.',
 };
 const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
@@ -59,16 +62,10 @@ function showStatus(text) {
     element('status').hidden = !text;
 }
 
-/** Text of a finished analysis. It says where the report is, never what is in it. */
-function reportText({ emailed, email }) {
-    if (emailed) return `The report was sent to ${email}.`;
-    if (email) return 'The report is ready, but the e-mail could not be sent. It is saved on the server.';
-    return 'The report is ready. It is saved on the server.';
-}
-
-/** Text of one step. While the video is still on the server, it also says how long it stays. */
 function stageText(session) {
-    if (session.stage === 'reported') return reportText(session);
+    if (session.stage === 'reported') {
+        return session.emailed ? `The mail server accepted the report for ${session.email}.` : STAGE_TEXT.smtp_failed;
+    }
     const text = STAGE_TEXT[session.stage];
     if (!VIDEO_LEFT_STAGES.includes(session.stage)) return text;
     if (session.teamRecording) return `${text} Team recording: the video is kept.`;
@@ -102,6 +99,9 @@ async function refresh() {
         const state = await meetingSocket.request('decodeState');
         showDevelopers(state.developers);
         element('email-row').hidden = !state.canEmail;
+        element('email').required = state.canEmail;
+        element('email').disabled = !state.canEmail;
+        if (state.canEmail && !element('email').value) element('email').value = state.reportEmail || '';
         element('no-email').hidden = state.canEmail;
         element('no-email').textContent = state.canAnalyse ? NO_EMAIL_TEXT : NO_ANALYSIS_TEXT;
         element('team-row').hidden = !state.canRecordTeam;

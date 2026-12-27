@@ -22,7 +22,7 @@
 */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
+const { startMailServer } = require('./test-smtp');
 const path = require('path');
 const { chromium } = require('playwright-core');
 
@@ -55,34 +55,6 @@ function writeTestCamera(file) {
     fs.writeFileSync(file, Buffer.concat(parts.map((part) => Buffer.from(part))));
 }
 
-/** Accepts mails and keeps them as text. Just enough SMTP for nodemailer. */
-function startMailServer(mails) {
-    return net
-        .createServer((socket) => {
-            let mail = null;
-            socket.write('220 test\r\n');
-            socket.on('error', () => {});
-            socket.on('data', (data) => {
-                const text = data.toString();
-                if (mail !== null) {
-                    mail += text;
-                    if (!mail.endsWith('\r\n.\r\n')) return;
-                    mails.push(mail);
-                    mail = null;
-                    socket.write('250 ok\r\n');
-                } else if (/^DATA/i.test(text)) {
-                    mail = '';
-                    socket.write('354 go\r\n');
-                } else if (/^QUIT/i.test(text)) {
-                    socket.end('221 bye\r\n');
-                } else {
-                    socket.write('250 ok\r\n');
-                }
-            });
-        })
-        .listen(MAIL_PORT, '127.0.0.1');
-}
-
 function startServer() {
     const server = spawn(process.execPath, ['app/src/Server.js'], {
         cwd: MIROTALK,
@@ -97,6 +69,7 @@ function startServer() {
             RECORDING_DIR: path.relative(path.join(MIROTALK, 'app/src'), REC),
             STATS_ENABLED: 'false',
             DECODE_ANALYSIS: String(analyse),
+            DECODE_MAIL_FILE: '',
             EMAIL_HOST: '127.0.0.1',
             EMAIL_PORT: MAIL_PORT,
             EMAIL_USERNAME: '',
@@ -279,7 +252,7 @@ async function runComplete(openBrowser, mails) {
     await shoot(interviewer, '8-interviewer-analysing');
     await interviewer.waitForSelector('#status:not(:has-text("analysis has started"))', { timeout: ANALYSIS_MS });
     const outcome = await interviewer.textContent('#status');
-    check(/The report was sent to/.test(outcome), `the Interviewer reads: ${outcome}`);
+    check(/The mail server accepted the report for/.test(outcome), `the Interviewer reads: ${outcome}`);
     await shoot(interviewer, '9-interviewer-reported');
     check(mails.length === 1 && /report\.pdf/.test(mails[0]), 'the PDF report arrived by e-mail');
     check(videos(room).length === 0, 'the video is deleted after the analysis');
@@ -289,7 +262,7 @@ async function runComplete(openBrowser, mails) {
     fs.mkdirSync(REC, { recursive: true });
     if ([...videos('dec70cancel'), ...videos('dec70full')].length) throw new Error(`old test videos in ${REC}`);
     const mails = [];
-    const mailServer = startMailServer(mails);
+    const mailServer = startMailServer(mails, MAIL_PORT);
     const server = startServer();
     const browsers = [];
     try {

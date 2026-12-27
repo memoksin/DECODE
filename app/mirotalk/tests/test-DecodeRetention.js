@@ -64,7 +64,7 @@ describe('test-DecodeRetention', () => {
     };
 
     function record(sessions, options = {}) {
-        sessions.start(room, interviewer, { developerId: 'developer', code: 'A', ...options });
+        sessions.start(room, interviewer, { developerId: 'developer', code: 'A', email: 'ada@example.com', ...options });
         sessions.grantUpload(room, developer);
         fs.writeFileSync(video(), 'video');
     }
@@ -269,7 +269,7 @@ describe('test-DecodeRetention', () => {
 
     it('accepts only a real true, and only from the Interviewer', () => {
         const sessions = server({ allowTeamRecording: true });
-        const request = { developerId: 'developer', code: 'A', teamRecording: true };
+        const request = { developerId: 'developer', code: 'A', email: 'ada@example.com', teamRecording: true };
         (() => sessions.start(room, developer, request)).should.throw(/Only the Interviewer/);
         sessions.start(room, interviewer, { ...request, teamRecording: 'false' });
         sent.at(-1).data.should.deepEqual({ code: 'A' });

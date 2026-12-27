@@ -32,6 +32,14 @@ describe('test-DecodeRooms', () => {
         return { room, cookie };
     }
 
+    it('only prefills the report address for the host of that room', () => {
+        const { roomId, cookie } = rooms.open('host@example.org');
+        rooms.join({ id: roomId }, 'host', cookie);
+        rooms.reportEmail(roomId, 'host').should.equal('host@example.org');
+        rooms.reportEmail(roomId, 'developer').should.equal('');
+        rooms.reportEmail(rooms.open().roomId, 'host').should.equal('');
+    });
+
     it('gives every meeting its own unguessable name and key', () => {
         const [first, second] = [rooms.open(), rooms.open()];
         first.roomId.should.match(/^decode-[0-9a-f]{16}$/);

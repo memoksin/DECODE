@@ -30,6 +30,8 @@ describe('test-DecodeOpen', () => {
         const base = { address: '192.168.0.109', publicUrl: 'https://mac.example.ts.net' };
         const settings = serverSettings({ ...base, team: false });
         settings.NODE_ENV.should.equal('production');
+        settings.DECODE_ANALYSIS.should.equal('true');
+        settings.RECORDING_ENABLED.should.equal('true');
         settings.DECODE_ONLY_OPENED.should.equal('true');
         settings.should.not.have.property('DECODE_TURN_SECRET');
         serverSettings({ ...base, team: true }).NODE_ENV.should.equal('development');

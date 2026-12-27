@@ -20,7 +20,7 @@
     DECODE_PYTHON             Python with the analysis packages; default: src/analysis/.venv
     DECODE_CHROME             Chrome or Edge, to print the report as PDF; default: the usual places
     EMAIL_HOST, EMAIL_PORT, EMAIL_USERNAME, EMAIL_PASSWORD, EMAIL_FROM    MiroTalk's own mail settings;
-                              without EMAIL_HOST no e-mail is sent and the report stays on the server
+                              DECODE_MAIL_FILE overrides these for the demo
 */
 
 const { execFile } = require('child_process');
@@ -82,11 +82,13 @@ function writeMarker(videoPath, marker) {
     fs.renameSync(`${markerPath}.tmp`, markerPath);
 }
 
-/** Prints the HTML report as a PDF. Returns the file to send: the PDF, or the HTML when there is no Chrome. */
+/** Prints the HTML report as a PDF. Never attach HTML or a stale PDF. */
 async function printReport(htmlPath) {
     const chrome = process.env.DECODE_CHROME || CHROME_PATHS.find((candidate) => fs.existsSync(candidate));
-    if (!chrome) return htmlPath;
+    if (!chrome) throw new Error('Missing PDF renderer');
+    if (!fs.statSync(htmlPath).size) throw new Error('Empty report');
     const pdfPath = htmlPath.replace(/\.html$/, '.pdf');
+    if (fs.existsSync(pdfPath)) throw new Error('PDF already exists');
     // Its own profile: a Chrome that is already open would take over the command and print nothing.
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'decode-chrome-'));
     try {
@@ -97,26 +99,59 @@ async function printReport(htmlPath) {
     } finally {
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
-    return fs.existsSync(pdfPath) ? pdfPath : htmlPath;
+    const pdf = fs.readFileSync(pdfPath);
+    if (!pdf.subarray(0, 5).equals(Buffer.from('%PDF-')) || !pdf.subarray(-256).includes('%%EOF')) {
+        throw new Error('Invalid PDF');
+    }
+    return pdfPath;
 }
 
-/** Sends the report as an attachment. */
-function emailReport(address, reportPath) {
-    const { EMAIL_HOST, EMAIL_PORT, EMAIL_USERNAME, EMAIL_PASSWORD, EMAIL_FROM } = process.env;
-    const port = Number(EMAIL_PORT) || 587;
-    const transport = nodemailer.createTransport({
-        host: EMAIL_HOST,
-        port,
-        secure: port === 465,
-        auth: EMAIL_USERNAME ? { user: EMAIL_USERNAME, pass: EMAIL_PASSWORD } : undefined,
-    });
-    return transport.sendMail({
-        from: EMAIL_FROM || EMAIL_USERNAME,
+function validAddress(value) {
+    if (typeof value !== 'string' || value.length > 254 || /\s/.test(value) || !Validator.isValidEmail(value)) return false;
+    const [local, domain] = value.split('@');
+    return local.length <= 64 && !local.startsWith('.') && !local.endsWith('.') && !value.includes('..') &&
+        domain.split('.').every((part) => part.length <= 63 && !part.startsWith('-') && !part.endsWith('-'));
+}
+
+/** Only the demo launcher selects a private Gmail file. Tests use an explicit local SMTP host. */
+function mailSettings(env) {
+    if (env.DECODE_MAIL_FILE) {
+        try {
+            const { name, address, password } = JSON.parse(fs.readFileSync(env.DECODE_MAIL_FILE, 'utf8'));
+            if (!validAddress(address) || !/@gmail\.com$/i.test(address) || typeof password !== 'string' ||
+                !/^[a-zA-Z0-9]{16}$/.test(password.replace(/ /g, '')) ||
+                typeof name !== 'string' || !name.trim() || /[\r\n]/.test(name)) return null;
+            return {
+                host: 'smtp.gmail.com', port: 465, secure: true,
+                auth: { user: address, pass: password.replace(/ /g, '') },
+                from: { name, address },
+            };
+        } catch {
+            return null;
+        }
+    }
+    const { EMAIL_HOST: host, EMAIL_USERNAME: user, EMAIL_PASSWORD: pass } = env;
+    const port = Number(env.EMAIL_PORT || 587);
+    const from = env.EMAIL_FROM || user;
+    if (!host?.trim() || !validAddress(from) || !Number.isInteger(port) || port < 1 || port > 65535 ||
+        (user && !pass) || (host === 'smtp.gmail.com' && !user)) return null;
+    return { host, port, secure: port === 465, requireTLS: Boolean(user) && port !== 465,
+        auth: user ? { user, pass } : undefined, from };
+}
+
+/** A resolved SMTP transaction must include the single intended recipient. */
+async function emailReport({ from, ...settings }, address, reportPath) {
+    const transport = nodemailer.createTransport(settings);
+    const info = await transport.sendMail({
+        from,
         to: address,
         subject: 'DECODE: classification report',
         text: 'The classification report of your interview is attached.\n\nExtra insight only. Not a hiring decision.',
-        attachments: [{ path: reportPath }],
+        attachments: [{ filename: 'report.pdf', path: reportPath, contentType: 'application/pdf' }],
     });
+    if (info.accepted?.length !== 1 || info.accepted[0] !== address || info.rejected?.length) {
+        throw new Error('SMTP acceptance not confirmed');
+    }
 }
 
 class DecodeSessions {
@@ -142,9 +177,10 @@ class DecodeSessions {
         shareUrl = () => '',
     }) {
         Object.assign(this, { recDir, canRecord, issueUpload, isPresenter, log, allowTeamRecording, shareUrl });
-        this.steps = { analyse: analyseVideo, print: printReport, email: emailReport, ...steps };
+        const mail = mailSettings(process.env);
+        this.steps = { analyse: analyseVideo, print: printReport, email: emailReport.bind(null, mail), ...steps };
         this.canAnalyse = process.env.DECODE_ANALYSIS !== 'false';
-        this.canEmail = this.canAnalyse && Boolean(process.env.EMAIL_HOST);
+        this.canEmail = this.canAnalyse && Boolean(mail);
         this.sessions = new Map(); // room id -> latest session of the room
         this.closedFiles = new Set(); // videos that take no more parts
         this.timers = new Map(); // video path -> the timer that will delete it
@@ -188,7 +224,7 @@ class DecodeSessions {
         }
         if (RUNNING_STAGES.includes(this.sessions.get(room.id)?.stage))
             throw new Error('A session is already running.');
-        if (email && !Validator.isValidEmail(email)) throw new Error('This e-mail address is not valid.');
+        if ((this.canEmail || email) && !validAddress(email)) throw new Error('This e-mail address is not valid.');
         const session = {
             room,
             interviewerId: peer.id,
@@ -386,19 +422,27 @@ class DecodeSessions {
         session.analysed = true;
         const deleted = !session.teamRecording && this.deleteRecording(videoPath);
         this.log.info('[DECODE] Analysis finished', { video: videoPath, deleted });
-        await this.deliver(session, videoPath.replace(/\.webm$/, '-report.html'));
-        this.setStage(session, 'reported');
+        const status = await this.deliver(session, videoPath.replace(/\.webm$/, '-report.html'));
+        this.setStage(session, status);
     }
 
-    /** Prints the report and sends it. The HTML report stays on the server when one of them fails. */
+    /** Do not retry an uncertain SMTP transaction: the server may already have accepted it. */
     async deliver(session, htmlPath) {
+        let reportPath;
         try {
-            const reportPath = await this.steps.print(htmlPath);
-            if (!session.email) return;
+            reportPath = await this.steps.print(htmlPath);
+        } catch {
+            this.log.error('[DECODE] PDF generation failed');
+            return 'pdf_failed';
+        }
+        if (!session.email) return 'mail_unconfigured';
+        try {
             await this.steps.email(session.email, reportPath);
             session.emailed = true;
-        } catch (error) {
-            this.log.error('[DECODE] Report was not delivered', { report: htmlPath, error: error.message });
+            return 'reported';
+        } catch {
+            this.log.error('[DECODE] SMTP acceptance not confirmed');
+            return 'smtp_failed';
         }
     }
 
@@ -423,6 +467,7 @@ class DecodeSessions {
 
     setStage(session, stage) {
         session.stage = stage;
+        if (this.sessions.get(session.room.id) !== session) return;
         session.room.sendTo(session.interviewerId, 'decodeStatus', this.describe(session));
     }
 
@@ -460,4 +505,4 @@ class DecodeSessions {
     }
 }
 
-module.exports = { DecodeSessions };
+module.exports = { DecodeSessions, mailSettings, validAddress };

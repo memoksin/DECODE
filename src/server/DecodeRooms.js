@@ -52,10 +52,14 @@ class DecodeRooms {
         );
     }
 
-    /** Opens a meeting. The cookie ("name=value") belongs to the Interviewer's browser only. */
-    open() {
+    reportEmail(roomId, peerId) {
+        return this.isHost(roomId, peerId) ? this.meetings.get(roomId).email : '';
+    }
+
+    /** The host cookie stays in the Interviewer's browser. */
+    open(email = '') {
         const roomId = `decode-${crypto.randomBytes(8).toString('hex')}`;
-        const meeting = { key: crypto.randomBytes(32).toString('hex'), hostId: null, timer: null };
+        const meeting = { email, key: crypto.randomBytes(32).toString('hex'), hostId: null, timer: null };
         meeting.timer = setTimeout(() => this.meetings.delete(roomId), UNUSED_MS);
         meeting.timer.unref();
         this.meetings.set(roomId, meeting);

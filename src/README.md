@@ -17,7 +17,15 @@
 
 ## Invite with a link
 
-`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi. Open `http://localhost:3010/decode/open.html` on that computer, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
+`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi. Open `http://localhost:3010/decode/open.html` on that computer, enter the Interviewer’s report address when prompted, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
+
+### Report delivery
+
+The launcher enables recording and automatic analysis. It reads a private JSON object from `~/.config/decode/mail.json` on the server. Keep it outside Git with owner-only permissions (0600). Set `name` to the sender display name, `address` to the full Gmail address and `password` to a [Google app password](https://support.google.com/accounts/answer/185833). To change accounts, replace those three values and restart the launcher. Use secure input. Never paste credentials into chat or logs.
+
+Check the address in the DECODE panel before **Start**. Keep the server running through analysis and SMTP acceptance. A missing configuration leaves the PDF on the server. Analysis, PDF and SMTP failures have separate messages. SMTP acceptance cannot confirm inbox delivery. There is no automatic resend or restart recovery.
+
+Run `node experiments/dec-70/report-test.js --check-text` with Chrome, the analysis environment and pdftotext installed. Omit `--check-text` to check attachment bytes without extracting PDF text. The test uses synthetic gaze and a loopback SMTP sink.
 
 ## Decisions and limits
 
