@@ -10,11 +10,11 @@ Tarih: 22 Aralık 2026 (Mehmet, agent yardımıyla); STA sonuçları 26 Aralık 
 
 | Varyant | Yöntem | Doğru | Karıştırma ortalaması | p |
 |---|---|---|---|---|
-| drop | STA | 25/36 | 17,6 | 0,036 |
-| drop | dwell_share | 17/36 | 17,7 | 0,681 |
+| drop | STA | 18/36 | 17,6 | 0,529 |
+| drop | dwell_share | 17/36 | 17,7 | 0,679 |
 | drop | forward_share | 18/36 | 17,7 | 0,703 |
-| snap100 | STA | 17/36 | 17,5 | 0,603 |
-| snap100 | dwell_share | 21/36 | 17,7 | 0,287 |
+| snap100 | STA | 16/36 | 17,5 | 0,705 |
+| snap100 | dwell_share | 20/36 | 17,7 | 0,395 |
 | snap100 | forward_share | 11/36 | 17,8 | 0,869 |
 
 Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), STA doğru sayısı:
@@ -24,8 +24,8 @@ Zaman kaydırma (−0,5 ile +0,5 s, 0,05 s adım), STA doğru sayısı:
 | drop | 14 | 20 | 23 | 18 |
 | snap100 | 12 | 16 | 24 | 16 |
 
-- **Yukarıdaki Code A permütasyon tablosu eski 7790 fixation girdisine ait** (25/36 ve 17/36; `docs/dec-102-leave-one-out.md`, "Code A yeniden üretilebilirlik"). Güncel girdiyle (18/36 ve 16/36) permütasyon yeniden çalıştırılmadı. Kaydırma tablosu güncel kuralla uyumlu.
-- Kayıt: 26 Aralık 2026; Dell G15 5510, Windows 11 Home, Python 3.14.0; süre ölçülmedi. Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/permutation_A.txt`, `sensitivity_A.txt`.
+- Code A'da hiçbir yöntem iki varyantta da şanstan ayrılmıyor (en küçük p = 0,395). Tablo güncel 7799 fixation girdisiyle 27 Aralık 2026'da yenilendi; eski 7790 girdisindeki STA sonucu (25/36, p = 0,036) artık geçerli değil.
+- Kayıt: kaydırma 26 Aralık 2026; permütasyon 27 Aralık 2026, Burcu Baran'ın isteğiyle agent. Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0; süre ölçülmedi. Girdi SHA-256 başı `9b84bf463c46` (CRLF → LF sonrası). Ham çıktı yerelde: `experiments/dec-104/rec/out/w4a/permutation_A.txt`, `sensitivity_A.txt`.
 - Code B sonuçları aşağıda ("Code B (InsertSort), STA ile").
 
 ### Code B (InsertSort), STA ile (26 Aralık 2026)
@@ -98,7 +98,7 @@ Makaleye göre herkesçe paylaşılmayan bir ziyaret, ancak paylaşılanların e
 ## Todo
 
 - [x] Code B permütasyon ve zaman kaydırma testleri (26 Aralık 2026).
-- [ ] Code A permütasyonu güncel 7799 girdisiyle yeniden çalıştırılacak.
+- [x] Code A permütasyonu güncel 7799 girdisiyle yeniden çalıştırıldı (27 Aralık 2026).
 - [x] 25/36 ile 18/36 farkının nedeni: eski fixation girdisi (DEC-102).
 - [ ] STA neden küçük zaman farklarına bu kadar duyarlı?
 - [ ] `== True` davranışını Şükrü Hoca'ya sor.
