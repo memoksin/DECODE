@@ -42,6 +42,7 @@ Video kuralları (`src/server/Decode.js`):
 - Video, kayıt bittikten en geç 90 dakika sonra silinir. Analiz başarılıysa daha erken silinir. Hata, kapalı analiz, bekleyen kuyruk ve yeniden başlatma da kapsanır.
 - Bu kuraldan önceki, işaretsiz videolara dokunulmaz.
 - "Team recording" videoyu saklar. Yalnız `--team` ile görünür, varsayılanı kapalıdır ve onay metninde yazar. **Yayından önce kaldırılacak.**
+- "Analysis off" o oturumun analizini başlatmaz, rapor çıkmaz (demo sırasında pil için). Yalnız `--team` ile görünür. Video yine en geç 90 dakikada silinir; "Team recording" da seçiliyse saklanır.
 
 Rapor uyarıları (`src/analysis/analyze_session.py`):
 

@@ -6,7 +6,7 @@
     node src/server/open.js            the Developer can be anywhere; the link works like a Zoom link
     node src/server/open.js --local    both computers in the same Wi-Fi, no tunnel
     node src/server/open.js --address=100.x.y.z    both computers in the same Tailscale network (works on Windows)
-    ... --team                         also offers "Team recording" (development only, see Decode.js)
+    ... --team                         also offers "Team recording" and "Analysis off" (development only, see Decode.js)
 
   Then open the printed address on this computer and press "Open session".
 

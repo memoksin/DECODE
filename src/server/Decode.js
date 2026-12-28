@@ -11,6 +11,7 @@
   A video never outlives that promise: at the latest 90 minutes after the recording ended it is deleted, also
   after a failed or switched-off analysis. A marker file next to the video keeps this rule over a restart.
   TEMPORARY: the "team recording" option (keeps the team's own test videos) must be removed before release.
+  The same development servers offer "analysis off" for one session: it saves the battery in a demo.
 
   Server.js creates one DecodeSessions object and passes the socket events to it. Everything about a person
   (name, role, room) comes from the server's own data, never from the message.
@@ -163,7 +164,7 @@ class DecodeSessions {
      * @param {(room, peer) => boolean} options.isPresenter
      * @param {object} options.log
      * @param {object} [options.steps] Replaces analyse, print or email in tests.
-     * @param {boolean} [options.allowTeamRecording] Development only: a session may keep its video.
+     * @param {boolean} [options.allowTeamRecording] Development only: a session may keep its video or skip the analysis.
      * @param {(room) => string} [options.shareUrl] Link of a meeting for the Developer; empty when it has none.
      */
     constructor({
@@ -210,11 +211,14 @@ class DecodeSessions {
     }
 
     /** Invites a Developer. Nothing is recorded before they accept. */
-    start(room, peer, { developerId, code, email, teamRecording } = {}) {
+    start(room, peer, { developerId, code, email, teamRecording, skipAnalysis } = {}) {
         this.requirePresenter(room, peer);
         const isTeamRecording = teamRecording === true;
         if (isTeamRecording && !this.allowTeamRecording) {
             throw new Error('Team recordings are only possible on a development server.');
+        }
+        if (skipAnalysis === true && !this.allowTeamRecording) {
+            throw new Error('The analysis can only be switched off on a development server.');
         }
         if (!this.canRecord) throw new Error('Recording is switched off on this server.');
         if (!CODES.includes(code)) throw new Error('Choose one of the two codes.');
@@ -231,11 +235,12 @@ class DecodeSessions {
             developerId: developer.id,
             developer: developer.peer_name,
             code,
-            email: (this.canEmail && email) || '',
+            email: (this.canEmail && skipAnalysis !== true && email) || '',
             emailed: false,
             fileName: null,
             stage: 'invited',
             teamRecording: isTeamRecording,
+            willAnalyse: this.canAnalyse && skipAnalysis !== true,
             analysed: false,
             limit: new AbortController(), // aborted when the 90 minutes are over
         };
@@ -314,8 +319,8 @@ class DecodeSessions {
         const deleteAt = session.teamRecording ? null : Date.now() + RETENTION_MS;
         writeMarker(videoPath, { finished: true, delete_at: deleteAt });
         if (deleteAt) this.schedule(videoPath, RETENTION_MS, () => this.reachLimit(session, videoPath));
-        this.setStage(session, this.canAnalyse ? 'analysing' : 'not_analysed');
-        if (this.canAnalyse) this.queue = this.queue.then(() => this.analyse(session, videoPath));
+        this.setStage(session, session.willAnalyse ? 'analysing' : 'not_analysed');
+        if (session.willAnalyse) this.queue = this.queue.then(() => this.analyse(session, videoPath));
         return { saved: true };
     }
 

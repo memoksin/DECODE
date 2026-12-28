@@ -15,7 +15,7 @@ const STAGE_TEXT = {
     stopped: 'Stopped. The recording is deleted.',
     interrupted: 'The session was interrupted. The recording is deleted.',
     analysing: 'Recording complete. The analysis has started.',
-    not_analysed: 'Recording complete. The analysis is switched off on this server.',
+    not_analysed: 'Recording complete. The analysis is switched off.',
     analysis_failed: 'Analysis failed. No report was sent.',
     pdf_failed: 'PDF creation failed. No e-mail was sent.',
     smtp_failed: 'The mail server did not confirm acceptance. The PDF is saved on the server.',
@@ -46,6 +46,7 @@ const PANEL_HTML = `
     <label id="email-row" hidden>Your e-mail, for the report<input type="email" id="email" autocomplete="email"></label>
     <p class="small" id="no-email" hidden></p>
     <label class="check" id="team-row" hidden><input type="checkbox" id="team-recording">Team recording (development only): keep the video</label>
+    <label class="check" id="skip-row" hidden><input type="checkbox" id="skip-analysis">Analysis off (development only): saves battery, no report</label>
     <div class="actions end"><button class="button primary" id="start" type="submit">Start</button></div>
   </form>
   <div class="message" id="status" role="status" hidden></div>
@@ -105,6 +106,7 @@ async function refresh() {
         element('no-email').hidden = state.canEmail;
         element('no-email').textContent = state.canAnalyse ? NO_EMAIL_TEXT : NO_ANALYSIS_TEXT;
         element('team-row').hidden = !state.canRecordTeam;
+        element('skip-row').hidden = !state.canRecordTeam || !state.canAnalyse;
         shareUrl = state.shareUrl;
         element('link-row').hidden = !shareUrl;
         showSession(state.session);
@@ -122,6 +124,7 @@ async function start(event) {
             code: element('code').value,
             email: element('email').value.trim(),
             teamRecording: element('team-recording').checked,
+            skipAnalysis: element('skip-analysis').checked, // stays chosen: a forgotten click would drain the battery
         };
         showSession(await meetingSocket.request('decodeStart', request));
         element('team-recording').checked = false; // the next session must be chosen again

@@ -70,7 +70,22 @@ async function main() {
             }
         }
         assert.equal(sessions.sessions.get(room.id).stage, 'reported');
-        console.log('PASS: two sessions, two duplicate finishes rejected, one matching PDF per recipient');
+
+        // "Analysis off" is refused outside development. There it leaves the video, its 90-minute limit and no report.
+        const skipped = { developerId: peer.id, code: 'A', email: addresses[0], skipAnalysis: true };
+        assert.throws(() => sessions.start(room, host, skipped), /development server/);
+        sessions.allowTeamRecording = true;
+        peer.peer_name = 'Skipped';
+        sessions.start(room, host, skipped);
+        const video = path.join(recDir, sessions.grantUpload(room, peer).fileName);
+        fs.writeFileSync(video, '');
+        sessions.finish(room, peer, { recording });
+        await sessions.queue;
+        assert.equal(sessions.sessions.get(room.id).stage, 'not_analysed');
+        assert(fs.existsSync(video) && !fs.existsSync(path.join(recDir, 'Skipped-report.html')));
+        assert(JSON.parse(fs.readFileSync(video + '.retention.json', 'utf8')).delete_at > Date.now());
+        assert.equal(mails.length, 2);
+        console.log('PASS: two sessions, two duplicate finishes rejected, one matching PDF per recipient, analysis off');
     } finally {
         sink.close();
         fs.rmSync(recDir, { recursive: true, force: true });
