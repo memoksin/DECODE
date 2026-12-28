@@ -77,6 +77,12 @@ Donanım ve sürümler: Apple M4 Max, macOS 27.3, Node 24.19.0, Chrome 159.0.815
 - İki bilgisayar ve gerçek webcam ile internet üzerinden prova
 - Yayından önce "Team recording" seçeneğini kaldır
 
+Issue adayları (Mehmet, 28 Aralık 2026; Linear'da henüz açılmadı):
+
+- Interviewer, video gönderiminin yüzdesini panelde görsün.
+- Developer'ın "Sending the recording" ekranı küçültülebilsin; gönderim sürerken konuşmaya devam edebilsin.
+- Kod okuma bitince Developer mümkün olduğunca az rahatsız edilsin ve ekrandan hemen çıkabilsin. Açık nokta: gönderim Developer'ın tarayıcısında çalışır, sekme erken kapanırsa video eksik kalır.
+
 ## SRS için cümle
 
 The Interviewer shall be able to open a session and invite one Developer with a link; the Developer shall need only a web browser and a webcam.
