@@ -46,6 +46,10 @@ Jennings, C., Castelli, F., Boström, H., & Bruaroey, J.-I. (2025). *WebRTC: Rea
 
 Jones, C. (2017). *Software economics and function point metrics: Thirty years of IFPUG progress* (Version 10.0). Namcook Analytics. https://www.ifpug.org/wp-content/uploads/2017/04/IYSM.-Thirty-years-of-IFPUG.-Software-Economics-and-Function-Point-Metrics-Capers-Jones.pdf
 
+kkrausse. (2026a). *gaze: Webcam gaze estimation in the browser* [Computer software]. GitHub. Retrieved December 12, 2026, from https://github.com/kkrausse/gaze
+
+kkrausse. (2026b). *gaze-nc* (Checkpoint m68) [Model weights]. Hugging Face. Retrieved December 12, 2026, from https://huggingface.co/kkrausse/gaze-nc
+
 Kruchten, P. B. (1995). The 4+1 view model of architecture. *IEEE Software, 12*(6), 42–50. https://doi.org/10.1109/52.469759
 
 Lugaresi, C., Tang, J., Nash, H., McClanahan, C., Uboweja, E., Hays, M., Zhang, F., Chang, C.-L., Yong, M. G., Lee, J., Chang, W.-T., Hua, W., Georg, M., & Grundmann, M. (2019). *MediaPipe: A framework for building perception pipelines* [Preprint]. arXiv. https://arxiv.org/abs/1906.08172
@@ -55,6 +59,8 @@ McChesney, I., & Bond, R. (2021). Eye tracking analysis of code layout, crowding
 METU NCC. (2026). *CNG 491 Lecture 3: Software estimation* [Lecture slides]. ODTÜClass.
 
 Papoutsaki, A., et al. (n.d.). *WebGazer.js* [Computer software]. GitHub. https://github.com/brownhci/WebGazer
+
+Papoutsaki, A., Gokaslan, A., Tompkin, J., He, Y., & Huang, J. (2018). The eye of the typer: A benchmark and analysis of gaze behavior during typing. In *Proceedings of the 2018 ACM Symposium on Eye Tracking Research & Applications (ETRA '18)* (pp. 1–9). Association for Computing Machinery. https://doi.org/10.1145/3204493.3204552. Data: https://webgazer.cs.brown.edu/data/
 
 Papoutsaki, A., Sangkloy, P., Laskey, J., Daskalova, N., Huang, J., & Hays, J. (2016). WebGazer: Scalable webcam eye tracking using user interactions. In *Proceedings of the 25th International Joint Conference on Artificial Intelligence (IJCAI '16)* (pp. 3839–3845). AAAI Press. https://dl.acm.org/doi/10.5555/3061053.3061156
 
