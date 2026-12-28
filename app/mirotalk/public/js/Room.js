@@ -633,9 +633,10 @@ function initWhipClientControls() {
 document.addEventListener('DOMContentLoaded', function () {
     initCursorLightEffect();
     initDocumentListener();
-    socket.once('connect', () => {
-        initClient();
-    });
+    // DECODE (DEC-86): this event waits for decode.js, and the socket may connect before it. Its 'connect' would be
+    // missed and the loading screen would stay.
+    if (socket.connected) initClient();
+    else socket.once('connect', () => initClient());
 });
 
 // ####################################################
@@ -956,9 +957,21 @@ async function initRoom() {
 
 async function initEnumerateDevices() {
     console.log('01 ----> init Enumerate Devices');
-    await initEnumerateVideoDevices();
-    await initEnumerateAudioDevices();
+    // DECODE (DEC-86): an unanswered permission question must not keep anybody on the loading screen. A person who
+    // joins by link is asked when they press the camera or microphone button.
+    if (!peer_name || (await hasMediaPermission('camera'))) await initEnumerateVideoDevices();
+    if (!peer_name || (await hasMediaPermission('microphone'))) await initEnumerateAudioDevices();
     await initRoom();
+}
+
+/** DECODE (DEC-86): true when the browser may use the device without asking. Never asks by itself. */
+async function hasMediaPermission(name) {
+    try {
+        return (await navigator.permissions.query({ name })).state === 'granted';
+    } catch (err) {
+        console.warn(`Permission state of the ${name} is unknown`, err); // older browsers: ask at the button
+        return false;
+    }
 }
 
 async function refreshMyAudioVideoDevices() {
@@ -1363,6 +1376,12 @@ function updateInitMediaNotice() {
  */
 function showMediaUnavailable(kind) {
     if (!isMediaUnavailable(kind) || isRetryingMedia) return;
+
+    // DECODE (DEC-86): no error yet means that nobody was asked: ask now instead of explaining a problem.
+    if (!mediaErrors[kind] && !isPrejoinDialogVisible()) {
+        retryMediaAccess([kind]);
+        return;
+    }
 
     if (isPrejoinDialogVisible()) {
         const notice = getId('initMediaNotice');

@@ -34,6 +34,7 @@ Oda kuralları (`src/server/DecodeRooms.js`):
 
 - Oda yalnız sunucunun kendi bilgisayarında açılır. Tünelden gelen istek reddedilir. Açılmamış odaya girilemez.
 - Interviewer rolü tarayıcıdaki gizli anahtara bağlıdır. Anahtar linkte yoktur; ilk katılan kişi rolü alamaz.
+- Linkle giren kişi kamera ve mikrofon izni vermeden de odaya girer. İzin daha önce verilmediyse kapalı girer; tarayıcı, düğmeye basınca sorar.
 - Interviewer bilerek ayrılırsa toplantı herkes için hemen kapanır.
 - Bağlantı koparsa veya sayfa yenilenirse kayıt hemen durur ve silinir. Aynı tarayıcının dönmesi için 30 saniye vardır, sonra toplantı kapanır. Kayıt kendiliğinden yeniden başlamaz.
 
