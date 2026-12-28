@@ -110,7 +110,7 @@ Codex, Apple M4 Max, macOS 27.3, Node 24.19.0, Nodemailer 10.6.1, Chrome 159.0.8
 - Yerel MiroTalk ve başsız Chrome denemesinde geçersiz adres reddedildi. Geçerli adres yalnız görüşmeci paneline aktarıldı. Paylaşım bağlantısında adres yoktu.
 - `node experiments/dec-70/report-test.js --check-text` iki sentetik bakış kaydını aynı odada sıraya aldı. İki yinelenen bitirme isteği reddedildi. Yerel SMTP alıcısı iki farklı adrese birer PDF aldı. Her ek ilgili dosyayla bayt bayt eşleşti ve metinde yalnız doğru oturumun sentetik katılımcısı vardı. Kamera ve bakış modeli bu testte simüle edildi.
 - 54 DECODE testi geçti. Yapılandırma eksikliği, analiz, PDF ve SMTP hataları ayrı durumlara geçiyor.
-- Demo başlatıcısında kayıt, otomatik analiz ve e-posta açık. Gmail SMTP kimlik doğrulaması TLS üzerinden geçti. Gerçek e-posta gönderilmedi. Gelen kutusuna teslim doğrulanmadı. [Google uygulama şifreleri](https://support.google.com/accounts/answer/185833).
+- Demo başlatıcısında kayıt, otomatik analiz ve e-posta açık. Gmail SMTP kimlik doğrulaması TLS üzerinden geçti. 28 Aralık 2026'da bir test PDF'i gerçek gelen kutusuna ulaştı; gerçek bir oturumun raporu henüz gönderilmedi. [Google uygulama şifreleri](https://support.google.com/accounts/answer/185833).
 - Sunucu yalnız bir kez gönderim dener. SMTP yanıtı kaybolursa kabul durumu belirsiz kalır. Yeniden başlatma bekleyen işi sürdürmez.
 
 ## Sınırlamalar
@@ -133,7 +133,7 @@ Codex, Apple M4 Max, macOS 27.3, Node 24.19.0, Nodemailer 10.6.1, Chrome 159.0.8
 
 - [ ] İki ayrı bilgisayar ve gerçek webcam ile canlı oturum (DEC-86 provası)
 - [ ] Kalibrasyon hatası sınırı (DEC-69) ve başarısız analizde video saklama süresi: ekip kararı
-- [ ] Yetkilendirilmiş alıcıyla gerçek gelen kutusu teslimini kontrol et
+- [x] Yetkilendirilmiş alıcıyla gerçek gelen kutusu teslimini kontrol et: 28 Aralık 2026, Mehmet'in Mac'inden Gmail SMTP ile iCloud adresine test PDF'i. SMTP kabulü 2,4 s, mail Inbox'a düştü (Junk değil). Tek alıcı, tek deneme; ek gerçek rapor değildi.
 
 ## SRS için cümle
 
