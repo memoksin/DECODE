@@ -1,0 +1,18 @@
+/* DECODE (DEC-86): look of the "Open session" page. Colours from decode.css. */
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { display: grid; place-items: center; min-height: 100vh; padding: 24px; color: #fff;
+  background: #0a1024 url("wall.svg") center / cover; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+main { display: grid; gap: 20px; width: min(520px, 100%); padding: 40px; border-radius: 28px; background: #131a30f2; }
+form, section { display: grid; gap: 14px; }
+h1 { font-size: 32px; font-weight: 600; line-height: 1.14; }
+p { color: #e3edff; }
+label { font-size: 14px; font-weight: 600; }
+.eyebrow { color: #95f8ef; font-size: 12px; font-weight: 650; letter-spacing: .15em; }
+.small { font-size: 13px; }
+.row { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #8095af; border-radius: 12px; background: #0a1024; color: #fff; font: inherit; font-size: 14px; }
+button, a { height: 48px; padding: 0 24px; border: none; border-radius: 99px; background: #0a1024; color: #fff;
+  font: inherit; font-weight: 600; line-height: 48px; text-align: center; text-decoration: none; cursor: pointer; }
+.primary { background: #0877eb; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #79eee7; outline-offset: 2px; }

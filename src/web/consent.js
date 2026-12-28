@@ -10,7 +10,15 @@ import { element } from './dom.js';
 // The best picture the webcam has, up to 1080p: gaze needs detail around the eyes. 30 fps is enough.
 const VIDEO = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
 
-export const CONSENT_HTML = `
+const DELETED_TEXT = 'The video is deleted after analysis, and at the latest 90 minutes after the recording ends.';
+// Temporary, for the team's own test videos; remove before release (src/server/Decode.js).
+const TEAM_TEXT =
+    '<strong>This is a team test recording. Your video is kept without an end date, until you ask for it to be ' +
+    'deleted.</strong>';
+
+/** The consent screen. A team recording says that the video is kept instead of deleted. */
+export function consentHtml(teamRecording) {
+    return `
 <section class="scene" id="screen-consent">
   <div class="glass panel card wide">
     <div class="eyebrow">CONSENT</div>
@@ -19,7 +27,8 @@ export const CONSENT_HTML = `
     <ul>
       <li>Your webcam is used only to estimate gaze.</li>
       <li>Your video is recorded and uploaded in small parts during the session.</li>
-      <li>The video is deleted after analysis. Your gaze points, reading path and result are kept.</li>
+      <li>${teamRecording ? TEAM_TEXT : DELETED_TEXT}</li>
+      <li>Your gaze points, reading path and result are kept.</li>
       <li>The result is extra insight, not a hiring decision.</li>
     </ul>
     <label class="check"><input type="checkbox" id="agree">I have read and agree</label>
@@ -30,6 +39,7 @@ export const CONSENT_HTML = `
     </div>
   </div>
 </section>`;
+}
 
 /** Opens the webcam that is chosen in the call. A separate stream: effects and mute of the call do not touch it. */
 export function openCamera() {

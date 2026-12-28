@@ -22,12 +22,12 @@
 */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
+const { startMailServer } = require('./test-smtp');
 const path = require('path');
 const { chromium } = require('playwright-core');
 
 const MIROTALK = path.join(__dirname, '../../app/mirotalk');
-const REC = path.join(MIROTALK, 'app/rec');
+const REC = path.join(__dirname, 'rec/videos'); // not app/rec: a new server deletes the unfinished videos there
 const PORT = 3070; // not MiroTalk's 3010: a server of your own may be running
 const MAIL_PORT = 3071;
 const URL = `https://localhost:${PORT}`;
@@ -55,34 +55,6 @@ function writeTestCamera(file) {
     fs.writeFileSync(file, Buffer.concat(parts.map((part) => Buffer.from(part))));
 }
 
-/** Accepts mails and keeps them as text. Just enough SMTP for nodemailer. */
-function startMailServer(mails) {
-    return net
-        .createServer((socket) => {
-            let mail = null;
-            socket.write('220 test\r\n');
-            socket.on('error', () => {});
-            socket.on('data', (data) => {
-                const text = data.toString();
-                if (mail !== null) {
-                    mail += text;
-                    if (!mail.endsWith('\r\n.\r\n')) return;
-                    mails.push(mail);
-                    mail = null;
-                    socket.write('250 ok\r\n');
-                } else if (/^DATA/i.test(text)) {
-                    mail = '';
-                    socket.write('354 go\r\n');
-                } else if (/^QUIT/i.test(text)) {
-                    socket.end('221 bye\r\n');
-                } else {
-                    socket.write('250 ok\r\n');
-                }
-            });
-        })
-        .listen(MAIL_PORT, '127.0.0.1');
-}
-
 function startServer() {
     const server = spawn(process.execPath, ['app/src/Server.js'], {
         cwd: MIROTALK,
@@ -94,8 +66,10 @@ function startServer() {
             PORT,
             SFU_ANNOUNCED_IP: '127.0.0.1',
             RECORDING_ENABLED: 'true',
+            RECORDING_DIR: path.relative(path.join(MIROTALK, 'app/src'), REC),
             STATS_ENABLED: 'false',
             DECODE_ANALYSIS: String(analyse),
+            DECODE_MAIL_FILE: '',
             EMAIL_HOST: '127.0.0.1',
             EMAIL_PORT: MAIL_PORT,
             EMAIL_USERNAME: '',
@@ -270,24 +244,25 @@ async function runComplete(openBrowser, mails) {
 
     if (!analyse) {
         await status(interviewer, 'analysis is switched off');
-        for (const file of [video, video.replace('.webm', '.json')]) fs.rmSync(path.join(REC, file));
+        for (const file of [video, video.replace('.webm', '.json'), `${video}.retention.json`])
+            fs.rmSync(path.join(REC, file));
         return;
     }
     await status(interviewer, 'analysis has started');
     await shoot(interviewer, '8-interviewer-analysing');
     await interviewer.waitForSelector('#status:not(:has-text("analysis has started"))', { timeout: ANALYSIS_MS });
     const outcome = await interviewer.textContent('#status');
-    check(/The report was sent to/.test(outcome), `the Interviewer reads: ${outcome}`);
+    check(/The mail server accepted the report for/.test(outcome), `the Interviewer reads: ${outcome}`);
     await shoot(interviewer, '9-interviewer-reported');
     check(mails.length === 1 && /report\.pdf/.test(mails[0]), 'the PDF report arrived by e-mail');
     check(videos(room).length === 0, 'the video is deleted after the analysis');
 }
 
 (async () => {
-    fs.mkdirSync(path.join(__dirname, 'rec'), { recursive: true });
+    fs.mkdirSync(REC, { recursive: true });
     if ([...videos('dec70cancel'), ...videos('dec70full')].length) throw new Error(`old test videos in ${REC}`);
     const mails = [];
-    const mailServer = startMailServer(mails);
+    const mailServer = startMailServer(mails, MAIL_PORT);
     const server = startServer();
     const browsers = [];
     try {
@@ -315,10 +290,14 @@ async function runComplete(openBrowser, mails) {
         }
         throw error;
     } finally {
-        await Promise.all(browsers.map((browser) => browser.close()));
+        await Promise.race([
+            Promise.all(browsers.map((browser) => browser.close())),
+            new Promise((resolve) => setTimeout(resolve, 5000)), // Chrome sometimes closes without an answer
+        ]);
         server.kill();
         mailServer.close();
     }
+    process.exit(); // a browser without an answer would keep this program running
 })().catch((error) => {
     console.error(error);
     process.exit(1);

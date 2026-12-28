@@ -2073,6 +2073,10 @@ Gösterim anlık noktayı, pilot puanı I-DT sabitlemelerini kullanıyor. İki k
 
 - Panel kaydı varsa panel sınırlarını da göster.
 
+### Demo sürümü (26 Aralık 2026)
+
+[demo_replay.py](../experiments/dec-115/demo_replay.py) aynı paired kaydını ilk karşılaştırma videosunun görünümüyle, yalnız gaze-nc için çizer: turuncu daire bakılacak yer, turkuaz çember webcam tahmini, aradaki çizgi hata. Çemberin yarıçapı bu kaydın medyan hatası: 16,23 mm, 60 cm'de 1,55° (54 hedef, ilk 500 ms hariç, ikinci kalibrasyon, beş kare medyanı). Karelerin %50'sinde hedefin merkezi dairenin içinde. P95 hata 35,02 mm, 3,34°. Değerler ve lejant sağ panelde. Çıktı `rec/gaze-nc-demo-panel.mp4` (git'te yok), 1920×1080, 30 fps, 2307 kare. Tek kişi, tek kayıt. Önceki denemeler: değerler altta `rec/gaze-nc-demo.mp4` (kod f2e03dd6), cam görünüm `rec/gaze-nc-glass.mp4` (kod 9f0acd6e), koyu sade görünüm `rec/gaze-nc-simple.mp4` (kod 76438345).
+
 ### SRS için cümle
 
 > The replay visualizes synchronized predictions and targets without including camera frames.

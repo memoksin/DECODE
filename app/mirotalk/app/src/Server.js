@@ -103,7 +103,9 @@ const { assignFallbackPresenter, isConfiguredPresenter, isOidcConfiguredPresente
 const ServerApi = require('./ServerApi');
 const { getForcedExitTargets, scheduleForcedDisconnect } = require('./ForcedExit');
 const { getJwtKeys } = require('./JwtSecret');
-const { DecodeSessions } = require('../../../../src/server/Decode'); // DECODE (DEC-70)
+const { DecodeSessions, validAddress } = require('../../../../src/server/Decode'); // DECODE (DEC-70)
+const { DecodeRooms } = require('../../../../src/server/DecodeRooms'); // DECODE (DEC-86)
+const { iceServers: decodeIceServers } = require('../../../../src/server/turn'); // DECODE (DEC-86)
 const Logger = require('./Logger');
 const Validator = require('./Validator');
 const RoomPassword = require('./RoomPassword');
@@ -835,14 +837,45 @@ function startServer() {
         recDir: dir.rec,
         canRecord: serverRecordingEnabled,
         issueUpload: issueDecodeUpload,
+        allowTeamRecording: process.env.NODE_ENV === 'development', // DECODE (DEC-86): remove before release
+        shareUrl: (room) => (decodeRooms.isDecodeRoom(room.id) ? decodeShareUrl(room.id) : ''),
         isPresenter: (room, peer) =>
-            isPeerPresenter(room.id, peer.id, peer.peer_info?.peer_name, peer.peer_info?.peer_uuid),
+            decodeRooms.isDecodeRoom(room.id)
+                ? decodeRooms.isHost(room.id, peer.id)
+                : isPeerPresenter(room.id, peer.id, peer.peer_info?.peer_name, peer.peer_info?.peer_uuid),
         log,
     });
     // Runs before MiroTalk's own upload route: an ended session must not get its video back
     app.use('/recSync', (req, res, next) => {
         if (decodeSessions.isClosed(req.query.fileName)) return res.status(403).json({ error: 'Recording closed' });
         next();
+    });
+    // DECODE (DEC-86): meetings opened with a button and shared with a link
+    const decodeRooms = new DecodeRooms({
+        stopRecording: (room) => decodeSessions.interrupt(room),
+        closeRoom: closeDecodeRoom,
+        onlyOpened: process.env.DECODE_ONLY_OPENED === 'true',
+    });
+    app.get('/decode/report-settings', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ canAnalyse: decodeSessions.canAnalyse, canEmail: decodeSessions.canEmail });
+    });
+    app.post('/decode/open', express.json({ limit: '1kb' }), (req, res) => {
+        if (!decodeRooms.mayOpen(req)) {
+            return res.status(403).json({ error: "Open this page on the server's own computer, at localhost." });
+        }
+        const email = req.body?.email;
+        if (decodeSessions.canEmail && !validAddress(email)) {
+            return res.status(400).json({ error: 'Enter a valid report e-mail address.' });
+        }
+        const { roomId, cookie } = decodeRooms.open(decodeSessions.canEmail ? email : '');
+        res.setHeader('Set-Cookie', `${cookie}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`);
+        res.json({ hostUrl: `/join/${roomId}?name=Interviewer&notify=0`, shareUrl: decodeShareUrl(roomId) });
+    });
+    app.use('/join', (req, res, next) => {
+        const roomId = String(req.query.room || req.path.slice(1));
+        if (decodeRooms.mayCreate(roomId)) return next();
+        res.status(404).sendFile(path.join(__dirname, '../../../../src/web/ended.html'));
     });
     app.use('/decode', express.static(path.join(__dirname, '../../../../src/web')));
     // Use all static files from the public folder
@@ -2786,6 +2819,9 @@ function startServer() {
 
     function startServer() {
         server.listen(config?.server?.listen?.port || 3010, () => {
+            // DECODE (DEC-86): the 90-minute limit also holds after a restart. Not before the port is ours: a second
+            // server that cannot start would delete the recording of the running one.
+            decodeSessions.restoreVideos();
             log.log(
                 `%c
     
@@ -3035,6 +3071,11 @@ function startServer() {
                 });
             }
 
+            // DECODE (DEC-86): a closed or never opened meeting
+            if (!decodeRooms.mayCreate(room_id)) {
+                return callback({ error: 'This session is not open' });
+            }
+
             if (roomList.has(room_id)) {
                 socket.room_id = room_id;
                 return callback({ error: 'already exists' });
@@ -3264,20 +3305,26 @@ function startServer() {
                 return cb('isBanned');
             }
 
+            // DECODE (DEC-86): in an opened meeting only the key makes a presenter, not the order of joining.
+            const isDecodeRoom = decodeRooms.isDecodeRoom(socket.room_id);
+            const isDecodeHost = decodeRooms.hasKey(room.id, socket.handshake.headers.cookie);
+
             const usernameExists = [...room.getPeers().values()].some(
                 (peer) => peer.id !== socket.id && peer.peer_name === peer_name
             );
-            if (usernameExists) return cb('isNameInUse');
+            // DECODE (DEC-86): neither an old connection nor a guest with this name keeps the Interviewer out.
+            if (usernameExists && !isDecodeHost) return cb('isNameInUse');
 
             const configuredPresenter =
                 isConfiguredPresenter(authenticatedUsername, hostCfg?.presenters?.list) || oidcPresenter;
             const isBreakoutRoom = socket.room_id.includes('_breakout_');
-            const shouldRegisterPresenter =
-                configuredPresenter ||
-                (!isBreakoutRoom &&
-                    hostCfg?.presenters?.join_first &&
-                    Object.keys(presenters[socket.room_id] || {}).length === 0) ||
-                (peer_token && is_presenter);
+            const shouldRegisterPresenter = isDecodeRoom
+                ? isDecodeHost
+                : configuredPresenter ||
+                  (!isBreakoutRoom &&
+                      hostCfg?.presenters?.join_first &&
+                      Object.keys(presenters[socket.room_id] || {}).length === 0) ||
+                  (peer_token && is_presenter);
             const isPresenter = peer_token
                 ? is_presenter || oidcPresenter
                 : shouldRegisterPresenter || isPeerPresenter(socket.room_id, socket.id, peer_name, peer_uuid);
@@ -3316,6 +3363,7 @@ function startServer() {
             const newPeer = new Peer(socket.id, data);
             newPeer.authUser = authenticatedUsername;
             room.addPeer(newPeer);
+            decodeRooms.join(room, socket.id, socket.handshake.headers.cookie); // DECODE (DEC-86)
 
             const activeRooms = getActiveRooms();
 
@@ -3496,7 +3544,7 @@ function startServer() {
 
             try {
                 const createWebRtcTransport = await room.createWebRtcTransport(socket.id);
-                callback(createWebRtcTransport);
+                callback({ ...createWebRtcTransport, iceServers: decodeIceServers() }); // DECODE (DEC-86)
             } catch (err) {
                 if (err.name === 'WorkerClosedError' || isShuttingDown) {
                     log.debug('Create WebRTC Transport skipped, media server unavailable', {
@@ -4576,6 +4624,7 @@ function startServer() {
 
         socket.on('setPresenterRole', async (dataObject) => {
             if (!roomExists(socket)) return;
+            if (decodeRooms.isDecodeRoom(socket.room_id)) return; // DECODE (DEC-86): the role stays with the key
 
             const data = checkXSS(dataObject);
 
@@ -5627,7 +5676,10 @@ function startServer() {
                 }
             });
         };
-        onDecode('decodeState', (room, peer) => decodeSessions.getState(room, peer));
+        onDecode('decodeState', (room, peer) => ({
+            ...decodeSessions.getState(room, peer),
+            reportEmail: decodeRooms.reportEmail(room.id, peer.id),
+        }));
         onDecode('decodeStart', (room, peer, data) => decodeSessions.start(room, peer, data));
         onDecode('decodeStop', (room, peer) => decodeSessions.stop(room, peer));
         onDecode('decodeEndReading', (room, peer) => decodeSessions.endReading(room, peer));
@@ -6868,6 +6920,7 @@ function startServer() {
             }
 
             room.removePeer(socket.id);
+            decodeRooms.leave(room, socket.id, { onPurpose: false }); // DECODE (DEC-86)
             decodeSessions.leave(room, socket.id); // DECODE (DEC-70)
 
             // Sockets that never joined (e.g. rejected by a lock) are not announced to the room
@@ -6887,7 +6940,7 @@ function startServer() {
                 socket.room_id,
                 room,
                 presenters,
-                hostCfg?.presenters?.join_first
+                hostCfg?.presenters?.join_first && !decodeRooms.isDecodeRoom(socket.room_id) // DECODE (DEC-86)
             );
             if (fallbackPresenter) {
                 log.debug('[Disconnect] - assigned fallback presenter', {
@@ -6954,6 +7007,7 @@ function startServer() {
             }
 
             room.removePeer(socket.id);
+            decodeRooms.leave(room, socket.id, { onPurpose: true }); // DECODE (DEC-86)
             decodeSessions.leave(room, socket.id); // DECODE (DEC-70)
 
             room.broadCast(socket.id, 'removeMe', removeMeData(room, peer_name, isPresenter));
@@ -6967,7 +7021,7 @@ function startServer() {
                 socket.room_id,
                 room,
                 presenters,
-                hostCfg?.presenters?.join_first
+                hostCfg?.presenters?.join_first && !decodeRooms.isDecodeRoom(socket.room_id) // DECODE (DEC-86)
             );
             if (fallbackPresenter) {
                 log.debug('[REMOVE ME] - assigned fallback presenter', {
@@ -7232,6 +7286,23 @@ function startServer() {
             log.error('isPeerPresenter Check error', err);
             return false;
         }
+    }
+
+    // DECODE (DEC-86): the address that the Developer opens. notify=0: MiroTalk's own invitation would show localhost.
+    function decodeShareUrl(roomId) {
+        return `${process.env.DECODE_PUBLIC_URL || host}/join/${roomId}?name=Developer&notify=0`;
+    }
+
+    // DECODE (DEC-86): the Interviewer is gone, so everybody leaves. Asks the pages first, then cuts the connection.
+    function closeDecodeRoom({ id }) {
+        const room = roomList.get(id);
+        if (!room) return;
+        const message = 'The interviewer left, so the session has ended.';
+        room.sendToAll('cmd', { type: 'ejectAll', peer_name: 'Interviewer', message, broadcast: true });
+        const disconnectAll = () => {
+            for (const peerId of [...room.getPeers().keys()]) io.sockets.sockets.get(peerId)?.disconnect(true);
+        };
+        setTimeout(disconnectAll, 5000).unref();
     }
 
     // DECODE (DEC-70): permission to upload the video of one session. Not limited to the host, unlike MiroTalk's

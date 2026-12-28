@@ -6,6 +6,9 @@
       "source.organizeImports.ruff": "explicit"
     }
   },
+  "python.analysis.diagnosticSeverityOverrides": {
+    "reportMissingImports": "none"
+  },
   "python.analysis.extraPaths": [
     "experiments/dec-39",
     "experiments/dec-45"

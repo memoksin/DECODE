@@ -1,6 +1,7 @@
 'use strict';
 
-if (location.href.substr(0, 5) !== 'https') location.href = 'https' + location.href.substr(4, location.href.length - 4);
+// DECODE (DEC-86): localhost is safe without https, and has no certificate warning there.
+if (!window.isSecureContext) location.href = 'https' + location.href.substr(4, location.href.length - 4);
 
 /**
  * MiroTalk SFU - Room component

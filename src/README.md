@@ -15,10 +15,22 @@
 | 7 · Compare | [predict](sta/predict.py) → [classify](sta/compare.py) | Collapse repeats for the comparison string. Calculate Levenshtein similarity to both paths. A tie gives an undecided result. |
 | 8 · Report | [HTML template](analysis/report.html) → [PDF and email](server/Decode.js) | Show the two similarities and the reliability warning. A similarity percentage does not measure classification accuracy. |
 
+## Invite with a link
+
+`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi. Open `http://localhost:3010/decode/open.html` on that computer, enter the Interviewer’s report address when prompted, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
+
+### Report delivery
+
+The launcher enables recording and automatic analysis. It reads a private JSON object from `~/.config/decode/mail.json` on the server. Keep it outside Git with owner-only permissions (0600). Set `name` to the sender display name, `address` to the full Gmail address and `password` to a [Google app password](https://support.google.com/accounts/answer/185833). To change accounts, replace those three values and restart the launcher. Use secure input. Never paste credentials into chat or logs.
+
+Check the address in the DECODE panel before **Start**. Keep the server running through analysis and SMTP acceptance. A missing configuration leaves the PDF on the server. Analysis, PDF and SMTP failures have separate messages. SMTP acceptance cannot confirm inbox delivery. There is no automatic resend or restart recovery.
+
+Run `node experiments/dec-70/report-test.js --check-text` with Chrome, the analysis environment and pdftotext installed. Omit `--check-text` to check attachment bytes without extracting PDF text. The test uses synthetic gaze and a loopback SMTP sink.
+
 ## Decisions and limits
 
 - Session analysis uses [gaze-nc](analysis/gaze_model.py) with ONNX Runtime on CPU. [DEC-115](../docs/dec-115-bas-pozisyonu.md) measured gaze agreement. This does not establish experience classification accuracy. The [standalone video demo](../docs/dec-70-video-demosu.md) still uses its experimental pipeline.
-- The saved paths use the Python 3 port of STA_withToleranceLevel.py; accuracy follows the W4A code ([sta_w4a](sta/sta_w4a.py)). See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). For now, gaze outside the code image is dropped, in the dataset and in recorded sessions (26 Dec 2026). Results vary by snippet and rule.
+- The saved paths use the Python 3 port of STA_withToleranceLevel.py; accuracy follows the W4A code ([sta_w4a](sta/sta_w4a.py)). See [group similarities](../docs/dec-67-trending-path.md) and [held-out classification](../docs/dec-102-leave-one-out.md). For now, gaze outside the code image is dropped, in the dataset and in recorded sessions (supervisor, 26 Dec 2026); the rule will be discussed again. Results vary by snippet and rule.
 - The 2° reliability limit is provisional. Missing validation or a changed window can also flag a result. See [session evidence and limitations](../docs/dec-70-mirotalk-entegrasyon.md).
 
 ## Local setup
