@@ -1,6 +1,6 @@
 ## 2.2 Use Cases: updated parts
 
-This file holds only the use case that changed with the prototype (DEC-96). View Classification Report waits for the team decision on the report screen (DEC-86).
+This file holds only the use cases that changed with the prototype (DEC-96). The report screen was replaced by a PDF report that is sent by e-mail.
 
 ### Run Analysis Session
 
@@ -24,6 +24,25 @@ This file holds only the use case that changed with the prototype (DEC-96). View
 - Step 3: The Developer declines, so the analysis is cancelled and nothing is recorded.
 - Step 6: The calibration error is above the threshold, so the system repeats calibration from Step 4 (at most N times), then warns that the result may be unreliable.
 - Step 8: The Developer's face is not detected, so the system warns the Interviewer.
+
+### View Classification Report
+
+| **Actor Intentions** | **System Responsibility** |
+|---|---|
+| | 1. The system finds the stored result when the analysis is finished. |
+| | 2. The system creates a PDF report with the predicted class, the similarity to each trending path and the calibration error. |
+| | 3. The system sends the report to the e-mail address that the Interviewer entered for the session. |
+| | 4. The system tells the Interviewer in the call that the report was sent, if the call is still open. |
+| 5. The Interviewer opens the PDF report from the e-mail. | |
+
+**Alternative courses**
+
+- Step 1: The analysis failed, so there is no report and the system tells the Interviewer.
+- Step 2: The calibration error is above the threshold or could not be measured, so the report marks the result as unreliable and shows the reason.
+- Step 2: The reading is too short to compare with the trending paths, so the report shows no class.
+- Step 3: The mail server does not accept the report, so the report stays on the server and the system tells the Interviewer.
+
+### Other use cases
 
 | **Use Case** | **Actor** | **One Sentence Description** |
 |---|---|---|

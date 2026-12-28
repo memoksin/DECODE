@@ -27,7 +27,7 @@ This file holds only the parts of Section 1.5 that changed with the prototype (D
 - **Purpose:** Fits the gaze model to the Developer's camera and screen.
 - **Primary user:** Developer
 - **Relevant requirement / use case:** F3, Calibrate Gaze
-- **Content and actions:** Opens in full screen. Nine blue dots appear one at a time, and the Developer looks at each one. Four purple dots then check the accuracy. If the error is too high, the calibration is repeated. *Restart* starts it again. In the prototype the error value is simulated.
+- **Content and actions:** Opens in full screen. Nine blue dots appear one at a time, and the Developer looks at each one. Four purple dots then check the accuracy. If the error is too high, the calibration is repeated. *Restart* starts it again. The gaze model is too slow to run during the interview, so the prototype measures the error in the analysis after the session and cannot ask for a new calibration by itself. The Developer can choose *Calibrate again*.
 
 #### UI-3 Live Session
 
@@ -36,11 +36,18 @@ This file holds only the parts of Section 1.5 that changed with the prototype (D
 - **Purpose:** Lets the Interviewer follow the session while the Developer reads the code.
 - **Primary user:** Interviewer
 - **Relevant requirement / use case:** F4, Run Analysis Session (Read Code, Capture Video Streams)
-- **Content and actions:** The Developer shares their screen in the call, and the Interviewer watches it. DECODE adds one control: *End analysis* ends the reading, and the report then comes by e-mail. The 3×3 grid is used only in the analysis and is not shown to anyone during the session. The Interviewer selects the code before this screen. A warning appears here only if the Developer's face is not detected. This screen is a design and is not connected to a session yet.
+- **Content and actions:** The Developer shares their screen in the call, and the Interviewer watches it. DECODE adds one control: *End analysis* ends the reading, and the report then comes by e-mail. The 3×3 grid is used only in the analysis and is not shown to anyone during the session. The Interviewer selects the code before this screen. A warning appears here only if the Developer's face is not detected. The picture is a design preview. In the prototype, *End analysis* is in a DECODE panel on top of the MiroTalk call, and the face warning is not built yet.
 
 The code image is from Peitek et al. (2022), CC BY-SA 4.0.
 
-UI-4 (Classification Report) is still the earlier design in `docs/srs/ui/`. It waits for the team decision on the report screen (DEC-86).
+#### UI-4 Classification Report (PDF)
+
+![UI-4 Classification Report](ui/ui-4-report.png)
+
+- **Purpose:** Shows the Interviewer the result of one session and how reliable it is.
+- **Primary user:** Interviewer
+- **Relevant requirement / use case:** F8, View Classification Report
+- **Content and actions:** DECODE has no report screen. The report is a one-page PDF that comes by e-mail after the analysis. It shows the predicted class, the similarity to both trending paths and the calibration error. An unreliable result gets a warning with the reasons. The last lines say that the result is extra insight and not a hiring decision. The picture uses demo data.
 
 ### Product functions
 
