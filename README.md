@@ -40,9 +40,9 @@ Analysis runs after the session, not live.
 | Task | Start here |
 |---|---|
 | Follow one interview | [Web](src/web/decode.js) → [server](src/server/Decode.js) → [analysis](src/analysis/analyze_session.py) → [report](src/analysis/report.html) |
-| Build reference paths | [Dataset](src/dataset/batch_fixations.py) → [converter](src/sta/convert.py) → [STA](src/sta/sta_w4a.py) → [save paths](src/sta/predict.py) |
+| Build reference paths | [Dataset](src/dataset/batch_fixations.py) → [converter](src/sta/convert.py) → [STA](src/sta/sta_tolerance.py) → [save paths](src/sta/predict.py) |
 | Compare one sequence | [predict](src/sta/predict.py) → [Levenshtein and label](src/sta/compare.py) |
-| Evaluate held-out readers | [Tolerance sweep](src/sta/tolerance_sweep.py) · [limitations](docs/dec-102-leave-one-out.md) |
+| Evaluate held-out readers | [Tolerance sweep](src/sta/tolerance_sweep.py) · [accuracy metrics](src/sta/sta_w4a.py) · [limitations](docs/dec-102-leave-one-out.md) |
 
 **Smoke test on synthetic data** (converter and comparison only). Synthetic results show the code runs,
 not that the method works.

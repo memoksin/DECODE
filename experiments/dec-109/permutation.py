@@ -6,7 +6,7 @@
 The group labels are shuffled (group sizes stay the same) and the whole leave-one-out run is repeated.
 p = (shuffles at least as good as the real labels + 1) / (shuffles + 1). Unlike the binomial test in
 significance.py, this does not assume that the leave-one-out predictions are independent.
-The baselines are the ones of DEC-108. STA is the W4A code with a selected tolerance (tolerance_sweep.py),
+The baselines are the ones of DEC-108. STA and the tolerance come from sta_tolerance.py (run by tolerance_sweep.py),
 on fixations that are not merged: STA merges them itself.
 """
 
@@ -66,7 +66,7 @@ def visits_of(rows: list[str]) -> fast_sta.Visits:
 
 
 def sta_results(groups: Groups) -> list[dict]:
-    """DEC-102's leave-one-out STA classification with the W4A code and a selected tolerance."""
+    """DEC-102's leave-one-out STA classification with a selected tolerance (sta_tolerance.py)."""
     readers = {}
     for group, members in groups.items():
         fixations = {name: tolerance_sweep.fixations_of(rows) for name, rows in members.items()}
