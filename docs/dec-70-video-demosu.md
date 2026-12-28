@@ -41,7 +41,7 @@ JWT_SECRET=$(openssl rand -hex 32) RECORDING_ENABLED=true STATS_ENABLED=false HO
 Chrome'da `https://localhost:3010/decode/dec-70/session.html`. Seçenekler: `?read=SANİYE` (en uzun okuma, varsayılan 60), `?room=`, `?name=`. Sonra repo kökünde:
 
 ```
-uv run --project src/analysis --python 3.12 python experiments/dec-70/analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm
+uv run --project experiments/dec-45 --python 3.12 python experiments/dec-70/analyze_video_demo.py app/mirotalk/app/rec/Rec_X.webm
 ```
 
 ### Sunucusuz kayıt (ekip için)

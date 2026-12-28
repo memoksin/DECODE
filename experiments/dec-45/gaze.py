@@ -1,7 +1,7 @@
 """L2CS-Net gaze: model loader, one-frame measurement and per-frame gaze of a video.
 
-Weights are read from models/ next to this file; older local installs keep them in
-experiments/dec-45/models, which is used when the file is not in models/.
+Used by the DEC experiments only; session analysis runs gaze-nc (src/analysis/gaze_nc.py).
+Weights are read from models/ next to this file.
 torch, cv2 and l2cs are imported inside the functions, so importing this module needs numpy only.
 """
 
@@ -11,19 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-L2CS_FILE = "l2cs_gaze360_resnet50.safetensors"
-LEGACY_MODELS = HERE.parents[1] / "experiments" / "dec-45" / "models"
-
-
-def weights_path(file_name):
-    """Path of a weight file: models/ first, then the legacy folder if only that one has it."""
-    local = HERE / "models" / file_name
-    legacy = LEGACY_MODELS / file_name
-    return legacy if not local.exists() and legacy.exists() else local
-
-
-L2CS_W = weights_path(L2CS_FILE)
+L2CS_W = Path(__file__).resolve().parent / "models" / "l2cs_gaze360_resnet50.safetensors"
 
 
 def load_l2cs():

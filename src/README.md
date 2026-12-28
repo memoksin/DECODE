@@ -53,7 +53,7 @@ The active Python checks live in [tests](../tests/). Existing `--test` commands 
 3. Put MediaPipe Face Landmarker at `src/analysis/models/face_landmarker.task`. Existing DEC-115 installations can reuse both assets in `experiments/dec-115/models/kkrausse/`. Weights stay outside Git.
 4. Run `uv run --locked --project src/analysis python src/analysis/analyze_session.py rec/X.webm` with the matching X.json. Set `--screen-inch` and `--distance-cm` for the device when known. Defaults are 15.6 inches and 60 cm. Screen dimensions are in CSS pixels. The calibration uses the nearest detected face to each usable dot midpoint and requires six usable dots out of nine. Validation is separate.
 
-The new cache ends in `-gaze-nc.csv`. The yaw and pitch columns represent visual angles from the page centre. Use `--reuse` only with the original recording and events. Old L2CS caches are ignored. Historical scripts that need L2CS can use `uv run --project src/analysis --extra legacy ...`.
+The new cache ends in `-gaze-nc.csv`. The yaw and pitch columns represent visual angles from the page centre. Use `--reuse` only with the original recording and events. Old L2CS caches are ignored. Historical scripts that need L2CS can use `uv run --project experiments/dec-45 ...`.
 
 Use the [MiroTalk setup](../docs/dec-70-mirotalk-entegrasyon.md). Keep the full checkout. MiroTalk stays in [app/mirotalk](../app/mirotalk/), serves only [web](web/) at `/decode` for the integrated UI and loads [the controller](server/Decode.js). The recording and matching event JSON stay together in the ignored `app/mirotalk/app/rec/` directory. After moving from the old layout, restart the local server before the next session. Leave existing local recordings, configuration and dependencies in place.
 

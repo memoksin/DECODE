@@ -13,9 +13,9 @@ necessarily HR).
 ## How it works
 
 1. **Record**: the interview runs in MiroTalk SFU; the Developer's webcam is recorded in the browser (WebM).
-2. **Gaze**: L2CS-Net estimates gaze angles (yaw, pitch) for every frame.
-3. **Fixations**: the I-DT algorithm groups gaze samples into fixations (start, duration, position).
-4. **Calibration**: a 9-point calibration maps gaze angles to screen positions, as a percent of the screen.
+2. **Calibration**: one webcam frame for each of 9 on-screen targets personalizes the gaze-nc model.
+3. **Gaze**: gaze-nc estimates the gaze point for every frame, converted to visual angles.
+4. **Fixations**: the I-DT algorithm groups gaze samples into fixations (start, duration, position).
 5. **Areas of interest**: each fixation is assigned to a cell of a 3×3 grid over the code.
 6. **Scanpath Trend Analysis (STA)**: the Developer's AOI sequence is compared with the trending paths of novice
    and experienced programmers.
