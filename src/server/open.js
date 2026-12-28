@@ -5,6 +5,7 @@
 
     node src/server/open.js            the Developer can be anywhere; the link works like a Zoom link
     node src/server/open.js --local    both computers in the same Wi-Fi, no tunnel
+    node src/server/open.js --address=100.x.y.z    both computers in the same Tailscale network (works on Windows)
     ... --team                         also offers "Team recording" (development only, see Decode.js)
 
   Then open the printed address on this computer and press "Open session".
@@ -52,6 +53,18 @@ function localAddress(interfaces = os.networkInterfaces()) {
         if (found) return found.address;
     }
     throw new SetupError('This computer is not in a network.');
+}
+
+/** The address given with --address=, or null. It must belong to this computer, or no media would arrive. */
+function chosenAddress(args, interfaces = os.networkInterfaces()) {
+    const option = args.find((arg) => arg.startsWith('--address='));
+    if (!option) return null;
+    const address = option.slice('--address='.length);
+    const isOurs = Object.values(interfaces)
+        .flat()
+        .some((entry) => entry.family === 'IPv4' && !entry.internal && entry.address === address);
+    if (!isOurs) throw new SetupError(`${address || 'The address'} is not an address of this computer.`);
+    return address;
 }
 
 /**
@@ -196,7 +209,8 @@ async function main(args) {
     );
     if (isBusy) throw new SetupError(`Port ${WEB_PORT} is in use: DECODE is already running or still closing.`);
     const team = args.includes('--team');
-    const address = localAddress();
+    const chosen = chosenAddress(args);
+    const address = chosen || localAddress();
     const server = { name: 'MiroTalk', command: process.execPath, args: ['app/src/Server.js'] };
     // MiroTalk writes hundreds of lines, which would push the address off the screen.
     fs.rmSync(SERVER_LOG, { force: true });
@@ -206,7 +220,7 @@ async function main(args) {
         options: { cwd: MIROTALK, env: { ...process.env, ...settings }, stdio: ['ignore', log, log] },
     });
 
-    if (args.includes('--local')) {
+    if (chosen || args.includes('--local')) {
         const publicUrl = `https://${address}:${WEB_PORT}`;
         run([startServer(serverSettings({ address, team, publicUrl }))], () => {});
         await showAddress();
@@ -242,4 +256,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { localAddress, serverSettings, turnSettings };
+module.exports = { chosenAddress, localAddress, serverSettings, turnSettings };

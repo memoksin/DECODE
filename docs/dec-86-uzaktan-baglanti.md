@@ -18,7 +18,9 @@ Bir kez: `brew install tailscale coturn`, `app/mirotalk` içinde `npm install` v
 3. `http://localhost:3010/decode/open.html` → "Open session" → linki kopyala → "Join as Interviewer"
 4. Ctrl+C her şeyi kapatır.
 
-`--local` linkinde Developer bir sertifika uyarısı görür. Tailscale linkinde görmez.
+Windows'ta Funnel yolu çalışmaz (coturn ve Unix soketi gerekir). Orada `node src/server/open.js --address=<Tailscale IP>` kullanılır: iki bilgisayarda da Tailscale uygulaması kurulu ve aynı ağda olmalıdır. 28 Aralık 2026'da yalnız Mac'te, Wi-Fi adresiyle denendi (link 200); Windows'ta ve Tailscale adresiyle denenmedi.
+
+`--local` ve `--address` linkinde Developer bir sertifika uyarısı görür. Tailscale linkinde görmez.
 
 ## Yöntem
 

@@ -17,7 +17,7 @@
 
 ## Invite with a link
 
-`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi. Open `http://localhost:3010/decode/open.html` on that computer, enter the Interviewer’s report address when prompted, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
+`node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi; `--address=<Tailscale IP>` serves people in the same Tailscale network and needs no coturn (Windows). Open `http://localhost:3010/decode/open.html` on that computer, enter the Interviewer’s report address when prompted, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).
 
 ### Report delivery
 
