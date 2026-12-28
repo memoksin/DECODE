@@ -5,11 +5,12 @@ Kayıt: 24 Aralık 2026, Sude (agent yardımıyla).
 ## Sonuç
 
 - Rapor metni: `docs/final/2-6-software-system-attributes.md`. 5 nitelik, 19 gereksinim; her birinin gerekçesi ve prototipteki durumu var.
-- Durum (26 Aralık 2026, `main` `56333a9`): 6 karşılanıyor, 9 kısmen, 2 test edilmedi (AV-01, SE-03), 2 `main`'de yok (RE-05, AV-04).
+- Durum (28 Aralık 2026, `main` `2d166d8`): 9 karşılanıyor, 8 kısmen, 2 test edilmedi (AV-01, SE-03).
+- **28 Aralık değişiklikleri (İrem'in DEC-94 notu, kodla doğrulandı):** RE-02, RE-05 ve SE-02 artık karşılanıyor; AV-04 kısmen, çünkü sessiz ağ kopmasında kayıt sunucu fark edene kadar sürüyor (`docs/dec-86-uzaktan-baglanti.md`). SE-04 ve MA-01 kanıtları da yenilendi.
 - **26 Aralık değişiklikleri (DEMO-25 S1, DEC-54 kararları):**
   - RE-01 tersine döndü: bağlantı kopunca parçalar saklanmaz, silinir. Sistem böyle çalışıyor; eski metin gizlilikle de çelişiyordu.
   - SE-02'ye 90 dakika sınırı ve ekip kaydı istisnası, RE-02'ye gizlenen sekme ve yüz oranı eklendi. RE-05 (kısa okuma) ve AV-04 (Interviewer çıkarsa) yeni.
-  - RE-03'ün eski gerekçesi yanlıştı: 7.790 ile 7.799 fixation farkı bilgisayardan değil, I-DT'nin 100 ms kuralının değişmesinden geliyor (Burcu, Mehmet doğruladı; DEC-54). `docs/final/conclusion.md` hâlâ eski açıklamayı yazıyor.
+  - RE-03'ün eski gerekçesi yanlıştı: 7.790 ile 7.799 fixation farkı bilgisayardan değil, I-DT'nin 100 ms kuralının değişmesinden geliyor (Burcu, Mehmet doğruladı; DEC-54).
 
 ## Yöntem
 
@@ -19,7 +20,8 @@ Kayıt: 24 Aralık 2026, Sude (agent yardımıyla).
 
 ## Ölçümler
 
-Yeni ölçüm yok. `app/mirotalk` farkı: 5 dosya, +284/−5 satır (`git diff --stat f8963da HEAD`, 26 Aralık 2026; test dosyası dahil).
+- `app/mirotalk` farkı, testler hariç: 5 dosya, +210/−21 satır; testler ayrıca 6 dosya, +793 satır (`git diff --shortstat f8963da HEAD`, 28 Aralık 2026).
+- `app/mirotalk/tests/test-Decode*.js`: 55/55 geçti (28 Aralık 2026, agent, bulut ortamı, Linux, Node.js 22.24.0). Video saklama durumları: `docs/dec-88-kayit-protokolu.md`.
 
 ## Sınırlamalar
 
@@ -30,7 +32,7 @@ Yeni ölçüm yok. `app/mirotalk` farkı: 5 dosya, +284/−5 satır (`git diff -
 ## Todo
 
 - [ ] Önerilen dört değer için ekip onayı.
-- [ ] Rapor teslim edilmeden önce durum tablosunu yeniden kontrol et.
+- [x] Rapor teslim edilmeden önce durum tablosunu yeniden kontrol et (28 Aralık 2026).
 
 ## SRS için cümle
 

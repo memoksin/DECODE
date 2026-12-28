@@ -3,6 +3,7 @@
 
   Runs the real src/server/Decode.js with a fake room, a fake video file, no mail and no analysis. Nothing is
   recorded and only files in a new temporary folder are touched. It prints the behaviour; it does not judge it.
+  The clock is simulated, so the 90-minute limit is checked without waiting.
   Run it again after a change in Decode.js and compare the output with docs/dec-88-kayit-protokolu.md.
 
   Run from any folder, no packages needed: node experiments/dec-88/retention-check.js
@@ -13,6 +14,7 @@ const fs = require('fs');
 const Module = require('module');
 const os = require('os');
 const path = require('path');
+const { mock } = require('node:test');
 
 // MiroTalk's packages are not needed here: no mail is sent, and no address is checked.
 const loadModule = Module._load;
@@ -24,10 +26,23 @@ Module._load = function load(request, ...rest) {
 const { DecodeSessions } = require('../../src/server/Decode');
 
 const INTERVIEWER = { id: 'interviewer', peer_name: 'I1' };
+const MINUTE_MS = 60 * 1000;
 const DEVELOPER = { id: 'developer', peer_name: 'K1' }; // a person code, as the protocol asks
 
+function createSessions(recDir, analyse) {
+    return new DecodeSessions({
+        recDir,
+        canRecord: true,
+        issueUpload: () => ({ fileName: 'Rec_K1.webm', token: 'token' }),
+        isPresenter: (_room, peer) => peer.id === INTERVIEWER.id,
+        log: { info() {}, warn() {}, error() {} },
+        steps: { analyse, print: async (htmlPath) => htmlPath, email: async () => {} },
+        allowTeamRecording: true,
+    });
+}
+
 /** One session in its own temporary folder, up to the reading of the code. */
-function startReading(analyse) {
+function startReading(analyse, options) {
     const recDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dec-88-'));
     const people = new Map([INTERVIEWER, DEVELOPER].map((person) => [person.id, person]));
     const room = {
@@ -37,15 +52,8 @@ function startReading(analyse) {
         getPeersCount: () => people.size,
         sendTo() {},
     };
-    const sessions = new DecodeSessions({
-        recDir,
-        canRecord: true,
-        issueUpload: () => ({ fileName: 'Rec_K1.webm', token: 'token' }),
-        isPresenter: (_room, peer) => peer.id === INTERVIEWER.id,
-        log: { info() {}, warn() {}, error() {} },
-        steps: { analyse, print: async (htmlPath) => htmlPath, email: async () => {} },
-    });
-    sessions.start(room, INTERVIEWER, { developerId: DEVELOPER.id, code: 'A' });
+    const sessions = createSessions(recDir, analyse);
+    sessions.start(room, INTERVIEWER, { developerId: DEVELOPER.id, code: 'A', ...options });
     sessions.grantUpload(room, DEVELOPER);
     const video = path.join(recDir, 'Rec_K1.webm');
     fs.writeFileSync(video, 'not a real video');
@@ -63,36 +71,45 @@ const fails = async () => {
     throw new Error('simulated analysis error');
 };
 
-/** Name of the case -> what is done with a session that is in the reading step. */
+/** The server starts again: a new object with the same folder, as Server.js does. */
+function restart({ recDir, sessions }) {
+    for (const timer of sessions.timers.values()) clearTimeout(timer);
+    createSessions(recDir, works).restoreVideos();
+}
+
+/** Name of the case -> what is done with a session that is in the reading step, and its start options. */
 const CASES = {
-    'analysis succeeds': [works, finish],
-    'analysis fails': [fails, finish],
-    'analysis switched off': [
-        works,
-        (session) => {
-            session.sessions.canAnalyse = false;
-            return finish(session);
+    'analysis succeeds': { act: finish },
+    'analysis fails': { analyse: fails, act: finish },
+    'analysis switched off': { act: finish, options: { skipAnalysis: true } },
+    'Interviewer stops': { act: ({ room, sessions }) => sessions.stop(room, INTERVIEWER) },
+    'Developer loses the connection': { act: ({ room, sessions }) => sessions.leave(room, DEVELOPER.id) },
+    // DecodeRooms.js calls interrupt() for both ways of leaving
+    'Interviewer leaves or is cut off': { act: ({ room, sessions }) => sessions.interrupt(room) },
+    'server restarts while recording': { act: restart },
+    'server restarts after a failure': {
+        analyse: fails,
+        act: async (session) => {
+            await finish(session);
+            restart(session);
         },
-    ],
-    'Interviewer stops': [works, ({ room, sessions }) => sessions.stop(room, INTERVIEWER)],
-    'Developer loses the connection': [works, ({ room, sessions }) => sessions.leave(room, DEVELOPER.id)],
-    'Interviewer loses the connection': [
-        works,
-        ({ room, sessions }) => {
-            room.getPeers().delete(INTERVIEWER.id);
-            sessions.leave(room, INTERVIEWER.id);
-        },
-    ],
-    'server stops during the recording': [works, () => {}],
+    },
+    'team recording': { act: finish, options: { teamRecording: true } },
 };
 
 async function main() {
-    for (const [name, [analyse, action]] of Object.entries(CASES)) {
-        const session = startReading(analyse);
-        await action(session);
-        const video = fs.existsSync(session.video) ? 'KEPT' : 'deleted';
-        const stage = session.sessions.sessions.get(session.room.id).stage;
-        console.log(`${name.padEnd(36)} video ${video.padEnd(8)} stage ${stage}`);
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    console.log(`${'case'.padEnd(36)}${'at once'.padEnd(10)}${'89 min'.padEnd(10)}90 min`);
+    for (const [name, { analyse = works, act, options }] of Object.entries(CASES)) {
+        const session = startReading(analyse, options);
+        await act(session);
+        const videoState = () => (fs.existsSync(session.video) ? 'KEPT' : 'deleted').padEnd(10);
+        const states = [videoState()];
+        for (const minutes of [89, 1]) {
+            mock.timers.tick(minutes * MINUTE_MS);
+            states.push(videoState());
+        }
+        console.log(`${name.padEnd(36)}${states.join('')}`.trimEnd());
         fs.rmSync(session.recDir, { recursive: true, force: true });
     }
 }

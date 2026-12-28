@@ -20,4 +20,4 @@ The diagrams label the Developer as "Candidate". Context level shows DECODE as o
 - **Both sides use the same steps.** Webcam data (4.1, 4.2) and dataset data (7.2, 7.4) pass through fixation detection and mapping to the same 3×3 grid, so the scanpath and the trending paths can be compared.
 - **Not every process is opened.** 1.0 and 2.0 have no level-1 diagram, because the activity and sequence diagrams already show their steps.
 
-The prototype creates the PDF report and sends it by e-mail; this was tested with a local mail server. The 90-minute limit is not in the prototype yet.
+The prototype creates the PDF report, sends it by e-mail and deletes the video at the latest after 90 minutes. The sending was tested with a local mail server, and on 28 December 2026 a test PDF reached a real inbox. The report of a real interview has not been sent yet.

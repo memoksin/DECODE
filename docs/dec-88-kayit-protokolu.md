@@ -1,6 +1,6 @@
 # DEC-88 — Demo kaydı: protokol, onay metni, kayıt planı
 
-Kayıt: 24 Aralık 2026, Sude (agent yardımıyla). Güncelleme 26 Aralık 2026 (DEMO-25 S1): metin, kodun gerçek davranışıyla karşılaştırıldı; ekibin saklama, anonimlik ve oturum kapanışı kararları eklendi (`main` `56333a9`).
+Kayıt: 24 Aralık 2026, Sude (agent yardımıyla). Güncelleme 26 Aralık 2026 (DEMO-25 S1): metin, kodun gerçek davranışıyla karşılaştırıldı; ekibin saklama, anonimlik ve oturum kapanışı kararları eklendi. 28 Aralık 2026: tablolar `main` `2d166d8` ile yenilendi.
 
 ## Sonuç
 
@@ -9,15 +9,15 @@ Kayıt: 24 Aralık 2026, Sude (agent yardımıyla). Güncelleme 26 Aralık 2026 
 - **Bu dosya ilk kayıtlardan sonra yazıldı.** Sude'ye kayıttan önce neyin kaydedildiği ve videonun kime gideceği anlatıldı, kabul etti; kayıt sayfasında da onay ekranı var. Diğerlerinin onayı: not recorded. Kayıt veren herkes aşağıdaki metni sonradan okuyup kabul etmeli; kabul etmeyenin kaydı silinir.
 - **Kararlar (Mehmet, 26 Aralık 2026, DEC-54):**
 
-| Konu | Karar | `main` (`56333a9`) |
+| Konu | Karar | `main` (`2d166d8`, 28 Aralık) |
 |---|---|---|
-| Gerçek görüşme videosu | Kayıt bittikten sonra en çok 90 dakika; analiz başarılıysa hemen silinir | Erken silme var, 90 dakika sınırı **yok** |
-| Ekip videosu | Ayrı onayla süresiz; yalnız development ortamında Interviewer'ın debug seçeneğiyle, yayından önce kaldırılır | Yok |
+| Gerçek görüşme videosu | Kayıt bittikten sonra en çok 90 dakika; analiz başarılıysa hemen silinir | Var |
+| Ekip videosu | Ayrı onayla süresiz; yalnız development ortamında Interviewer'ın debug seçeneğiyle, yayından önce kaldırılır | Var ("Team recording", yalnız `--team` ile) |
 | Demo | Kimsenin yüzü ve gerçek adı gösterilmez; yalnız kişi kodu, bakış görseli ve rapor | Kişi kodu elle girilir (aşağıda) |
-| Interviewer bilerek çıkar | Oda herkes için hemen kapanır | Yok; kayıt sürüyor |
-| Interviewer'ın bağlantısı kopar | Kayıt hemen durur; aynı kişi 30 saniyede dönmezse oda kapanır | Yok; kayıt sürüyor |
+| Interviewer bilerek çıkar | Oda herkes için hemen kapanır | Var |
+| Interviewer'ın bağlantısı kopar | Kayıt hemen durur; aynı kişi 30 saniyede dönmezse oda kapanır | Var; sessiz ağ kopması geç fark edilir |
 
-  Eksiklerin kodu Mehmet'te hazırlanıyor (DEC-54, 26 Aralık). "Kayıt bittikten sonra" başlangıcı koordinatör agent'ın yorumudur. Rapor, sonuç ve olay listesinin (JSON) süresi için karar yok.
+  Kararların kodu 26 Aralık'ta `main`'e girdi (`f6d2d20`). Rapor, sonuç ve olay listesinin (JSON) süresi için karar yok.
 - **Eski metin:** 24 Aralık'ta Sude'nin seçtiği tarih 30 Haziran 2027 idi. 26 Aralık kararıyla geçersiz oldu. Bu sürümü yazılı kabul eden olmadı.
 
 ## Yöntem
@@ -141,18 +141,18 @@ Bu yüzden ekrandaki onay, bu metnin yerine geçmez.
 
 ### MiroTalk oturumu: onay ekranı ile davranış
 
-Onay ekranı (`src/web/consent.js`): "The video is deleted after analysis. Your gaze points, reading path and result are kept."
+Onay ekranı (`src/web/consent.js`): "The video is deleted after analysis, and at the latest 90 minutes after the recording ends. Your gaze points, reading path and result are kept."
 
 | Durum | Video | Onay ekranıyla uyum |
 |---|---|---|
 | Developer reddeder | Hiç kaydedilmez | Uyumlu |
-| Analiz başarılı | Silinir. Silme hata verirse yalnız sunucu günlüğüne yazılır, yeniden denenmez | Uyumlu; hata durumunda değil |
-| Analiz başarısız | Süresiz kalır | **Uyumsuz**; 90 dakika kararına da |
-| Analiz kapalı (`DECODE_ANALYSIS=false`) | Süresiz kalır; komut satırı analizi videoyu silmez | **Uyumsuz**; 90 dakika kararına da |
-| Developer'ın bağlantısı kopar, kamera kaybolur veya Interviewer durdurur | O ana kadar yüklenen her şey silinir | Uyumlu |
-| Interviewer'ın bağlantısı kopar | Kayıt sürer | Ekranda geçmiyor; "kayıt hemen durur" kararına **uyumsuz** |
-| Bitiş mesajının yanıtı kaybolur | Sunucu videoyu analiz eder, Developer ise "silindi" yazısını görür | **Uyumsuz** (dar bir an) |
-| Sunucu kayıt sırasında kapanır | Yarım video kalır, yeni sunucu ona dokunmaz | **Uyumsuz**; 90 dakika kararına da |
+| Analiz başarılı | Hemen silinir; silme hata verirse her dakika yeniden denenir | Uyumlu |
+| Analiz başarısız veya kapalı | En geç 90. dakikada silinir | Uyumlu |
+| Sunucu bu sırada yeniden başlar | 90 dakika baştan başlamaz, kalan süre işler | Uyumlu |
+| Developer'ın bağlantısı kopar, kamera kaybolur veya Interviewer durdurur | Yüklenen her şey silinir | Uyumlu |
+| Interviewer çıkar veya bağlantısı kopar | Kayıt durur, yüklenen her şey silinir. Sessiz ağ kopmasında sunucu fark edene kadar sürer | Uyumlu |
+| Sunucu kayıt sırasında kapanır | Yarım video, sunucu yeniden açılınca silinir. Açılmazsa kalır | Uyumlu; sunucu kapalı kalırsa değil |
+| Ekip kaydı (yalnız `--team`) | Süresiz kalır | Uyumlu; onay ekranı bunu yazıyor |
 
 Ekranda geçmeyenler: olay listesinde ve dosya adında kişinin görüşmeye girdiği **ad** kalıyor; kamera, tarayıcı ve ekran bilgisi de saklanıyor; rapor Interviewer'a e-postayla gidebiliyor; saklanan dosyaların süresi yok; onayın verildiği an kaydedilmiyor.
 
@@ -160,14 +160,16 @@ gaze-nc hattı (`56333a9`) videodan yüz veya göz görüntüsünü diske yazmı
 
 ### Onay ekranı için önerilen metin
 
-Kod Mehmet'te; metin 90 dakika sınırı ve debug seçeneği `main`'e girdiğinde kullanılmalı, daha önce değil.
+90 dakika cümlesi ve ekip kaydı uyarısı 26 Aralık'ta ekrana girdi. Aşağıdaki metinden ekranda hâlâ olmayanlar: saklanan ad, kamera ve tarayıcı bilgisi, raporun e-postayla gitmesi ve ekip kaydı için ayrı kutu.
 
 - **Gerçek görüşme:** "The video is deleted after the analysis, and at the latest 90 minutes after the recording ends. The name you joined with, camera and browser details, your gaze points, reading path and result are kept. The report is sent to the interviewer by e-mail."
 - **Ekip kaydı (yalnız development):** "Team test recording: your video is kept without a time limit, until you ask us to delete it." Ayrı bir onay kutusuyla.
 
 ## Ölçümler
 
-26 Aralık 2026, agent, bulut ortamı (Linux, Node.js 22.23.5). `src/server/Decode.js` değiştirilmeden, sahte dosya, sahte e-posta ve sahte analizle çalıştırıldı: yukarıdaki durumlar için 9 deneme, 9'u da tablodaki davranışı verdi. `56333a9` ile birleştirdikten sonra videonun kalıp kalmadığı `experiments/dec-88/retention-check.js` ile yeniden denendi (7 durum), sonuç aynı. Rapor sayfası kişi kodu ve oda adıyla üretildi: içinde kamera adı ve tarayıcı bilgisi çıkmadı. Reddetme, kamera kaybı ve Interviewer'ın durdurması kod okunarak kontrol edildi. Tarayıcı, gerçek kamera, gerçek ağ ve gerçek analiz denenmedi.
+**28 Aralık 2026**, agent, bulut ortamı (Linux, Node.js 22.24.0), `main` `2d166d8`: `experiments/dec-88/retention-check.js`, simüle saatle 9 durum. Başarısız analiz, kapalı analiz ve hata sonrası yeniden başlatmada video 89. dakikada duruyor, 90. dakikada silinmiş; ekip kaydı kalıyor; diğer beş durumda hemen siliniyor.
+
+**26 Aralık 2026 (eski davranış, tarihsel)**, agent, bulut ortamı (Linux, Node.js 22.23.5). `src/server/Decode.js` değiştirilmeden, sahte dosya, sahte e-posta ve sahte analizle çalıştırıldı: yukarıdaki durumlar için 9 deneme, 9'u da tablonun o günkü halindeki davranışı verdi. `56333a9` ile birleştirdikten sonra videonun kalıp kalmadığı betiğin o günkü sürümüyle yeniden denendi (7 durum), sonuç aynı. Rapor sayfası kişi kodu ve oda adıyla üretildi: içinde kamera adı ve tarayıcı bilgisi çıkmadı. Reddetme, kamera kaybı ve Interviewer'ın durdurması kod okunarak kontrol edildi. Tarayıcı, gerçek kamera, gerçek ağ ve gerçek analiz denenmedi.
 
 ## Sınırlamalar
 
@@ -191,8 +193,8 @@ Kod Mehmet'te; metin 90 dakika sınırı ve debug seçeneği `main`'e girdiğind
 - [ ] Mehmet: eski kayıtlardaki adları kodla değiştir, kişi–kod listesini repo dışında tut.
 - [ ] Yayından önce: development'taki ekip kaydı seçeneğini kaldır, ekip videolarının listesini gözden geçir.
 - [ ] Karar (Mehmet, DEC-70): saklanan sonuçlar, rapor ve olay listesi ne zaman silinecek?
-- [ ] Mehmet, İrem: onay ekranını kararlar koda girince yukarıdaki metinle güncelle.
-- [ ] Kod `main`'e girince `experiments/dec-88/retention-check.js` ile yeniden kontrol (Sude).
+- [ ] Mehmet, İrem: onay ekranında eksik kalan cümleler (yukarıda).
+- [x] Kod `main`'e girince `experiments/dec-88/retention-check.js` ile yeniden kontrol (28 Aralık 2026).
 
 ## SRS için cümle
 

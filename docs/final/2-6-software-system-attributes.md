@@ -74,23 +74,23 @@ Justification: Developers have different screens. Relative positions let us comp
 | **Requirement** | **Status** | **Evidence or missing part** |
 |---|---|---|
 | RE-01 | Met | Tested with the server code: a lost connection deletes the parts; not yet tested on a real network |
-| RE-02 | Partly | The error is measured before and after reading and shown in the report; the hidden page and the share of frames are not in the main version yet |
+| RE-02 | Met | The report shows the calibration error, a warning when the page was hidden, and the share of frames with a face; the 2.0° threshold is provisional |
 | RE-03 | Partly | Two computers gave the same 7,799 fixations and the same path lengths for the dataset; not tested for webcam recordings |
-| RE-04 | Partly | The report stays on the server when the e-mail fails; it is not sent again |
-| RE-05 | Not yet | Not in the main version yet |
+| RE-04 | Partly | The report stays on the server when the e-mail fails; each report is sent only once, with no second try |
+| RE-05 | Met | A sequence shorter than the shorter path (53 cells for LengthOfLast, 50 for InsertSort) gets no class, and the report gives the reason |
 | AV-01 | Not tested | The server has run only locally |
 | AV-02 | Partly | Declining stops only the analysis; tested with two participants on one computer and a simulated camera |
 | AV-03 | Partly | The analysis starts by itself as a separate process, one at a time; its effect on a call was not measured |
-| AV-04 | Not yet | In the main version the recording goes on when the Interviewer leaves |
+| AV-04 | Partly | Tested with two browsers on one computer: the meeting closes, or waits 30 seconds after a lost connection. When the network fails silently, the recording goes on until the server notices it |
 | SE-01 | Met | The camera for the recording is opened only after *Accept* |
-| SE-02 | Partly | The video is deleted after a successful analysis and has no sound; the 90-minute limit is not in the main version yet |
+| SE-02 | Met | The video has no sound. It is deleted after a successful analysis, and after 90 minutes when the analysis fails, is switched off or the server restarts; tested with a simulated clock |
 | SE-03 | Not tested | Needs the server with a certificate |
-| SE-04 | Partly | Only the presenter can start a session, and the report goes only to the address given for it; signing in is not set up |
-| MA-01 | Met | Version 2.8.68; five files changed or added, 284 lines added and 5 removed |
+| SE-04 | Partly | Only the browser that opened the meeting gets the Interviewer role, and the report goes only to the address given for the session; signing in is not set up |
+| MA-01 | Met | Version 2.8.68; without tests, five files changed or added, 210 lines added and 21 removed |
 | MA-02 | Met | Each step is a separate Python module with CSV or JSON files |
 | MA-03 | Met | GitHub runs the checks on every push |
 | PO-01 | Partly | Chrome was tested on Windows 11 and macOS 27; Edge was not |
 | PO-02 | Partly | The gaze model runs on the CPU and was tested on an Apple M4 Max (macOS 27); not yet on Windows |
 | PO-03 | Met | Positions are stored as percentages |
 
-Table: Software system attributes in the prototype on 26 December 2026
+Table: Software system attributes in the prototype on 28 December 2026
