@@ -1,16 +1,16 @@
 'use strict';
 
-require('should');
+const should = require('should');
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DecodeSessions } = require('../../../src/server/Decode');
+const { DecodeSessions, mailSettings } = require('../../../src/server/Decode');
 
 describe('test-Decode', () => {
     const interviewer = { id: 'interviewer', peer_name: 'Ada' };
     const developer = { id: 'developer', peer_name: 'Grace' };
-    const request = { developerId: 'developer', code: 'A' };
+    const request = { developerId: 'developer', code: 'A', email: 'ada@example.com' };
     const recording = { events: [{ t_ms: 0, type: 'code_start' }] };
     const log = { info() {}, warn() {}, error() {} };
 
@@ -37,7 +37,7 @@ describe('test-Decode', () => {
             log,
             steps: {
                 analyse: (videoPath) => analyse(videoPath),
-                print: async (htmlPath) => htmlPath,
+                print: async (htmlPath) => htmlPath.replace('.html', '.pdf'),
                 email: async (address, reportPath) => emails.push({ address, reportPath }),
             },
         });
@@ -55,6 +55,25 @@ describe('test-Decode', () => {
         sessions.grantUpload(room, developer);
         fs.writeFileSync(video(), 'video');
     }
+
+    it('rejects missing or incomplete sender settings without falling back to another account', () => {
+        const smtp = { EMAIL_HOST: 'smtp.gmail.com', EMAIL_USERNAME: 'example@gmail.com' };
+        should.equal(mailSettings({}), null);
+        should.equal(mailSettings(smtp), null);
+        const file = path.join(recDir, 'mail.json');
+        const env = { DECODE_MAIL_FILE: file, EMAIL_HOST: '127.0.0.1', EMAIL_FROM: 'test@example.org' };
+        should.equal(mailSettings(env), null);
+        const password = 'x'.repeat(16);
+        for (const name of ['First', 'Second']) {
+            const address = name.toLowerCase() + '@gmail.com';
+            fs.writeFileSync(file, JSON.stringify({ name, address, password }));
+            const settings = mailSettings(env);
+            settings.from.should.deepEqual({ name, address });
+            settings.auth.user.should.equal(address);
+            settings.secure.should.equal(true);
+            settings.port.should.equal(465);
+        }
+    });
 
     it('lets only the presenter start, stop and look', () => {
         for (const action of ['start', 'stop', 'getState']) {
@@ -74,7 +93,7 @@ describe('test-Decode', () => {
             { developerId: 'nobody' },
             { developerId: 'interviewer' },
             { code: 'Z' },
-            { email: 'x' },
+            { email: 'x' }, { email: '' }, { email: ['a@example.org'] }, { email: 'a..b@example.org' },
         ]) {
             (() => sessions.start(room, interviewer, { ...request, ...wrong })).should.throw();
         }
@@ -125,7 +144,7 @@ describe('test-Decode', () => {
         await sessions.queue;
         existed.should.equal(true);
         fs.existsSync(video()).should.equal(false);
-        emails.should.deepEqual([{ address: 'ada@example.com', reportPath: path.join(recDir, 'video-report.html') }]);
+        emails.should.deepEqual([{ address: 'ada@example.com', reportPath: path.join(recDir, 'video-report.pdf') }]);
         lastStage().should.equal('reported');
         sent.at(-1).data.should.deepEqual({
             developer: 'Grace',
@@ -133,6 +152,27 @@ describe('test-Decode', () => {
             email: 'ada@example.com',
             emailed: true,
         });
+    });
+
+    for (const [step, stage] of [['print', 'pdf_failed'], ['email', 'smtp_failed']]) {
+        it('distinguishes ' + stage + ' from a successful delivery', async () => {
+            sessions.steps[step] = async () => { throw new Error('test failure'); };
+            record();
+            sessions.finish(room, developer, { recording });
+            await sessions.queue;
+            lastStage().should.equal(stage);
+            sessions.getState(room, interviewer).session.emailed.should.equal(false);
+            emails.should.be.empty();
+        });
+    }
+
+    it('keeps the PDF local without a mail configuration', async () => {
+        sessions.canEmail = false;
+        record({ email: '' });
+        sessions.finish(room, developer, { recording });
+        await sessions.queue;
+        lastStage().should.equal('mail_unconfigured');
+        emails.should.be.empty();
     });
 
     it('keeps the video when the analysis fails, and goes on with the next one', async () => {
@@ -166,6 +206,19 @@ describe('test-Decode', () => {
         sessions.leave(room, 'developer');
         lastStage().should.equal('interrupted');
         fs.existsSync(video()).should.equal(false);
+    });
+
+    it('stops the recording on both sides when the Interviewer is gone, and only while one runs', () => {
+        sessions.interrupt(room);
+        sent.should.be.empty();
+        record();
+        sessions.interrupt(room);
+        sent.filter(({ event }) => event === 'decodeStop').should.deepEqual([
+            { id: 'developer', event: 'decodeStop', data: { reason: 'interrupted' } },
+        ]);
+        lastStage().should.equal('interrupted');
+        fs.existsSync(video()).should.equal(false);
+        sessions.isClosed('video.webm').should.equal(true);
     });
 
     it('sends the next steps to an Interviewer who reloaded the page', () => {

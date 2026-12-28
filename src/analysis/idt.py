@@ -7,7 +7,6 @@ import argparse
 import csv
 
 import numpy as np
-from gaze import gaze_of, keep_all
 
 __all__ = [
     "DISPERSION",
@@ -15,9 +14,7 @@ __all__ = [
     "SMOOTH",
     "dispersion",
     "fixations",
-    "gaze_of",
     "idt",
-    "keep_all",
     "read_gaze_csv",
     "selftest",
     "smooth",

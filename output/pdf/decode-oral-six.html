@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>DECODE | Six-page oral exam guide</title>
+<style>
+@page {size:A4;margin:15mm 16mm 17mm;@bottom-left{content:"DECODE    /    PE-III      •      27 DEC 2026";font: bold 8pt Arial;color:#42617a}@bottom-right{content:counter(page) "    /    " counter(pages);font:bold 9pt Arial;color:#007469}}
+*{box-sizing:border-box}body{margin:0;color:#1c344b;font:12pt/1.34 Arial,sans-serif}
+section{break-before:page}header{border-top:4px solid #073554;padding-top:9px;color:#007469;letter-spacing:1px;font:bold 9pt Arial;text-transform:uppercase}
+nav{float:right}a{color:#246081;text-decoration:none;letter-spacing:0;margin-left:10px}
+h1{font:bold 27pt/1.12 Arial;letter-spacing:-.7pt;margin:17px 0 5px;color:#0b304c}
+aside{color:#46637b;font-size:10.7pt;margin-bottom:19px}
+article{break-inside:avoid;margin:0 0 17px}
+b{display:block;color:#09395b;font-size:12.8pt;margin-bottom:3px;line-height:1.21}
+i{font:bold 9pt Arial;color:#008675;padding-right:10px}
+.ref{font-size:11.5pt;margin-bottom:14px}.ref b{font:bold 10.6pt Menlo,monospace;color:#006e63}
+.note,.show{padding:10px 14px;background:#fff3dd;border-left:3px solid #dd8930;font-size:11.4pt}
+.note b{font-size:11.1pt;color:#834508}.show{background:#e8f4f3;border-color:#00877a;font-size:10.6pt;line-height:1.45}
+.show b{font:bold 9pt Arial;letter-spacing:.65px;text-transform:uppercase;color:#006a61}
+@media screen{body{background:#dce6eb}section{max-width:210mm;margin:20px auto;background:white;padding:15mm}}
+
+header span{float:right}section{--accent:#007469}section.good{--accent:#245f9f}section.rare{--accent:#95470c}
+header,i,.show b{color:var(--accent)}header,.show{border-color:var(--accent)}
+h1{font-size:25pt;margin-top:14px}aside{margin-bottom:16px}
+body{font-size:11.6pt;line-height:1.28}article{margin-bottom:14px}b{font-size:12.3pt}
+.show{font-size:9.55pt;line-height:1.4}.note{font-size:10.9pt;line-height:1.38}
+</style><body>
+<section class="must"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>01 &nbsp; / &nbsp; MUST KNOW</header>
+<h1>Start with the two paths</h1><aside>For the seven supervisors  /  Say the goal first, then draw the two branches.</aside>
+<article class="qa"><b><i>01</i>What question are you trying to answer?</b>Can we use a webcam to tell novice and experienced developers apart by how they read code?</article>
+<article class="qa"><b><i>02</i>Who does what in the interview?</b>The Developer reads the code. The Interviewer runs the session. They do not have to work in HR.</article>
+<article class="note"><b>Draw this before opening the code</b>LAB   Eye tracker → fixations → STA for each group → two saved paths<br>CALL   Webcam + event times → gaze → fixations → one reading path<br>REPORT   Same snippet → compare the reader with both paths → two scores</article>
+<article class="qa"><b><i>03</i>What is new about your approach?</b>We test whether patterns from two groups can help us judge the experience of one new reader.</article>
+<article class="qa"><b><i>04</i>Why do you need the same snippet?</b>Each letter marks a position on one image. A different program can put completely different code in that position.</article>
+<article class="qa"><b><i>05</i>How do you connect today?</b>We run MiroTalk on our computer. Tailscale Funnel gives us a public HTTPS link. The Developer only needs a browser and webcam.</article>
+<article class="qa"><b><i>06</i>Do we have to use the same Wi-Fi?</b>Only for local mode. With Funnel, we can join from different networks.</article>
+<article class="qa"><b><i>07</i>Can you walk me through one session?</b>I open a room, share the Developer link and join as Interviewer. In DECODE, I choose the reader and code, then press Start.</article>
+<article class="qa"><b><i>08</i>When does the camera record the task?</b>After consent and camera access. The Developer follows the dots, reads the code and follows the last four dots after I click End analysis.</article>
+<article class="qa"><b><i>09</i>Is the prediction live?</b>No. We upload video during the task. After recording ends, the server saves the event list and queues analysis if enabled.</article>
+<article class="show"><b>Show the join and the handoff   /   local main</b>node src/server/open.js   ·   add --local for the same Wi-Fi<br>src/web/interviewer.js → start   ·   src/web/session.js → accept, finish<br>src/server/Decode.js → DecodeSessions.finish, analyse</article>
+</section>
+<section class="must"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>02 &nbsp; / &nbsp; MUST KNOW</header>
+<h1>From eyes to a letter</h1><aside>Local main  /  Be ready to point to the model output, the error check and the grid.</aside>
+<article class="qa"><b><i>10</i>Where do you get the gaze point?</b>MediaPipe finds face landmarks. OpenCV crops the eye area. GazeModel.predict returns a point in millimetres using gaze-nc.</article>
+<article class="qa"><b><i>11</i>Did you train a model for each reader?</b>No. We give a trained model eye images and the known positions of the calibration dots.</article>
+<article class="qa"><b><i>12</i>Why does calibration take so long?</b>We show nine dots for two seconds each. We skip the first half second while the eyes move.</article>
+<article class="qa"><b><i>13</i>What does the ring in the gaze-nc clip show?</b>Orange marks the target. The ring marks our estimate. Its radius is the median error for one recording, 1.55° at 60 cm.</article>
+<article class="qa"><b><i>14</i>Where do you correct the offset?</b>The known targets guide the model. We measure the remaining error on separate dots before and after reading.</article>
+<article class="qa"><b><i>15</i>How do you measure that error?</b>For each check dot, we compare the median prediction with the target. We average the four angular errors in each round.</article>
+<article class="qa"><b><i>16</i>What is a fixation? What is a scanpath?</b>A fixation is a short stop. A scanpath shows the order of those stops. I-DT looks for at least 100 ms within a 3° spread.</article>
+<article class="qa"><b><i>17</i>How do you know which code was on screen?</b>We log the reading times and the image bounds. At each fixation’s start, we look up the latest layout.</article>
+<article class="qa"><b><i>18</i>Why divide the image into nine areas?</b>A webcam can miss a line. Larger areas help. Each area of interest, or AOI, gets a letter from A to I.</article>
+<article class="note"><b>Board example   /   A B C   ·   D E F   ·   G H I</b>Use the code image, not the whole screen. X gives the column and Y the row. Starting at zero, row 1 and column 2 give index 5, so the letter is F.</article>
+<article class="show"><b>Show the model, error and mapping   /   src/analysis/</b>gaze_nc.py → predict_frames   ·   gaze_model.py → GazeModel.context, predict<br>analyze_session.py → validation_error, layout_at, cells_of   ·   code_grid.py → image_cell<br>Capture side   /   src/web/code.js → CodeView.layOut logs code_layout</article>
+</section>
+<section class="must"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>03 &nbsp; / &nbsp; MUST KNOW</header>
+<h1>STA and the two scores</h1><aside>B1 research branch  /  The session comparison uses the same edit rule on local main.</aside>
+<article class="qa"><b><i>19</i>What does Scanpath Trend Analysis do?</b>STA finds a typical reading path for a group. We build one novice and one experienced path for each snippet before the interview.</article>
+<article class="qa"><b><i>20</i>What changed in the latest STA code?</b>On B1 we build paths and choose tolerance with a Python 3 version of STA_withToleranceLevel.py. We kept W4A’s similarity and evaluation measures.</article>
+<article class="qa"><b><i>21</i>Why does the converter still mention STA-DS?</b>It describes the table format. The B1 path builder is sta_tolerance.py, based on the version our supervisors requested.</article>
+<article class="qa"><b><i>22</i>What if I look at B six times in a row?</b>Give STA six rows. Six 100 ms fixations make one visit with a count of six and a total of 600 ms.</article>
+<article class="qa"><b><i>23</i>When can you merge the letters?</b>We collapse runs for the final comparison. AABBA becomes ABA. We keep the return to A.</article>
+<article class="qa"><b><i>24</i>Where are the two paths saved?</b>Each snippet has its own JSON file. The analysis picks the file by image name, then calls predict with the reader’s letters.</article>
+<article class="qa"><b><i>25</i>How did you get a score like 46.7%?</b>We divide the Levenshtein distance by the longer path length, subtract from one and multiply by 100.</article>
+<article class="note"><b>Show the maths   /   invented paths</b>Count the fewest edits. Adding, removing or replacing a letter costs one. ABA → ACA takes one edit, so 100 × (1 − 1/3) = 66.67%. ABA → ACC takes two edits, giving 33.33%.</article>
+<article class="qa"><b><i>26</i>How do you decide? Is the score a probability?</b>The closer path wins. A tie is undecided. The two percentages measure similarity, not the chance of being experienced.</article>
+<article class="show"><b>Show the caller and the calculation   /   src/</b>sta/predict.py → save_paths   ·   sta/trending_paths_code_a.json or trending_paths_code_b.json<br>analysis/analyze_session.py → SNIPPETS, analyse → sta/predict.py → predict, merge_repeats<br>sta/compare.py → classify → similarity → edit_distance</article>
+</section>
+<section class="good"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>04 &nbsp; / &nbsp; GOOD TO KNOW</header>
+<h1>Defend the research result</h1><aside>B1  /  Lab eye-tracker data. These figures do not measure webcam classification.</aside>
+<article class="qa"><b><i>27</i>Where did your groups come from?</b>Peitek et al. (2022) recorded Java reading with a 250 Hz Tobii Pro Fusion. We put readers with over six years of programming in the experienced group.</article>
+<article class="qa"><b><i>28</i>How do you build one path?</b>We rank visits to each cell by duration. STA uses counts, time and shared visits, then gives earlier visits more weight.</article>
+<article class="qa"><b><i>29</i>What does tolerance mean here?</b>It controls how many readers must share a visit to set the selection thresholds. It is separate from gaze error in degrees.</article>
+<article class="qa"><b><i>30</i>How do you pick a level without using the test answer?</b>For each group, we try 0–100% and choose the best median match to training readers. A tie favours the higher level.</article>
+<article class="qa"><b><i>31</i>How do you test one reader fairly?</b>We leave that person out of path building and tolerance selection, predict their group, then repeat for each reader.</article>
+<article class="note"><b>B1   /   outside points dropped   /   experienced first, novice second</b>A   LengthOfLast   ·   19 + 17 readers   ·   paths 78 / 53   ·   18 of 36 correct<br>B   InsertSort   ·   18 + 16 readers   ·   paths 50 / 72   ·   15 of 34 correct, two ties</article>
+<article class="qa"><b><i>32</i>Why did Code A change from 25 to 18 correct?</b>The input changed from 7,790 to 7,799 fixations. With the same input, the STA rewrite gave the same predictions.</article>
+<article class="qa"><b><i>33</i>Did you beat chance?</b>We found no clear evidence. The latest permutation tests gave p = 0.529 for A and 0.699 for B with outside points dropped.</article>
+<article class="qa"><b><i>34</i>Is the group median the same as accuracy?</b>No. It shows how closely a path matches its own group. Accuracy counts correct predictions for unseen readers.</article>
+<article class="show"><b>Open on B1   /   src/sta/</b>convert.py → convert without --merge   ·   sta_tolerance.py → trending_path, highest_fidelity<br>tolerance_sweep.py → Group.selected_path, leave_one_out   ·   sta_w4a.py → group_metrics<br>Reported results   /   docs/dec-67-trending-path.md, dec-102-leave-one-out.md, dec-109-robustness.md</article>
+</section>
+<section class="good"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>05 &nbsp; / &nbsp; GOOD TO KNOW</header>
+<h1>Know the stack and the version</h1><aside>The local demo and the three remote branches are separate snapshots.</aside>
+<article class="qa"><b><i>35</i>Why use MiroTalk and Node.js?</b>MiroTalk already handles the call. Its Node server uses Express to serve our pages and Socket.IO to pass task controls.</article>
+<article class="qa"><b><i>36</i>What carries the video?</b>WebRTC carries the call. The browser’s MediaRecorder makes a separate silent WebM recording. We upload it in parts over HTTP.</article>
+<article class="qa"><b><i>37</i>Why do you need coturn as well as Funnel?</b>Funnel gives us the web address. If the call cannot connect directly, coturn relays the audio and video.</article>
+<article class="qa"><b><i>38</i>Why Python, NumPy and ONNX Runtime?</b>Python runs the offline analysis. NumPy handles coordinates and angles. ONNX Runtime runs gaze-nc on the CPU.</article>
+<article class="qa"><b><i>39</i>How does the report reach the Interviewer?</b>Python fills an HTML template. The server uses headless Chrome or Edge for PDF and Nodemailer for optional email.</article>
+<article class="qa"><b><i>40</i>Which results will I see if I open this laptop’s code?</b>Local main still has Code A paths of 104 and 43 visits. B1 has 78 and 53. Check the JSON before quoting a number.</article>
+<article class="note"><b>Source key   /   27 December 2026   /   branches reviewed separately</b>Local main 2657f60e   ·   room links, gaze-nc, short-reading check, video timer<br>origin/main 56333a9b   ·   remote baseline, before those local room and timer changes<br>origin/demo-25-b1 4b399c89   ·   STA code 792ceebe and updated lab results<br>origin/demo-25-i1 9871dfe1   ·   rehearsal fixes 28d14389 on an older L2CS base<br>origin/demo-25-s1 caf46822   ·   consent protocol and retention checks</article>
+<article class="qa"><b><i>41</i>What did you actually verify?</b>We checked code, synthetic sessions and saved paths. A replay or a test mailbox cannot prove a live two-device internet interview worked.</article>
+<article class="show"><b>Trace the stack   /   local main</b>app/mirotalk/app/src/Server.js → onDecode   ·   src/web/recording.js → queueUpload, sendParts<br>src/server/turn.js → iceServers   ·   src/analysis/analyze_session.py → report_html<br>src/server/Decode.js → printReport, emailReport</article>
+</section>
+<section class="rare"><header><span>DECODE &nbsp; / &nbsp; PE-III</span>06 &nbsp; / &nbsp; RARE EDGE CASES</header>
+<h1>When something goes wrong</h1><aside>Answer with the observed behaviour. Name the branch when it changes the answer.</aside>
+<article class="qa"><b><i>42</i>What if the reader looks above the code?</b>We drop outside points. Moving points down was a lab test. For Code A it gave 16/36 correct instead of 18/36.</article>
+<article class="qa"><b><i>43</i>What if the face disappears during calibration?</b>We need nine dot events and a usable face at six or more dots in the last attempt. Otherwise gaze-nc stops.</article>
+<article class="qa"><b><i>44</i>What if the final check is incomplete?</b>If a check dot has no usable samples, that round has no error value. A long enough reading can still get scores with a warning.</article>
+<article class="qa"><b><i>45</i>Is 2° the same as the 3° fixation limit?</b>No. Above 2° we flag a check as unreliable. This limit is provisional. The 3° value measures spread within a fixation.</article>
+<article class="qa"><b><i>46</i>What if the reader stops after three visits?</b>Local main skips both scores and the class. It requires at least the shorter saved path length, currently 43 visits for A and 50 for B.</article>
+<article class="qa"><b><i>47</i>What if the last upload reply is lost?</b>On I1 the page says it cannot confirm delivery. The recording may already be on the server, so we cannot promise deletion.</article>
+<article class="qa"><b><i>48</i>What if analysis fails?</b>On local main, a normal video can stay for a retry until the 90-minute limit. Successful analysis triggers earlier deletion.</article>
+<article class="qa"><b><i>49</i>Does that remove every file?</b>No. The timer covers normal video. Event data and reports are separate. A completed team test recording has a separate consent notice and no automatic expiry.</article>
+<article class="qa"><b><i>50</i>What if the screen says reported but no email arrives?</b>Check the HTML report, the PDF and the mail result separately. The server can finish analysis even if delivery fails.</article>
+<article class="show"><b>Show the guard that applies</b>Local src/analysis/analyze_session.py → unreliable_reasons, is_short_reading<br>Local src/server/Decode.js → analyse, reachLimit, restoreVideo   ·   I1 src/web/session.js → recordingText<br>S1 docs/dec-88-kayit-protokolu.md   ·   I1 docs/dec-86-demo-provasi.md</article>
+</section>
+</body></html>

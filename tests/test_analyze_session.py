@@ -54,6 +54,65 @@ def synthetic_recording():
     return rows, recording
 
 
+def with_paths(experienced, novice):
+    """Use short reference paths, so the length of a synthetic reading can be compared with them."""
+    folder = Path(tempfile.mkdtemp())
+    paths = folder / "paths.json"
+    paths.write_text(json.dumps({"code": "Code A", "paths": {"experienced": experienced, "novice": novice}}))
+    snippet = dict(analyze_session.SNIPPETS["LengthOfLast"], paths=paths)
+    return patch.dict(analyze_session.SNIPPETS, {"LengthOfLast": snippet})
+
+
+def check_short_reading():
+    """A reading shorter than the shorter reference path gets no class. The limit comes from the paths file."""
+    rows, recording = synthetic_recording()  # reads A, E, I: three visits
+    for shorter, too_short in (("AE", False), ("AEI", False), ("AEIA", True)):
+        for paths in ((shorter, shorter + "BCD"), (shorter + "BCD", shorter)):
+            with with_paths(*paths):
+                result, _ = analyse(rows, recording, 15.6, 60)
+            assert result["insufficient_reading"] is too_short, (paths, result)
+            assert (result["prediction"] is None) is too_short, (paths, result)
+            assert (result["similarity_percent"] is None) is too_short, (paths, result)
+            assert result["reliable"] is not too_short, (paths, result)
+    assert result["reading_visits"] == 3 and result["reading_visits_needed"] == 4, result
+    assert "too short" in result["unreliable_reasons"][0], result
+
+    # repeated cells are one visit: A A E I is still three
+    assert analyze_session.is_short_reading("AAEI", {"experienced": "AEIA", "novice": "AEIAB"})
+    assert analyze_session.is_short_reading("", {"experienced": "A", "novice": "AB"})
+    assert not analyze_session.is_short_reading("AEIA", {"experienced": "AEIA", "novice": "AEIAB"})
+
+    # nothing on the code: the gaze stays in the white margin
+    outside = [dict(row, yaw=-40.0) if 13000 <= row["t_ms"] < 15000 else row for row in rows]
+    result, _ = analyse(outside, recording, 15.6, 60)
+    assert result["sequence"] == "" and result["insufficient_reading"] and result["prediction"] is None, result
+
+
+def check_attention():
+    """A hidden page makes the result unreliable; the share of frames with a face is reported, not judged."""
+    rows, recording = synthetic_recording()
+
+    def hidden_at(time_ms):
+        events = [*recording["events"], {"t_ms": time_ms, "type": "page_hidden"}]
+        return dict(recording, events=sorted(events, key=lambda event: event["t_ms"]))
+
+    with with_paths("AEI", "AEB"):
+        for time_ms in (5000.0, 14000.0, 16000.0):
+            result, _ = analyse(rows, hidden_at(time_ms), 15.6, 60)
+            assert not result["reliable"], (time_ms, result)
+            assert result["unreliable_reasons"] == ["The Developer left this page during the session."], result
+        result, _ = analyse(rows, hidden_at(-10.0), 15.6, 60)  # before the last calibration try
+        assert result["reliable"], result
+
+        reading = [row for row in rows if 13000 <= row["t_ms"] <= 15000]
+        lost = {row["t_ms"] for row in reading[::2]}
+        half = [dict(row, yaw="", pitch="") if row["t_ms"] in lost else row for row in rows]
+        result, _ = analyse(half, recording, 15.6, 60)
+    developer = report_data(result, recording)["sessions"][0]["developers"][0]
+    assert developer["reading_frames"] == len(reading), developer
+    assert developer["reading_frames_with_face"] == len(reading) - len(lost), developer
+
+
 def check_cache():
     """Only reuse gaze-nc angles with matching geometry and sampling."""
     rows, recording = synthetic_recording()
@@ -99,6 +158,14 @@ def self_test():
     check_video = runpy.run_path(str(Path(__file__).with_name("session_video.py")))["check_video"]
     check_video(synthetic_recording()[1])
     check_cache()
+    check_short_reading()
+    check_attention()
+    with with_paths("AEI", "AEB"):  # the synthetic reading has three visits
+        check_analysis()
+
+
+def check_analysis():
+    """Check errors, reliability reasons and the report when the reading is long enough."""
     rows, recording = synthetic_recording()
     dots = dot_windows(recording["events"])
     with np.testing.assert_raises_regex(ValueError, "invalid screen size"):

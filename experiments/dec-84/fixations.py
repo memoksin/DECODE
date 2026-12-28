@@ -9,7 +9,7 @@
 sit next to it. The mapping is the DEC-39 one: ridge quadratic fitted on the calibration points, straight to
 percent of screen width/height (so it does not depend on the screen's resolution).
 Run with the DEC-45 env (models + weights, see experiments/dec-45/README.md):
-  uv run --project ../../src/analysis --python 3.12 python fixations.py rec/session.webm
+  uv run --project ../dec-45 --python 3.12 python fixations.py rec/session.webm
 """
 
 import argparse
@@ -25,7 +25,9 @@ sys.path.insert(0, str(HERE.parent / "dec-39"))
 import analyze as dec39
 
 sys.path.append(str(HERE.parents[1] / "src/analysis"))
+sys.path.append(str(HERE.parent / "dec-45"))
 import idt as analysis
+from gaze import gaze_of
 
 SMOOTH = analysis.SMOOTH
 DISPERSION = analysis.DISPERSION
@@ -33,8 +35,6 @@ MIN_DUR = analysis.MIN_DUR
 smooth = analysis.smooth
 dispersion = analysis.dispersion
 idt = analysis.idt
-keep_all = analysis.keep_all
-gaze_of = analysis.gaze_of
 fixations = analysis.fixations
 write_csv = analysis.write_csv
 read_gaze_csv = analysis.read_gaze_csv

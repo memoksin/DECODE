@@ -4,6 +4,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { DecodeRooms } = require('../../../src/server/DecodeRooms'); // DECODE (DEC-86)
 const sinon = require('sinon');
 const { isConfiguredPresenter } = require('../app/src/PresenterManager');
 const { findHostUser } = require('../app/src/HostUsers');
@@ -60,6 +61,7 @@ describe('Socket.IO join authorization', () => {
         const presenters = {};
         const token = { username: 'alice', password: 'alice-password', presenter: 'false' };
         const context = vm.createContext({
+            decodeRooms: new DecodeRooms({ stopRecording() {}, closeRoom() {} }), // DECODE (DEC-86)
             socket,
             hostCfg,
             presenters,

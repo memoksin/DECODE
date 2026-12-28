@@ -29,7 +29,7 @@ import gaze_nc
 import idt
 from calibration import px_to_deg
 from code_grid import image_cell
-from predict import predict
+from predict import merge_repeats, predict
 
 REPORT_PAGE = HERE / "report.html"
 REPORT_DATA_TAG = '<script type="application/json" id="embedded-results">'
@@ -188,8 +188,29 @@ def cells_of(found, events, image_size):
     return "".join(fixation["cell"] for fixation in found)
 
 
-def unreliable_reasons(errors, window_changed):
-    """Plain sentences that say why a result is unreliable; empty when it is reliable."""
+def shorter_path_length(paths):
+    """Cell visits in the shorter of the two trending paths."""
+    return min(len(path) for path in paths.values())
+
+
+def is_short_reading(sequence, paths):
+    """True when there are fewer cell visits than in the shorter trending path.
+
+    Edit distance favours the shorter path for a very short reading, so such a reading gets no class.
+    A demo rule, not a validated limit (DEC-86). Repeated cells count as one visit, as in the comparison.
+    """
+    return len(merge_repeats(sequence)) < shorter_path_length(paths)
+
+
+def left_page(events):
+    """True when the Developer switched tab or window after the last calibration started."""
+    runs = times_of(events, "calibration_start")
+    last_run = runs[-1] if runs else 0.0
+    return any(time_ms >= last_run for time_ms in times_of(events, "page_hidden"))
+
+
+def unreliable_reasons(errors, window_changed, page_left):
+    """Plain sentences that say why the gaze is unreliable; empty when no check failed."""
     reasons = []
     for error, when in ((errors["before_reading"], "before"), (errors["after_reading"], "after")):
         if error is None:
@@ -200,6 +221,8 @@ def unreliable_reasons(errors, window_changed):
             )
     if window_changed:
         reasons.append("The window size changed after calibration.")
+    if page_left:
+        reasons.append("The Developer left this page during the session.")
     return reasons
 
 
@@ -234,19 +257,26 @@ def analyse(rows, recording, screen_inch, distance_cm):
     snippet = layout_at(events, start_ms)[1]
     sequence = cells_of(found, events, SNIPPETS[snippet]["size"])
 
-    prediction = None
-    if sequence:
-        paths = json.loads(SNIPPETS[snippet]["paths"].read_text(encoding="utf-8"))
-        prediction = predict(sequence, paths)
+    paths = json.loads(SNIPPETS[snippet]["paths"].read_text(encoding="utf-8"))
+    visits, visits_needed = len(merge_repeats(sequence)), shorter_path_length(paths["paths"])
+    short_reading = is_short_reading(sequence, paths["paths"])
+    prediction = None if short_reading else predict(sequence, paths)
     sizes = {(e["width"], e["height"]) for e in events if e["type"] == "window_size" and start_ms < e["t_ms"] <= end_ms}
     window_changed = window_at(events, start_ms) != window or bool(sizes - {window})
-    reasons = unreliable_reasons(errors, window_changed)
+    reasons = unreliable_reasons(errors, window_changed, left_page(events))
+    if short_reading:
+        reasons.insert(
+            0, f"The reading is too short to compare: {visits} cell visits, at least {visits_needed} needed."
+        )
     return {
         "gaze_model": "gaze-nc",
         "snippet": snippet,
         "sequence": sequence,
         "prediction": prediction["prediction"] if prediction else None,
         "similarity_percent": prediction["similarity_percent"] if prediction else None,
+        "insufficient_reading": short_reading,
+        "reading_visits": visits,
+        "reading_visits_needed": visits_needed,
         "reliable": not reasons,
         "unreliable_reasons": reasons,
         "gaze_error_deg": errors,
@@ -275,6 +305,8 @@ def report_data(result, recording):
         "calibration_error_deg": max(errors) if errors else None,
         "reliable": result["reliable"],
         "reasons": result["unreliable_reasons"],
+        "reading_frames": result["reading_frames"],
+        "reading_frames_with_face": result["reading_frames_with_face"],
     }
     session = {
         "name": recording.get("room", "Session"),

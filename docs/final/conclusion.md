@@ -4,21 +4,21 @@ DECODE asked whether the order in which one person reads code, recorded with a w
 
 ## 6.1 Critical evaluation
 
-**Classification.** We tested the classifier on one Java snippet (LengthOfLast) with reference eye-tracking data from 36 programmers, 19 experienced and 17 novice (Peitek et al., 2022). Each person was left out of both trending paths before being classified.
+**Classification.** We tested the classifier on two Java snippets with reference eye-tracking data (Peitek et al., 2022): LengthOfLast with 36 programmers (19 experienced, 17 novice) and InsertSort with 34 (18 experienced, 16 novice). Each person was left out of both trending paths before being classified, and the tolerance level of each path was chosen from the remaining readers only.
 
-We compared STA with two simple methods that use the same fixations, the same grid and the same split. The first compares the share of time spent in each cell and ignores the order. The second compares how often the gaze moves forward in reading order. Some fixations lie above the code image, so we ran every method with two rules for them.
+We compared STA with two simple methods that use the same fixations, the same grid and the same split. The first compares the share of time spent in each cell and ignores the order. The second compares how often the gaze moves forward in reading order. Fixations outside the code image are dropped, which is the rule we use for now. Because many of them lie just above the image, we also ran every method with these counted in the top row (up to 100 px).
 
-| **Method** | **Fixations above the image dropped** | **Counted in the top row, up to 100 px** | **Range when the time window moves by up to 0.5 s** |
-|---|---|---|---|
-| STA | 23 and 24 of 36 (p = 0.055) | 21 and 15 of 36 (p = 0.802) | 10 to 27 |
-| Time per cell | 17 and 17 of 36 (p = 0.679) | 21 and 20 of 36 (p = 0.395) | 17 to 21 |
-| Forward moves | 18 and 18 of 36 (p = 0.703) | 11 and 11 of 36 (p = 0.869) | 4 to 21 |
+| **Method** | **LengthOfLast, dropped** | **LengthOfLast, top row** | **InsertSort, dropped** | **InsertSort, top row** |
+|---|---|---|---|---|
+| STA | 18 of 36 (p = 1.000) | 16 of 36 (p = 0.618) | 15 of 34 (p = 0.608) | 18 of 34 (p = 0.864) |
+| Time per cell | 17 of 36 (p = 0.868) | 20 of 36 (p = 0.618) | 11 of 34 (p = 0.058) | 6 of 34 (p < 0.001) |
+| Forward moves | 18 of 36 (p = 1.000) | 11 of 36 (p = 0.029) | 20 of 34 (p = 0.392) | 19 of 34 (p = 0.608) |
 
-Table: Correctly classified readers on LengthOfLast with a 3×3 AOI grid, in our first and second run (permutation test on the second run with 2,000 label shuffles; undecided readers count as incorrect; the range covers both rules)
+Table: Correctly classified readers with a 3×3 AOI grid (two-sided exact binomial test against 50%; undecided readers count as incorrect, and two readers were undecided for STA on InsertSort with dropped fixations)
 
-No method is significantly better than chance, and STA does not differ significantly from the simple methods (exact McNemar test on the first run, smallest p = 0.052). The STA result is also unstable. The two runs were made on different computers and differ by 9 of about 7,800 fixations, for a reason we have not found yet, and the STA result under the second rule changed from 21 to 15. Moving the start of the time window by a tenth of a second changes it from 24 to 10 under the first rule. The median over 21 window positions is 19 of 36 under both rules. The time per cell is stable but close to chance. A single STA accuracy value from this data must therefore not be read as evidence that STA works or fails.
+No method is significantly better than chance. The small p-values in the table belong to results below chance, which show no useful signal. STA does not differ consistently from the simple methods: the only significant difference (exact McNemar test, p = 0.008) is against a method that was far below chance.
 
-An earlier run with a second snippet, Palindrome, also stayed near chance: 14 of the 26 readers who received a decision were classified correctly. We later dropped this snippet because its lines are too wide for the grid. Eraslan et al. (2020) reported an accuracy of about 60% for STA on a different task, autism detection on web pages.
+The STA result also depends strongly on small changes in the input. We moved the start of the code window by up to 0.5 s. Over both rules, STA then classified 12 to 24 of 36 readers correctly on LengthOfLast (time per cell 17 to 21, forward moves 4 to 21) and 9 to 21 of 34 on InsertSort (time per cell 5 to 12, forward moves 17 to 23). In the same way, a rounding correction in our fixation detection changed 9 of about 7,800 fixations and lowered the STA result under the first rule from 25 to 18. A single STA accuracy value from this data must therefore not be read as evidence that STA works or fails. Eraslan et al. (2020) reported an accuracy of about 60% for STA on a different task, autism detection on web pages.
 
 **Webcam accuracy.** In a target test with one person, L2CS-Net had a median error of 0.9° and MediaPipe 3.4°, so we use L2CS-Net. At fixation level, the median error was 1.8° and 2.2° in two recordings of a second person. A cell of a full-screen 3×3 grid is about 11° × 6°, so an error of this size moves a fixation to a neighbouring cell only near a cell border.
 
@@ -26,7 +26,7 @@ Head movement is a larger problem. In a later recording, all 16 targets fell in 
 
 **Processing time.** L2CS-Net needed 232 ms per frame on an Apple M4 Max and 745 ms on an Intel Core i7-1355U, both on the CPU. These times depend on the machine. A 30-minute recording would take about 3.5 and 11.2 hours at these speeds. This step runs before the 60-second limit of PR-03 starts, but it is too slow for a report soon after the interview.
 
-**Limits of this evaluation.** The main results cover one snippet, and their input came from a laboratory eye tracker, not from a webcam. The webcam tests had one person each and used targets, not code. The parts of the prototype work separately and are not yet connected from the interview to the report. For these reasons, DECODE must not be used to judge an individual Developer at this stage.
+**Limits of this evaluation.** The results cover only two snippets, and their input came from a laboratory eye tracker, not from a webcam. The webcam tests had one person each and used targets, not code. The parts of the prototype work separately and are not yet connected from the interview to the report. For these reasons, DECODE must not be used to judge an individual Developer at this stage.
 
 ## 6.2 Retrospective of the semester
 
@@ -39,7 +39,7 @@ Head movement is a larger problem. In a later recording, all 16 targets fell in 
 **What did not go well**
 
 - We first planned to use code blocks as AOIs and changed to a 3×3 grid after the fourth meeting. The requirements and the design had to be corrected.
-- The real dataset was converted only in December, so the classification results came only in the last two weeks. The comparison with simple methods came even later, and no time was left for more snippets.
+- The real dataset was converted only in December, so the classification results came only in the last two weeks. The comparison with simple methods came even later, and little time was left for more snippets.
 - We measured webcam accuracy on the full screen first. The code panel is smaller, so those early results were too optimistic for code reading.
 
 **What we will change**
@@ -52,7 +52,7 @@ Head movement is a larger problem. In a later recording, all 16 targets fell in 
 In CNG 492 we plan to:
 
 1. Connect consent, calibration, recording, analysis and report in one session.
-2. Find out why the STA result changes with small timing differences, and test STA and the simple methods on more snippets, starting with InsertSort.
+2. Find out why the STA result changes with small timing differences, and test STA and the simple methods on more snippets.
 3. Record code-reading sessions with several Developers by webcam, with their consent, and measure how much accuracy is lost compared with the reference data.
 4. Repeat the calibration test with and without glasses, and warn the Interviewer when the head has moved too far.
 5. Shorten the gaze processing time with a GPU and by searching for the face in fewer frames.

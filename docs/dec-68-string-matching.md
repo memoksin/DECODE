@@ -9,9 +9,10 @@ Durum: **taslak** (26 Aralık 2026, Burcu, agent yardımıyla). Script gerçek v
 
 | Grup | Doğru | Yanlış | Kararsız |
 |---|---|---|---|
-| Experienced (19) | 12 | 7 | 0 |
-| Novice (17) | 9 | 8 | 0 |
+| Experienced (19) | 13 | 6 | 0 |
+| Novice (17) | 8 | 9 | 0 |
 
+- Sayılar 7799 satırlık güncel girdiyle (26 Aralık 2026).
 - **Bu bir doğruluk ölçümü değil:** yollar aynı 36 Developer'dan kuruldu (sızıntı). Doğruluk DEC-102'de.
 - Kayıt: 26 Aralık 2026, Burcu Baran'ın isteğiyle agent; Dell G15 5510, Intel Core i7-10870H, Windows 11 Home, Python 3.14.0.
 

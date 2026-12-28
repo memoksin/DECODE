@@ -14,14 +14,20 @@ const STAGE_TEXT = {
     declined: 'The Developer declined. Nothing is recorded.',
     stopped: 'Stopped. The recording is deleted.',
     interrupted: 'The session was interrupted. The recording is deleted.',
-    analysing: 'Recording complete. The analysis has started; it can take a few hours.',
-    not_analysed: 'Recording complete. The analysis is switched off on this server.',
-    analysis_failed: 'The analysis did not finish. The recording is kept on the server.',
+    analysing: 'Recording complete. The analysis has started.',
+    not_analysed: 'Recording complete. The analysis is switched off.',
+    analysis_failed: 'Analysis failed. No report was sent.',
+    pdf_failed: 'PDF creation failed. No e-mail was sent.',
+    smtp_failed: 'The mail server did not confirm acceptance. The PDF is saved on the server.',
+    mail_unconfigured: 'E-mail is not configured. The PDF is saved on the server.',
+    expired: 'The 90-minute limit was reached. The video is deleted and there is no report.',
 };
 const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
+// Steps after which the video is still on the server: the text also says for how long.
+const VIDEO_LEFT_STAGES = ['analysing', 'not_analysed', 'analysis_failed'];
 
 const NO_EMAIL_TEXT = 'E-mail is not set up on this server. The report is saved on the server.';
-const NO_ANALYSIS_TEXT = 'The analysis is switched off on this server. Only the recording is saved.';
+const NO_ANALYSIS_TEXT = 'The analysis is switched off on this server. Only the video is recorded.';
 
 const PANEL_HTML = `
 <button class="launcher" id="launcher" type="button" hidden aria-expanded="false">
@@ -31,6 +37,7 @@ const PANEL_HTML = `
 <section class="glass panel side" id="interviewer-panel" aria-label="DECODE" hidden>
   <div class="eyebrow">INTERVIEWER</div>
   <h1>Code reading analysis</h1>
+  <div class="actions end" id="link-row" hidden><button class="button" id="copy-link" type="button">Copy link for the Developer</button></div>
   <form id="start-form">
     <label>Developer<select id="developer" required></select></label>
     <label>Code
@@ -38,6 +45,8 @@ const PANEL_HTML = `
     </label>
     <label id="email-row" hidden>Your e-mail, for the report<input type="email" id="email" autocomplete="email"></label>
     <p class="small" id="no-email" hidden></p>
+    <label class="check" id="team-row" hidden><input type="checkbox" id="team-recording">Team recording (development only): keep the video</label>
+    <label class="check" id="skip-row" hidden><input type="checkbox" id="skip-analysis">Analysis off (development only): saves battery, no report</label>
     <div class="actions end"><button class="button primary" id="start" type="submit">Start</button></div>
   </form>
   <div class="message" id="status" role="status" hidden></div>
@@ -47,17 +56,21 @@ const PANEL_HTML = `
 </section>`;
 
 let meetingSocket = null;
+let shareUrl = '';
 
 function showStatus(text) {
     element('status').textContent = text;
     element('status').hidden = !text;
 }
 
-/** Text of a finished analysis. It says where the report is, never what is in it. */
-function reportText({ emailed, email }) {
-    if (emailed) return `The report was sent to ${email}.`;
-    if (email) return 'The report is ready, but the e-mail could not be sent. It is saved on the server.';
-    return 'The report is ready. It is saved on the server.';
+function stageText(session) {
+    if (session.stage === 'reported') {
+        return session.emailed ? `The mail server accepted the report for ${session.email}.` : STAGE_TEXT.smtp_failed;
+    }
+    const text = STAGE_TEXT[session.stage];
+    if (!VIDEO_LEFT_STAGES.includes(session.stage)) return text;
+    if (session.teamRecording) return `${text} Team recording: the video is kept.`;
+    return `${text} The recording is deleted within 90 minutes.`;
 }
 
 /** Shows one step of the session, or the start form when none is running. */
@@ -68,8 +81,7 @@ function showSession(session) {
     element('end-row').hidden = !reading;
     element('stop-row').hidden = !running || reading; // only one button while reading (docs/dec-96-diyagram-uyumu.md)
     if (!session) return;
-    const text = session.stage === 'reported' ? reportText(session) : STAGE_TEXT[session.stage];
-    showStatus(`${session.developer}: ${text}`);
+    showStatus(`${session.developer}: ${stageText(session)}`);
 }
 
 function showDevelopers(developers) {
@@ -88,8 +100,15 @@ async function refresh() {
         const state = await meetingSocket.request('decodeState');
         showDevelopers(state.developers);
         element('email-row').hidden = !state.canEmail;
+        element('email').required = state.canEmail;
+        element('email').disabled = !state.canEmail;
+        if (state.canEmail && !element('email').value) element('email').value = state.reportEmail || '';
         element('no-email').hidden = state.canEmail;
         element('no-email').textContent = state.canAnalyse ? NO_EMAIL_TEXT : NO_ANALYSIS_TEXT;
+        element('team-row').hidden = !state.canRecordTeam;
+        element('skip-row').hidden = !state.canRecordTeam || !state.canAnalyse;
+        shareUrl = state.shareUrl;
+        element('link-row').hidden = !shareUrl;
         showSession(state.session);
     } catch (error) {
         showStatus(String(error?.message || error));
@@ -104,12 +123,25 @@ async function start(event) {
             developerId: element('developer').value,
             code: element('code').value,
             email: element('email').value.trim(),
+            teamRecording: element('team-recording').checked,
+            skipAnalysis: element('skip-analysis').checked, // stays chosen: a forgotten click would drain the battery
         };
         showSession(await meetingSocket.request('decodeStart', request));
+        element('team-recording').checked = false; // the next session must be chosen again
     } catch (error) {
         showStatus(String(error?.message || error));
     }
     element('start').disabled = false;
+}
+
+/** MiroTalk's own share button would copy the address of this computer, which nobody else can open. */
+async function copyLink() {
+    try {
+        await navigator.clipboard.writeText(shareUrl);
+        showStatus('The link is copied. Send it to the Developer.');
+    } catch {
+        showStatus(shareUrl);
+    }
 }
 
 function togglePanel() {
@@ -133,6 +165,7 @@ export function setUpInterviewer(socket) {
     addView(PANEL_HTML);
     element('launcher').addEventListener('click', togglePanel);
     element('start-form').addEventListener('submit', start);
+    element('copy-link').addEventListener('click', copyLink);
     element('stop').addEventListener('click', () => socket.emit('decodeStop'));
     element('end-analysis').addEventListener('click', () => socket.emit('decodeEndReading'));
     socket.on('decodeStatus', showSession);

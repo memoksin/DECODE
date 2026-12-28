@@ -9,13 +9,11 @@ from pathlib import Path
 import cv2
 import mediapipe as mp
 import numpy as np
-
-HERE = Path(__file__).resolve().parent
-sys.path.append(str(HERE.parents[1] / "src" / "analysis"))
 from gaze import L2CS_W, l2cs_measure, load_l2cs
 
 __all__ = ["L2CS_W", "l2cs_measure", "load_l2cs"]  # still importable from here
 
+HERE = Path(__file__).resolve().parent
 MODELS = HERE / "models"
 FACE_TASK = MODELS / "face_landmarker.task"
 MAX_SECONDS = 600  # if estimated CPU time exceeds this, use every 2nd frame

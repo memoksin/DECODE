@@ -54,9 +54,10 @@ DECODE artık MiroTalk görüşmesinin içinde çalışıyor. Interviewer görü
 | Ortam değişkeni | Anlamı |
 |---|---|
 | `RECORDING_ENABLED=true` | Zorunlu; kapalıysa oturum başlatılamaz |
+| `DECODE_MAIL_FILE` | Demo başlatıcısının seçtiği özel Gmail dosyası. Eksik veya geçersizse başka hesaba geçilmez. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD`, `EMAIL_FROM` | Raporun gideceği posta sunucusu; yoksa rapor sunucuda kalır |
-| `DECODE_PYTHON` | Analizin Python'u; varsayılan `src/analysis/.venv`, yoksa mevcut `experiments/dec-45/.venv` |
-| `DECODE_CHROME` | PDF için Chrome veya Edge; bulunamazsa HTML gönderilir |
+| `DECODE_PYTHON` | Analizin Python'u; varsayılan `src/analysis/.venv` |
+| `DECODE_CHROME` | PDF için Chrome veya Edge gerekir. PDF üretilemezse e-posta gönderilmez. |
 | `DECODE_ANALYSIS=false` | Yalnız kayıt; analiz sonra komut satırından |
 
 Kayıtlar ve sonuçlar `app/mirotalk/app/rec/` içinde (git'e girmez). Uçtan uca deneme: `experiments/dec-70/session-test.js`.
@@ -102,6 +103,16 @@ Yaklaşık 113 saniyelik video için 29,5 dakika: kaydedilen her dakika için ya
 - `python tools/check.py`: 90/90.
 - PDF ve e-posta: Chrome'la PDF üretildi, yereldeki sahte posta sunucusu eki aldı. Gerçek posta sunucusu denenmedi.
 
+### 28 Aralık 2026 — Rapor teslimi
+
+Codex, Apple M4 Max, macOS 27.3, Node 24.19.0, Nodemailer 10.6.1, Chrome 159.0.8154.113. Kamera kullanılmadı. Süre ölçülmedi.
+
+- Yerel MiroTalk ve başsız Chrome denemesinde geçersiz adres reddedildi. Geçerli adres yalnız görüşmeci paneline aktarıldı. Paylaşım bağlantısında adres yoktu.
+- `node experiments/dec-70/report-test.js --check-text` iki sentetik bakış kaydını aynı odada sıraya aldı. İki yinelenen bitirme isteği reddedildi. Yerel SMTP alıcısı iki farklı adrese birer PDF aldı. Her ek ilgili dosyayla bayt bayt eşleşti ve metinde yalnız doğru oturumun sentetik katılımcısı vardı. Kamera ve bakış modeli bu testte simüle edildi.
+- 54 DECODE testi geçti. Yapılandırma eksikliği, analiz, PDF ve SMTP hataları ayrı durumlara geçiyor.
+- Demo başlatıcısında kayıt, otomatik analiz ve e-posta açık. Gmail SMTP kimlik doğrulaması TLS üzerinden geçti. 28 Aralık 2026'da bir test PDF'i gerçek gelen kutusuna ulaştı; gerçek bir oturumun raporu henüz gönderilmedi. [Google uygulama şifreleri](https://support.google.com/accounts/answer/185833).
+- Sunucu yalnız bir kez gönderim dener. SMTP yanıtı kaybolursa kabul durumu belirsiz kalır. Yeniden başlatma bekleyen işi sürdürmez.
+
 ## Sınırlamalar
 
 - **Doğruluk kanıtlanmadı.** Bu iş parçaları bağlar; sınıflandırmanın webcam ile doğru olduğunu göstermez.
@@ -122,7 +133,7 @@ Yaklaşık 113 saniyelik video için 29,5 dakika: kaydedilen her dakika için ya
 
 - [ ] İki ayrı bilgisayar ve gerçek webcam ile canlı oturum (DEC-86 provası)
 - [ ] Kalibrasyon hatası sınırı (DEC-69) ve başarısız analizde video saklama süresi: ekip kararı
-- [ ] Sunucuda (Mehmet'in Mac'i) kurulum ve gerçek posta sunucusu
+- [x] Yetkilendirilmiş alıcıyla gerçek gelen kutusu teslimini kontrol et: 28 Aralık 2026, Mehmet'in Mac'inden Gmail SMTP ile iCloud adresine test PDF'i. SMTP kabulü 2,4 s, mail Inbox'a düştü (Junk değil). Tek alıcı, tek deneme; ek gerçek rapor değildi.
 
 ## SRS için cümle
 

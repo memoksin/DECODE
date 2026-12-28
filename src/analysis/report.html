@@ -63,7 +63,7 @@
   <p id="message" role="status" hidden></p>
   <dl class="facts" id="facts"></dl>
   <div id="developers"></div>
-  <footer>Extra insight only. Not a hiring decision.</footer>
+  <footer>Extra insight only. Not a hiring decision. A report without a warning is not a validated result.</footer>
 </main>
 
 <script type="application/json" id="embedded-results"></script>
@@ -95,6 +95,16 @@
     return row;
   }
 
+  /** Share of the reading in which the camera saw a face. Only a number: no limit has been validated. */
+  function makeFaceShare({ reading_frames: frames, reading_frames_with_face: withFace }) {
+    const row = makeElement("div", "error");
+    const percent = (100 * withFace / frames).toFixed(1) + "%";
+    row.append(
+      makeElement("span", "", "Reading frames with a face (no validated limit)"),
+      makeElement("b", "", `${percent} (${withFace} of ${frames})`));
+    return row;
+  }
+
   /** Why a result is unreliable. A real session lists its reasons; the synthetic data has only the error. */
   function unreliableReason(developer, error, limit) {
     if (developer.reasons) return developer.reasons.join(" ");
@@ -113,19 +123,19 @@
     const error = measured ? developer.calibration_error_deg.toFixed(1) + "°" : "not measured";
     const limit = limitDeg.toFixed(1) + "°";
     if (!developer.reliable) {
-      block.append(makeElement("p", "warning", `Unreliable result. ${unreliableReason(developer, error, limit)} ` +
-        "Gaze points may be matched to the wrong part of the code."));
+      block.append(makeElement("p", "warning", `Unreliable result. ${unreliableReason(developer, error, limit)}`));
     }
     if (developer.similarity_pct) {
       block.append(makeSimilarity("experienced", developer.similarity_pct.experienced));
       block.append(makeSimilarity("novice", developer.similarity_pct.novice));
     } else {
-      block.append(makeElement("p", "", "No gaze point was found on the code, so there is nothing to compare."));
+      block.append(makeElement("p", "", "There is no class and no comparison for this reading."));
     }
 
     const errorRow = makeElement("div", "error");
     errorRow.append(makeElement("span", "", `Calibration error (limit ${limit})`), makeElement("b", "", error));
     block.append(errorRow);
+    if (developer.reading_frames) block.append(makeFaceShare(developer));
     return block;
   }
 

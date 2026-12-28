@@ -9,6 +9,7 @@ Rules for every agent and person working in this repo. Hook details: `.claude/ho
 - `experiments/dec-XX/`: trials and raw output of one Linear issue; recordings and weights in `rec/`, `models/` stay local (git-ignored)
 - `docs/dec-XX-<topic>.md`: findings, one file per issue
 - `docs/srs/`, `docs/sdd/`: course report drafts; `docs/toplantilar/`: meeting notes; `docs/proposal/`: project proposal
+- `scripts/macos/`, `scripts/windows/`: `setup` and `run` for the demo
 - `tools/check.py`: every repo check; `.claude/hooks/`: team hooks (time tracking, messaging, session check)
 - Pull with `git pull --no-rebase`: a rebase replays the subtree squash at repo root and fails
 
@@ -120,3 +121,9 @@ Supervisors and paper reviewers read this code. A first-time reader must follow 
 - uyms27.itu.edu.tr; submit by 15 Jan 2027 (hour TBA); TR+EN title and abstract
 - Question: does STA separate novice/experienced on code reading with a 3×3 AOI grid?
 - Writing starts after the final report (30 Dec); course deadlines come first
+
+## Memo's preferences
+
+- Commit success criteria before scoring; never tune on new recordings; report and drop meaningless results.
+- Teammate messages list only errors and gaps, never work they have not started.
+- Write spoken English answers for Memo at B1 level or below.

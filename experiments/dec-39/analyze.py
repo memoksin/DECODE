@@ -9,7 +9,7 @@ Each model's output is mapped to screen pixels with a regression fitted on the
 
 The JSON written by pilot.html must sit next to the webm with the same stem.
 Models and weights come from experiments/dec-45 (see its README); run with its env:
-  uv run --project ../../src/analysis --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
+  uv run --project ../dec-45 --python 3.12 python analyze.py rec/pilot-X.webm --diag-in 15.6
 """
 
 import argparse
