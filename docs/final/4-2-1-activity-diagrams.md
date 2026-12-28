@@ -12,7 +12,7 @@ The process view shows how the system is composed of interacting processes. Thre
 
 ![Activity diagram 2: interview recording](diagrams/activity-2-recording.png)
 
-**Design rationale.** Nothing is recorded without consent. Recording starts right after consent, because the analysis needs the calibration frames too. The recording is uploaded in 4-second parts while the session runs, so a broken connection does not lose all of it. The validation points are shown again after reading to measure how much the gaze estimate has drifted. The Interviewer is then told that the report will come by e-mail, and the analysis starts.
+**Design rationale.** Nothing is recorded without consent. Recording starts right after consent, because the analysis needs the calibration frames too. The recording is uploaded in 4-second parts while the session runs, so only the last part is still missing when the reading ends. The validation points are shown again after reading to measure how much the gaze estimate has drifted. The Interviewer is then told that the report will come by e-mail, and the analysis starts.
 
 #### Activity 3: Gaze Analysis
 
