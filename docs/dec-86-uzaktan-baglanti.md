@@ -11,7 +11,7 @@ Tarih: 26 Aralık 2026. Interviewer: görüşmeyi yürüten kişi (İK çalışa
 
 ## Kullanım
 
-Bir kez: `brew install tailscale coturn`, `app/mirotalk` içinde `npm install` ve bir Tailscale hesabı.
+Bir kez: `scripts/macos/setup.sh` veya `scripts\windows\setup.ps1` ([komutlar](../src/README.md)) ve bir Tailscale hesabı. Başlatmak için aynı klasördeki `run` betiği. macOS betikleri 28 Aralık 2026'da temiz bir klonda çalıştı (büyük model dosyası indirilmeden). Windows betikleri yalnız Mac'te PowerShell 7.7.1 ve sahte programlarla denendi.
 
 1. `node src/server/open.js` (aynı Wi-Fi için `--local`, ekip kaydı için ayrıca `--team`)
 2. İlk açılışta terminal bir giriş adresi yazar. Funnel kapalıysa ikinci bir adres daha yazar. İkisi de tarayıcıda onaylanır.

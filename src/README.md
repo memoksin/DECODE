@@ -15,6 +15,15 @@
 | 7 · Compare | [predict](sta/predict.py) → [classify](sta/compare.py) | Collapse repeats for the comparison string. Calculate Levenshtein similarity to both paths. A tie gives an undecided result. |
 | 8 · Report | [HTML template](analysis/report.html) → [PDF and email](server/Decode.js) | Show the two similarities and the reliability warning. A similarity percentage does not measure classification accuracy. |
 
+## Set up and run
+
+| | Once, and after a pull that changes packages | Start |
+|---|---|---|
+| macOS | `scripts/macos/setup.sh` | `scripts/macos/run.sh` |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts\windows\setup.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\windows\run.ps1` |
+
+Setup installs the missing programs, the packages and the gaze model (1.2 GB). On macOS the link is public. On Windows both people need Tailscale in the same network. Add `--local` to the start command for the same Wi-Fi.
+
 ## Invite with a link
 
 `node src/server/open.js` starts the meeting server with a public link; `--local` keeps it in the same Wi-Fi; `--address=<Tailscale IP>` serves people in the same Tailscale network and needs no coturn (Windows). Open `http://localhost:3010/decode/open.html` on that computer, enter the Interviewer’s report address when prompted, press **Open session** and send the link. The Developer needs only a browser and a webcam. In the meeting the Interviewer presses **DECODE**, chooses the code and presses **Start**. Setup, room rules and limits: [DEC-86](../docs/dec-86-uzaktan-baglanti.md).

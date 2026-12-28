@@ -9,6 +9,7 @@ Rules for every agent and person working in this repo. Hook details: `.claude/ho
 - `experiments/dec-XX/`: trials and raw output of one Linear issue; recordings and weights in `rec/`, `models/` stay local (git-ignored)
 - `docs/dec-XX-<topic>.md`: findings, one file per issue
 - `docs/srs/`, `docs/sdd/`: course report drafts; `docs/toplantilar/`: meeting notes; `docs/proposal/`: project proposal
+- `scripts/macos/`, `scripts/windows/`: `setup` and `run` for the demo
 - `tools/check.py`: every repo check; `.claude/hooks/`: team hooks (time tracking, messaging, session check)
 - Pull with `git pull --no-rebase`: a rebase replays the subtree squash at repo root and fails
 
