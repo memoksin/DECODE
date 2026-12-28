@@ -1,6 +1,6 @@
 # DEC-104: Bakış verisini STA-DS girdi dosyalarına çevirme (converter)
 
-Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerçek veriyle çalıştı: Code A, 36 Developer (19 experienced, 17 novice). Üst kenar kuralı (A / B) ekip kararı bekliyor.
+Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerçek veriyle çalıştı: Code A, 36 Developer (19 experienced, 17 novice). Üst kenar kuralı: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (DEC-102).
 
 ## Sonuç
 
@@ -9,7 +9,7 @@ Durum: **taslak** (16 Aralık 2026; 23 Aralık'ta güncellendi). Converter gerç
 - Toplantı notundaki `[A, 188], [C, ...]` gösterimi bu dosyadaki satır sırasının mantıksal halidir: her satır bir fixation, aynı Developer'ın satırları zaman sırasında.
 - AOI: (x, y) noktası 3×3 grid hücresine çevrilir; hücre sınırları DEC-64'teki `grid.py` ile aynı.
 - Converter'ın çıktısı, DEC-63'ün STA-DS'te çalıştırdığı `synthetic_novice.tsv` ile aynı dizilerde (N1, N2) satır satır aynı.
-- **Gerçek veri (21 Aralık 2026):** 7790 I-DT fixation'ı (Code A, 36 Developer); 688'i görsel dışı. STA girdisi `--merge` olmadan üretilir (DEC-67, DEC-102). Ayrıntı aşağıdaki tarihli bölümlerde. Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
+- **Gerçek veri (26 Aralık 2026):** güncel I-DT ile 7799 fixation (Code A, 36 Developer); 689'u görsel dışı. STA girdisi `--merge` olmadan üretilir (DEC-67, DEC-102). Aşağıdaki tarihli bölümlerdeki 7790 / 688 sayıları `b88cd72` öncesi kuralla üretildi, tarihseldir (`docs/dec-102-leave-one-out.md`). Dosyalar yerelde (`experiments/dec-104/rec/out/`, git-ignored).
 
 ## Yöntem
 
@@ -39,7 +39,7 @@ python src/sta/convert.py --test
 ## Sınırlamalar
 
 - Gerçek veri Code A ve Code B (P61 eksik, `docs/dec-102-leave-one-out.md`); ek kodlar için dosya üretilmedi.
-- Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); kural ekip kararı bekliyor.
+- Görsel dışı fixation'ların %8,8'i atıldı (çoğu üst kenarın üstünde); **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır**.
 - Makineye bağlı değil: saf Python, rastgelelik yok; aynı girdi her makinede aynı dosyaları verir. Böyle olması da gerekir.
 - Converter görsel pikseli bekler; ekran koordinatından çevirmeyi `batch_fixations.py` yapar.
 - Görsel boyutu kod başına elle veriliyor; yanlış boyut sessizce yanlış hücre verir.
@@ -49,7 +49,7 @@ python src/sta/convert.py --test
 - [x] Fixation listesi üretildi (`batch_fixations.py`, 21 Aralık 2026) ve Code A dosyaları yazıldı.
 - [x] Dosyalar STA ile çalıştırıldı (DEC-67, DEC-102).
 - [x] Art arda aynı hücre birleştirilir (Burcu Baran, 20 Aralık 2026).
-- [ ] Ekip kararı: üst kenarın üstündeki fixation'lar (A: atılır, B: üst satıra sayılır).
+- [x] Üst kenarın üstündeki fixation'lar: **26 Aralık 2026 kararı (Burcu bildirdi): şimdilik atılır** (A kuralı).
 - [x] Kod görselleri (DEC-87, DEC-106): LengthOfLast 747×435, InsertSort 615×385, ArrayAverage 593×310, DumpSorting 736×735.
 
 ## SRS için cümle
@@ -243,4 +243,4 @@ Her Developer'ın fixation'ları kod görselinin üstüne çizildi (`experiments
 
 ### Üst kenar kuralının DEC-102 sonucuna etkisi (26 Aralık 2026)
 
-Üst kenarın üstündeki fixation'ların atılması (A) ile en çok 100 px üstündekilerin ilk satıra sayılması (B). **Duyarlılık**; hangisinin doğru olduğunu söylemez. Code A, 36 Developer: A 25/36, B 17/36. Ayrıntı `docs/dec-102-leave-one-out.md`.
+Üst kenarın üstündeki fixation'ların atılması (A) ile en çok 100 px üstündekilerin ilk satıra sayılması (B). **Duyarlılık**; hangisinin doğru olduğunu söylemez. Code A, 36 Developer: A 18/36, B 16/36 (güncel 7799 girdisi; eski 7790 ile 25/36 ve 17/36 idi). Ayrıntı `docs/dec-102-leave-one-out.md`.
