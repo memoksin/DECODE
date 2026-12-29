@@ -6,26 +6,27 @@ This file holds only the use cases that changed with the prototype (DEC-96). The
 
 | **Actor Intentions** | **System Responsibility** |
 |---|---|
-| 1. The Interviewer starts the analysis for a Developer who joined the session from the link. | |
+| 1. The Interviewer starts the analysis for a Developer who joined the session from the link, and selects the code. | |
 | | 2. The system asks the Developer for consent (Give Consent). |
 | 3. The Developer accepts. | |
 | | 4. The system starts recording the webcam in the Developer's browser, uploads it in 4-second parts (Capture Video Streams) and shows calibration points one by one (Calibrate Gaze). |
 | 5. The Developer looks at each point. | |
-| | 6. The system fits the gaze model, measures the error on the validation points and accepts it if it is within the threshold. |
+| | 6. The system shows four validation points. |
 | | 7. The system shows the code that the Interviewer selected. |
-| 8. The Developer reads the code (Read Code). The Interviewer watches the Developer's shared screen. | |
+| 8. The Developer reads the code (Read Code). | |
 | 9. The Interviewer ends the analysis. | |
 | | 10. The system shows the validation points again, stops the recording and tells the Interviewer that the report will come by e-mail. |
-| | 11. The system analyses the recording (Analyze Gaze on Code): it maps the gaze to the cells of the 3×3 grid, builds the scanpath and picks the more similar trending path. |
+| | 11. The system analyses the recording (Analyze Gaze on Code): it fits the gaze model, measures the error on the validation points, maps the gaze to the cells of the 3×3 grid, builds the scanpath and picks the more similar trending path. |
 | | 12. The system stores the result, deletes the video and sends the Interviewer a PDF report by e-mail. |
 
 **Alternative courses**
 
 - Step 3: The Developer declines, so the analysis is cancelled and nothing is recorded.
-- Step 6: The calibration error is above the threshold, so the system repeats calibration from Step 4 (at most N times), then warns that the result may be unreliable.
-- Step 8: The Developer's face is not detected, so the system warns the Interviewer.
+- Step 6: The Developer moved or looked away, so they repeat the calibration from Step 4.
+- Step 11: The gaze error is above the threshold, so the result is marked as unreliable. A reading that is too short gets no class.
+- Step 11: The analysis fails or is not finished. The video is still deleted at the latest 90 minutes after the recording ends.
 
-### View Classification Report
+### Receive Classification Report
 
 | **Actor Intentions** | **System Responsibility** |
 |---|---|

@@ -6,7 +6,7 @@ The process view shows how the system is composed of interacting processes. Thre
 
 ![Activity diagram 1: gaze calibration](diagrams/activity-1-calibration.png)
 
-**Design rationale.** The gaze model is fitted to each Developer before the code is shown. Four separate validation points measure the error. If the error is too high, calibration is repeated a limited number of times. If it still fails, the Interviewer is warned that the result may be unreliable.
+**Design rationale.** The Developer looks at nine calibration points before the code is shown. Four separate validation points then follow, and the same four are shown again after reading. The gaze model is too slow to run during the interview, so this step only records the webcam frames. The Developer can repeat the points if they moved or looked away.
 
 #### Activity 2: Interview Recording
 
@@ -18,6 +18,6 @@ The process view shows how the system is composed of interacting processes. Thre
 
 ![Activity diagram 3: gaze analysis](diagrams/activity-3-analysis.png)
 
-**Design rationale.** The analysis runs after the session, step by step from video frames to a scanpath. The scanpath is compared with the novice and experienced paths in parallel. The more similar class is chosen, and a high calibration error marks the result as unreliable. The video is deleted once the result is stored, and the Interviewer receives a PDF report by e-mail.
+**Design rationale.** The analysis runs after the session, step by step from video frames to a scanpath. The gaze model is fitted to the calibration points, and the validation points measure its error. A reading that is too short gets no class, because it cannot be compared fairly. Otherwise the scanpath is compared with the novice and experienced paths, and the more similar class is chosen. A high gaze error, a hidden page, a changed window or a short reading marks the result as unreliable. The video is deleted once the result is stored, and the Interviewer receives a PDF report by e-mail.
 
-The December prototype runs these flows inside the MiroTalk call: the Interviewer ends the reading, and the analysis, the PDF report, the e-mail and the deletion of the video are automatic. One step is different. The gaze model is too slow to run during the interview, so the calibration error is measured in the analysis after the session. The prototype can therefore mark a result as unreliable, but it cannot repeat the calibration by itself.
+The December prototype runs these flows inside the MiroTalk call. The analysis, the PDF report, the e-mail and the deletion of the video are automatic. If the analysis fails or takes too long, the video is still deleted at the latest 90 minutes after the recording ends.
