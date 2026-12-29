@@ -372,6 +372,22 @@ describe('test-DecodeRetention', () => {
         fs.existsSync(`${video()}.retention.json`).should.equal(false);
     });
 
+    it('tries again after a minute when the video of a successful analysis cannot be deleted', async () => {
+        const sessions = server();
+        const deleteVideo = sessions.deleteVideo.bind(sessions);
+        sessions.deleteVideo = () => false;
+        finish(sessions);
+        await sessions.queue;
+        lastStage().should.equal('reported');
+        fs.existsSync(video()).should.equal(true);
+        sessions.deleteVideo = deleteVideo;
+        mock.timers.tick(MINUTE);
+        fs.readdirSync(recDir)
+            .filter((name) => /\.webm$|\.retention\.json$/.test(name))
+            .should.be.empty();
+        lastStage().should.equal('reported');
+    });
+
     it('sends nothing when the analysis ignores the 12-hour abort and finishes later', async () => {
         let complete;
         analyse = () => new Promise((resolve) => (complete = resolve));
