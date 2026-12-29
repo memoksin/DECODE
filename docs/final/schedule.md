@@ -28,48 +28,48 @@ Durations are approximate and given in weeks. A task can start before the task i
 
 | **Task** | **Dates** | **Duration (weeks)** | **Dependencies** | **Owner** |
 |---|---|---|---|---|
-| T1 Proposal papers | 13 Oct – 20 Oct | 1 | M1 | All |
-| T2 Team setup, roles and meeting notes | 13 Oct – 22 Oct | 1.5 | M1, M2 | Mehmet |
-| T3 Video capture and gaze library research | 13 Oct – 20 Oct | 1 | M1 | Mehmet |
-| T4 Video platform choice | 21 Oct – 27 Oct | 1 | M2 | Burcu, Mehmet |
-| T5 Public dataset list | 23 Oct – 26 Oct | 0.5 | M2 | Sude |
-| T6 SRS related work and references | 23 Oct – 27 Oct | 1 | T1 | Burcu |
-| T7 SRS requirements and functions | 23 Oct – 27 Oct | 1 | T3, T4 | All |
-| T8 SRS review and slides | 26 Oct – 27 Oct | 0.5 | T6, T7 | Mehmet, Sude |
-| T9 SRS presentation preparation | 4 Nov – 8 Nov | 1 | M4, T5, T6 | Mehmet, Sude, Burcu |
-| T10 SRS feedback fixes | 10 Nov – 26 Nov | 2.5 | M5 | Burcu, Mehmet |
-| T11 Literature surveys and dataset questions | 28 Oct – 26 Nov | 4 | T1 | Sude, Burcu |
-| T12 Gaze model test (MediaPipe, L2CS-Net) | 18 Nov – 1 Dec | 2 | T3 | İrem |
-| T13 MiroTalk setup and STA tool | 19 Nov – 26 Nov | 1 | M6, T4 | Mehmet |
-| T14 SDD diagrams and sections | 23 Nov – 27 Nov | 0.5 | M6, T7 | Mehmet, İrem, Sude |
-| T15 SDD schedule, glossary and references | 23 Nov – 27 Nov | 0.5 | M6, T7 | Burcu, Mehmet |
-| T16 SDD merge and consistency check | 25 Nov – 27 Nov | 0.5 | T14, T15 | Mehmet |
-| T17 SDD slides | 27 Nov – 29 Nov | 0.5 | T16 | All |
-| T18 Calibration page | 1 Dec – 9 Dec | 1 | M6 | İrem |
-| T19 Upload of the webcam recording | 3 Dec – 5 Dec | 0.5 | T13 | Mehmet |
-| T20 Repository checks and coding rules | 3 Dec – 6 Dec | 0.5 | M9 | Mehmet |
-| T21 Fixations from webcam video | 4 Dec – 9 Dec | 1 | T12, T13 | Mehmet |
-| T22 3×3 AOI grid | 5 Dec – 15 Dec | 1.5 | M6 | Burcu |
-| T23 Webcam fixations to AOI sequence | 7 Dec – 10 Dec | 0.5 | T21, T22 | Mehmet |
-| T24 Head movement test | 7 Dec – 12 Dec | 1 | T18, T21 | Mehmet |
-| T25 Java snippets and experience groups | 7 Dec – 15 Dec | 1 | T5, T11 | Sude |
-| T26 Dataset conversion to STA input | 7 Dec – 21 Dec | 2 | T22, T25 | Burcu |
-| T27 Trending paths and leave-one-out test | 13 Dec – 21 Dec | 1 | T13, T26 | Burcu |
-| T28 Consent screen and code view | 14 Dec – 17 Dec | 0.5 | T22, T25 | İrem |
-| T29 Webcam noise and video stream demo | 16 Dec – 19 Dec | 0.5 | T21, T27 | Mehmet |
-| T30 Prototype acceptance check | 15 Dec – 27 Dec | 2 | T18, T28 | Burcu |
-| T31 Result screen | 17 Dec – 24 Dec | 1 | T27 | İrem |
-| T32 Dataset citation, licence and ethics note | 20 Dec – 22 Dec | 0.5 | T25 | Sude |
-| T33 Baseline and statistical tests | 21 Dec – 22 Dec | 0.5 | T27 | Burcu, Mehmet |
-| T34 Pilot protocol and demo rehearsal | 22 Dec – 28 Dec | 1 | T28, T31 | Sude, İrem |
-| T35 Final report sections | 16 Dec – 27 Dec | 1.5 | M10 | All |
-| T36 Report integration and submission | 22 Dec – 29 Dec | 1 | T35 | Mehmet |
-| T37 End-to-end prototype and webcam code reading test | 23 Dec – 27 Dec | 0.5 | T19, T23, T28 | Mehmet |
+| DEC-15 Proposal papers | 13 Oct – 20 Oct | 1 | M1 | All |
+| DEC-38 Team setup, roles and meeting notes | 13 Oct – 22 Oct | 1.5 | M1, M2 | Mehmet |
+| DEC-22 Video capture and gaze library research | 13 Oct – 20 Oct | 1 | M1 | Mehmet |
+| DEC-44 Video platform choice | 21 Oct – 27 Oct | 1 | M2 | Burcu, Mehmet |
+| DEC-33 Public dataset list | 23 Oct – 26 Oct | 0.5 | M2 | Sude |
+| DEC-36 SRS related work and references | 23 Oct – 27 Oct | 1 | DEC-15 | Burcu |
+| DEC-24 SRS requirements and functions | 23 Oct – 27 Oct | 1 | DEC-22, DEC-44 | All |
+| DEC-20 SRS review and slides | 26 Oct – 27 Oct | 0.5 | DEC-36, DEC-24 | Mehmet, Sude |
+| DEC-58 SRS presentation preparation | 4 Nov – 8 Nov | 1 | M4, DEC-33, DEC-36 | Mehmet, Sude, Burcu |
+| DEC-61 SRS feedback fixes | 10 Nov – 26 Nov | 2.5 | M5 | Burcu, Mehmet |
+| DEC-28 Literature surveys and dataset questions | 28 Oct – 26 Nov | 4 | DEC-15 | Sude, Burcu |
+| DEC-39 Gaze model test (MediaPipe, L2CS-Net) | 18 Nov – 1 Dec | 2 | DEC-22 | İrem |
+| DEC-41 MiroTalk setup and STA tool | 19 Nov – 26 Nov | 1 | M6, DEC-44 | Mehmet |
+| DEC-72 SDD diagrams and sections | 23 Nov – 27 Nov | 0.5 | M6, DEC-24 | Mehmet, İrem, Sude |
+| DEC-78 SDD schedule, glossary and references | 23 Nov – 27 Nov | 0.5 | M6, DEC-24 | Burcu, Mehmet |
+| DEC-73 SDD merge and consistency check | 25 Nov – 27 Nov | 0.5 | DEC-72, DEC-78 | Mehmet |
+| DEC-81 SDD slides | 27 Nov – 29 Nov | 0.5 | DEC-73 | All |
+| DEC-69 Calibration page | 1 Dec – 9 Dec | 1 | M6 | İrem |
+| DEC-82 Upload of the webcam recording | 3 Dec – 5 Dec | 0.5 | DEC-41 | Mehmet |
+| DEC-114 Repository checks and coding rules | 3 Dec – 6 Dec | 0.5 | M9 | Mehmet |
+| DEC-84 Fixations from webcam video | 4 Dec – 9 Dec | 1 | DEC-39, DEC-41 | Mehmet |
+| DEC-64 3×3 AOI grid | 5 Dec – 15 Dec | 1.5 | M6 | Burcu |
+| DEC-66 Webcam fixations to AOI sequence | 7 Dec – 10 Dec | 0.5 | DEC-84, DEC-64 | Mehmet |
+| DEC-115 Head movement and gaze-nc tests | 7 Dec – 14 Dec | 1 | DEC-69, DEC-84 | Mehmet |
+| DEC-87 Java snippets and experience groups | 7 Dec – 15 Dec | 1 | DEC-33, DEC-28 | Sude |
+| DEC-104 Dataset conversion to STA input | 7 Dec – 21 Dec | 2 | DEC-64, DEC-87 | Burcu |
+| DEC-67 Trending paths and leave-one-out test | 13 Dec – 21 Dec | 1 | DEC-41, DEC-104 | Burcu |
+| DEC-90 Consent screen and code view | 14 Dec – 17 Dec | 0.5 | DEC-64, DEC-87 | İrem |
+| DEC-103 Webcam noise and video stream demo | 16 Dec – 19 Dec | 0.5 | DEC-84, DEC-67 | Mehmet |
+| DEC-89 Prototype acceptance check | 15 Dec – 27 Dec | 2 | DEC-69, DEC-90 | Burcu |
+| DEC-85 PDF report | 17 Dec – 24 Dec | 1 | DEC-67 | İrem |
+| DEC-107 Dataset citation, licence and ethics note | 20 Dec – 22 Dec | 0.5 | DEC-87 | Sude |
+| DEC-108 Baseline and statistical tests | 21 Dec – 22 Dec | 0.5 | DEC-67 | Burcu, Mehmet |
+| DEC-86 Pilot protocol and demo rehearsal | 22 Dec – 28 Dec | 1 | DEC-90, DEC-85 | Sude, İrem |
+| DEC-92 Final report sections | 16 Dec – 27 Dec | 1.5 | M10 | All |
+| DEC-91 Report integration and submission | 22 Dec – 29 Dec | 1 | DEC-92 | Mehmet |
+| DEC-70 End-to-end prototype and webcam code reading test | 23 Dec – 27 Dec | 0.5 | DEC-82, DEC-66, DEC-90 | Mehmet |
 
 Table: Tasks of the semester with dates, durations, dependencies and owners
 
-The longest dependent chain runs through the dataset: T5 → T25 → T26 → T27 → T33. A delay in this chain delays the evaluation of the classifier. The webcam chain (T12 → T21 → T23) runs in parallel and does not wait for it.
+The longest dependent chain runs through the dataset: DEC-33 → DEC-87 → DEC-104 → DEC-67 → DEC-108. A delay in this chain delays the evaluation of the classifier. The webcam chain (DEC-39 → DEC-84 → DEC-66) runs in parallel and does not wait for it.
 
 ## 5.2 Gantt Chart
 
-![Gantt chart of the milestones and tasks of the semester](gantt.svg)
+![Gantt chart of the milestones and tasks of the semester](gantt.png)

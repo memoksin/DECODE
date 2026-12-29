@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 YEAR = 2026
 CHART_START = date(YEAR, 10, 7)
 WEEKS = 12
-LABEL_WIDTH = 470
+LABEL_WIDTH = 515
 WEEK_WIDTH = 74
 ROW_HEIGHT = 30
 HEADER_HEIGHT = 48
@@ -29,13 +29,13 @@ def read_rows(markdown):
     """Return (id, name, start, end) for every milestone and task; a milestone has end None."""
     rows = []
     for line in markdown.splitlines():
-        match = re.match(r"\| ([MT]\d+) (.+?) \| (.+?) \|", line)
+        match = re.match(r"\| (M\d+|DEC-\d+) (.+?) \| (.+?) \|", line)
         if not match:
             continue
         row_id, name, days = match.groups()
         start, _, end = days.partition("–")
         rows.append((row_id, name, parse_day(start), parse_day(end) if end else None))
-    return sorted(rows, key=lambda row: (row[2], row[0][0], int(row[0][1:])))
+    return sorted(rows, key=lambda row: (row[2], row[0][0] != "M", int(row[0].strip("MDEC-"))))
 
 
 def x_of(day):
@@ -62,7 +62,7 @@ def row_shapes(index, row):
     x = x_of(start)
     parts = [
         f'<text x="8" y="{middle + 6}" font-weight="bold">{row_id}</text>',
-        f'<text x="58" y="{middle + 6}">{escape(name)}</text>',
+        f'<text x="92" y="{middle + 6}">{escape(name)}</text>',
     ]
     if end is None:
         parts.append(f'<path fill="#b2471a" d="M{x:.1f} {middle - 10}l10 10 -10 10 -10 -10Z"/>')
@@ -95,19 +95,19 @@ def check_dependencies(markdown, rows):
             raise ValueError(f"{row_id} ends before it starts")
     for line in markdown.splitlines():
         cells = [cell.strip() for cell in line.strip("|").split("|")]
-        if not re.match(r"T\d+ ", cells[0]):
+        if not re.match(r"DEC-\d+ ", cells[0]):
             continue
         task = cells[0].split()[0]
         for needed in cells[3].split(", "):
             if needed not in starts:
                 raise ValueError(f"{task} depends on unknown {needed}")
-            if starts[needed] > starts[task] and needed[0] == "T":
+            if starts[needed] > starts[task] and needed.startswith("DEC-"):
                 raise ValueError(f"{task} starts before {needed}")
 
 
 def test():
     """Check the parser and the real schedule."""
-    sample = "| M1 Kick-off | 7 Oct | Meeting |\n| T1 Read | 14 Oct – 21 Oct | 1 | M1 | All |"
+    sample = "| M1 Kick-off | 7 Oct | Meeting |\n| DEC-1 Read | 14 Oct – 21 Oct | 1 | M1 | All |"
     rows = read_rows(sample)
     assert rows[0] == ("M1", "Kick-off", date(YEAR, 10, 7), None)
     assert x_of(rows[1][3]) - x_of(rows[1][2]) == WEEK_WIDTH
