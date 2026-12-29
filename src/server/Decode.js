@@ -8,8 +8,9 @@
   events is saved next to the video and the analysis runs (src/analysis/analyze_session.py). Then the
   report goes to the Interviewer and the video is deleted, as the consent text says.
 
-  A video never outlives that promise: at the latest 90 minutes after the recording ended it is deleted, also
-  after a failed or switched-off analysis. A marker file next to the video keeps this rule over a restart.
+  A video never outlives that promise: at the latest 90 minutes after its analysis ended it is deleted. Without
+  an analysis the 90 minutes start when the recording ends. An analysis that waits or runs keeps its video, but
+  is aborted after 12 hours. A marker file next to the video keeps this rule over a restart.
   TEMPORARY: the "team recording" option (keeps the team's own test videos) must be removed before release.
   The same development servers offer "analysis off" for one session: it saves the battery in a demo.
 
@@ -45,6 +46,7 @@ const REPORTED_STAGES = { calibrating: 'calibrating', reading: 'reading', declin
 const MAX_EVENTS = 20000; // a session has about 60; every window change adds two
 const LATE_UPLOAD_MS = 10000; // a part that was on its way when the session ended has arrived by then
 const RETENTION_MS = 90 * 60 * 1000; // the consent text promises this (src/web/consent.js)
+const ANALYSIS_LIMIT_MS = 12 * 60 * 60 * 1000; // a hung analysis must not keep a face video forever
 const DELETE_RETRY_MS = 60 * 1000;
 const MARKER_SUFFIX = '.retention.json'; // video.webm -> video.webm.retention.json
 const CHROME_PATHS = [
@@ -74,7 +76,9 @@ function analyseVideo(videoPath, { signal } = {}) {
  * because a broken one is ignored.
  *
  * @param {string} videoPath
- * @param {{finished: boolean, delete_at: ?number}} marker delete_at is in ms since 1970; null: no limit set.
+ * @param {{finished: boolean, delete_at: ?number, limit_pending: (boolean|undefined)}} marker delete_at is in
+ *     ms since 1970; null: no time set. limit_pending: the time is still to come, so a restart must set it.
+ *     A finished team recording has neither and stays.
  */
 function writeMarker(videoPath, marker) {
     const markerPath = videoPath + MARKER_SUFFIX;
@@ -241,8 +245,6 @@ class DecodeSessions {
             stage: 'invited',
             teamRecording: isTeamRecording,
             willAnalyse: this.canAnalyse && skipAnalysis !== true,
-            analysed: false,
-            limit: new AbortController(), // aborted when the 90 minutes are over
         };
         this.sessions.set(room.id, session);
         const invite = isTeamRecording ? { code, teamRecording: true } : { code };
@@ -316,9 +318,8 @@ class DecodeSessions {
             team_recording: session.teamRecording || undefined, // left out of the JSON for a normal session
         };
         fs.writeFileSync(videoPath.replace(/\.webm$/, '.json'), JSON.stringify(description, null, 2));
-        const deleteAt = session.teamRecording ? null : Date.now() + RETENTION_MS;
-        writeMarker(videoPath, { finished: true, delete_at: deleteAt });
-        if (deleteAt) this.schedule(videoPath, RETENTION_MS, () => this.reachLimit(session, videoPath));
+        writeMarker(videoPath, { finished: true, delete_at: null, limit_pending: !session.teamRecording });
+        if (!session.willAnalyse) this.startRetention(session, videoPath);
         this.setStage(session, session.willAnalyse ? 'analysing' : 'not_analysed');
         if (session.willAnalyse) this.queue = this.queue.then(() => this.analyse(session, videoPath));
         return { saved: true };
@@ -343,10 +344,21 @@ class DecodeSessions {
         this.timers.set(videoPath, timer);
     }
 
-    /** The 90 minutes are over: stops the analysis and deletes the video. */
-    reachLimit(session, videoPath) {
-        session.limit.abort();
-        this.expire(videoPath, () => this.showExpired(session));
+    /** No analysis will delete this video any more: the 90 minutes start now. A team recording stays. */
+    startRetention(session, videoPath) {
+        if (session.teamRecording) return;
+        this.deleteAfter(videoPath, RETENTION_MS, () => this.showExpired(session));
+    }
+
+    /** Deletes the video after a delay. The marker holds the time, so a restart does not extend it. */
+    deleteAfter(videoPath, delayMs, onDeleted) {
+        this.schedule(videoPath, delayMs, () => this.expire(videoPath, onDeleted));
+        try {
+            writeMarker(videoPath, { finished: true, delete_at: Date.now() + delayMs });
+        } catch (error) {
+            // Must not break the analysis queue. The timer above still deletes the video.
+            this.log.warn('[DECODE] Marker not written', { video: videoPath, error: error.message });
+        }
     }
 
     /** Deletes a video that must not stay. Tries again every minute until it is gone. */
@@ -369,10 +381,10 @@ class DecodeSessions {
         return true;
     }
 
-    /** Tells the Interviewer, unless there is a report or the panel already shows a newer running session. */
+    /** Tells the Interviewer, unless the panel already shows a newer running session. */
     showExpired(session) {
         const latest = this.sessions.get(session.room.id);
-        if (session.analysed || (latest !== session && RUNNING_STAGES.includes(latest?.stage))) return;
+        if (latest !== session && RUNNING_STAGES.includes(latest?.stage)) return;
         this.setStage(session, 'expired');
     }
 
@@ -400,8 +412,13 @@ class DecodeSessions {
             this.expire(videoPath); // the recording can no longer be finished
             return;
         }
+        if (marker?.finished !== true) return;
+        if (marker.limit_pending === true) {
+            this.deleteAfter(videoPath, RETENTION_MS); // the restart ended the analysis
+            return;
+        }
         // A finished team recording has no delete_at: it stays.
-        if (marker?.finished !== true || !Number.isFinite(marker.delete_at)) return;
+        if (!Number.isFinite(marker.delete_at)) return;
         // Never longer than the limit, also when the clock of the computer was set back.
         const remainingMs = Math.min(marker.delete_at - Date.now(), RETENTION_MS);
         if (remainingMs <= 0) this.expire(videoPath);
@@ -412,23 +429,39 @@ class DecodeSessions {
 
     /** Never throws: a failed analysis must not stop the ones that wait behind it. */
     async analyse(session, videoPath) {
-        const { signal } = session.limit;
-        if (signal.aborted) return; // the video expired while it waited in the queue
         try {
-            await this.steps.analyse(videoPath, { signal });
+            await this.analyseWithLimit(videoPath);
         } catch (error) {
-            if (signal.aborted) return;
-            // The video stays until the limit, so the analysis can be started again by hand.
+            // The video stays for 90 minutes, so the analysis can be started again by hand.
             this.log.error('[DECODE] Analysis failed', { video: videoPath, error: error.stderr || error.message });
+            this.startRetention(session, videoPath);
             this.setStage(session, 'analysis_failed');
             return;
         }
-        if (signal.aborted) return;
-        session.analysed = true;
         const deleted = !session.teamRecording && this.deleteRecording(videoPath);
+        if (!deleted && !session.teamRecording) this.deleteAfter(videoPath, DELETE_RETRY_MS);
         this.log.info('[DECODE] Analysis finished', { video: videoPath, deleted });
         const status = await this.deliver(session, videoPath.replace(/\.webm$/, '-report.html'));
         this.setStage(session, status);
+    }
+
+    /** Runs the analysis step. Aborts and rejects after 12 hours, also when the step never settles. */
+    async analyseWithLimit(videoPath) {
+        const controller = new AbortController();
+        let timer;
+        const timeLimit = new Promise((_resolve, reject) => {
+            timer = setTimeout(() => {
+                // Reject before the abort: a step that resolves on abort must not count as a success.
+                reject(new Error('The analysis took longer than 12 hours.'));
+                controller.abort();
+            }, ANALYSIS_LIMIT_MS);
+            timer.unref();
+        });
+        try {
+            await Promise.race([this.steps.analyse(videoPath, { signal: controller.signal }), timeLimit]);
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     /** Do not retry an uncertain SMTP transaction: the server may already have accepted it. */

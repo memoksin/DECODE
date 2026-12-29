@@ -40,10 +40,12 @@ Oda kuralları (`src/server/DecodeRooms.js`):
 
 Video kuralları (`src/server/Decode.js`):
 
-- Video, kayıt bittikten en geç 90 dakika sonra silinir. Analiz başarılıysa daha erken silinir. Hata, kapalı analiz, bekleyen kuyruk ve yeniden başlatma da kapsanır.
+- Video, analizi bittikten en geç 90 dakika sonra silinir. Analiz başarılıysa hemen, başarısızsa 90 dakika sonra silinir. Analiz kuyrukta beklerken veya çalışırken video saklanır.
+- 12 saat süren analiz iptal edilir ve başarısız sayılır.
+- Analiz sırasında veya kuyruktayken sunucu yeniden başlarsa video ilk yeniden başlatmadan 90 dakika sonra silinir. Sonraki başlatmalar süreyi uzatmaz.
 - Bu kuraldan önceki, işaretsiz videolara dokunulmaz.
 - "Team recording" videoyu saklar. Yalnız `--team` ile görünür, varsayılanı kapalıdır ve onay metninde yazar. **Yayından önce kaldırılacak.**
-- "Analysis off" o oturumun analizini başlatmaz, rapor çıkmaz (demo sırasında pil için). Yalnız `--team` ile görünür. Video yine en geç 90 dakikada silinir; "Team recording" da seçiliyse saklanır.
+- "Analysis off" o oturumun analizini başlatmaz, rapor çıkmaz (demo sırasında pil için). Yalnız `--team` ile görünür. Analiz olmadığı için video kayıt bittikten en geç 90 dakika sonra silinir; "Team recording" da seçiliyse saklanır.
 
 Rapor uyarıları (`src/analysis/analyze_session.py`):
 

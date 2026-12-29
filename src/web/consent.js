@@ -10,7 +10,7 @@ import { element } from './dom.js';
 // The best picture the webcam has, up to 1080p: gaze needs detail around the eyes. 30 fps is enough.
 const VIDEO = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
 
-const DELETED_TEXT = 'The video is deleted after analysis, and at the latest 90 minutes after the recording ends.';
+const DELETED_TEXT = 'The video is deleted after analysis, and at the latest 90 minutes after the analysis ends.';
 // Temporary, for the team's own test videos; remove before release (src/server/Decode.js).
 const TEAM_TEXT =
     '<strong>This is a team test recording. Your video is kept without an end date, until you ask for it to be ' +

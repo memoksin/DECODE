@@ -14,7 +14,7 @@ const STAGE_TEXT = {
     declined: 'The Developer declined. Nothing is recorded.',
     stopped: 'Stopped. The recording is deleted.',
     interrupted: 'The session was interrupted. The recording is deleted.',
-    analysing: 'Recording complete. The analysis has started.',
+    analysing: 'Recording complete. The analysis is waiting or running.',
     not_analysed: 'Recording complete. The analysis is switched off.',
     analysis_failed: 'Analysis failed. No report was sent.',
     pdf_failed: 'PDF creation failed. No e-mail was sent.',
@@ -23,8 +23,12 @@ const STAGE_TEXT = {
     expired: 'The 90-minute limit was reached. The video is deleted and there is no report.',
 };
 const RUNNING_STAGES = ['invited', 'calibrating', 'reading', 'checking'];
-// Steps after which the video is still on the server: the text also says for how long.
-const VIDEO_LEFT_STAGES = ['analysing', 'not_analysed', 'analysis_failed'];
+// Steps after which the video is still on the server: the text also says when it goes.
+const VIDEO_LEFT_TEXT = {
+    analysing: 'The recording is deleted after the analysis.',
+    not_analysed: 'The recording is deleted within 90 minutes.',
+    analysis_failed: 'The recording is deleted within 90 minutes.',
+};
 
 const NO_EMAIL_TEXT = 'E-mail is not set up on this server. The report is saved on the server.';
 const NO_ANALYSIS_TEXT = 'The analysis is switched off on this server. Only the video is recorded.';
@@ -68,9 +72,10 @@ function stageText(session) {
         return session.emailed ? `The mail server accepted the report for ${session.email}.` : STAGE_TEXT.smtp_failed;
     }
     const text = STAGE_TEXT[session.stage];
-    if (!VIDEO_LEFT_STAGES.includes(session.stage)) return text;
+    const videoText = VIDEO_LEFT_TEXT[session.stage];
+    if (!videoText) return text;
     if (session.teamRecording) return `${text} Team recording: the video is kept.`;
-    return `${text} The recording is deleted within 90 minutes.`;
+    return `${text} ${videoText}`;
 }
 
 /** Shows one step of the session, or the start form when none is running. */
