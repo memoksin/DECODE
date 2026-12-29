@@ -7,8 +7,9 @@
 <!--
   DEC-85: sample of the report that the Interviewer receives by e-mail as a PDF (docs/dec-95-dfd.md).
 
-  One report covers one session, with one block per Developer: predicted class, similarity to both trending
-  paths and calibration error. Above the error limit the result stays but is marked "Unreliable" with the reason.
+  One report covers one session, with one section per Developer. A section answers two questions: which class,
+  and can the result be trusted. Above the error limit the result stays, but a red frame lists the reasons and
+  the class turns grey. A section without a warning says only that: no check has been validated.
 
   The page calculates nothing. The data comes from one of two places:
     - embedded-results below: filled by src/analysis/analyze_session.py for a real session
@@ -21,54 +22,68 @@
   URL options:  ?session=2   report of this session (default 1)
 -->
 <style>
-  @page { size: A4; margin: 16mm; }
+  @page { size: A4; margin: 18mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  /* without this, browsers leave the bars and labels white in the PDF */
+  /* without this, browsers leave the grey table cells and the rings white in the PDF */
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: "Segoe UI", system-ui, Arial, sans-serif; font-size: 14px; line-height: 1.45; color: #111827; background: #e5e7eb; }
-  .paper { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 16mm; background: #fff; }
+  body { font: 15px/1.45 Arial, Helvetica, sans-serif; color: #000; background: #ddd; }
+  .paper { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 18mm; background: #fff; }
   @media print {
     body { background: #fff; }
     .paper { width: auto; min-height: 0; margin: 0; padding: 0; }
   }
-  header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 2px solid #111827; }
-  h1 { font-size: 24px; font-weight: 600; }
-  .logo { font-weight: 700; letter-spacing: .16em; }
-  .demo { margin-top: 14px; font-weight: 600; color: #1d4ed8; }
-  .facts { display: flex; gap: 40px; margin: 18px 0 8px; }
-  .facts dt { font-size: 12px; color: #4b5563; }
-  .facts dd { font-weight: 600; }
-  .developer { padding: 18px 0; border-top: 1px solid #d1d5db; break-inside: avoid; }
-  .developer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  h2 { font-size: 17px; font-weight: 600; }
-  .class { font-size: 17px; font-weight: 600; }
-  .class.experienced { color: #15803d; }
-  .class.novice { color: #4338ca; }
-  .warning { margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; background: #fef3c7; color: #78350f; }
-  .similarity { display: grid; grid-template-columns: 200px 1fr 60px; align-items: center; gap: 12px; margin-bottom: 6px; }
-  .similarity b, .error b { text-align: right; font-variant-numeric: tabular-nums; }
-  .bar { height: 8px; border-radius: 4px; background: #e5e7eb; overflow: hidden; }
-  .bar i { display: block; height: 100%; }
-  .bar .experienced { background: #16a34a; }
-  .bar .novice { background: #6366f1; }
-  .error { display: flex; justify-content: space-between; }
-  footer { padding-top: 14px; border-top: 1px solid #d1d5db; color: #4b5563; }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 2px solid #000; }
+  h1 { font-size: 26px; }
+  .system { font-size: 18px; }
+  .demo { margin-top: 8px; font-style: italic; }
+
+  table { width: 100%; margin-top: 16px; border-collapse: collapse; }
+  th, td { padding: 7px 10px; border: 1px solid #888; text-align: left; overflow-wrap: anywhere; }
+  th { width: 17%; background: #eee; font-weight: normal; }
+  .facts td { width: 33%; }
+  .checks th { width: 50%; }
+
+  .developer { margin-top: 26px; break-inside: avoid; }
+  h2 { font-size: 19px; overflow-wrap: anywhere; }
+  .warning { margin-top: 10px; padding: 10px 14px; border: 2px solid #a00000; }
+  .warning strong { color: #a00000; }
+  .warning ul { padding-left: 20px; }
+  .result { margin-top: 10px; font-size: 19px; }
+  .class { font-size: 30px; font-weight: bold; }
+  .class.experienced { color: #2b7a4b; }
+  .class.novice { color: #1f4e8c; }
+  .similarities { display: flex; justify-content: space-evenly; margin-top: 20px; }
+  .similarity { text-align: center; }
+  .ring { display: block; width: 180px; height: 180px; margin: 0 auto 8px; }
+  .ring circle { fill: none; stroke: #ddd; stroke-width: 14; }
+  .ring .experienced { stroke: #2b7a4b; }
+  .ring .novice { stroke: #1f4e8c; }
+  .ring text { font-size: 23px; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+  .unreliable .class { color: #555; }
+  .unreliable .ring .share { stroke: #8c8c8c; }
+  footer { margin-top: 26px; padding-top: 10px; border-top: 2px solid #000; break-inside: avoid; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main class="paper">
-  <header><h1>Classification Report</h1><span class="logo">DECODE</span></header>
+  <header><h1>Classification Report</h1><span class="system">DECODE</span></header>
   <p class="demo" id="demo" hidden>Demo data, not a real interview</p>
   <p id="message" role="status" hidden></p>
-  <dl class="facts" id="facts"></dl>
+  <table class="facts" id="facts"></table>
   <div id="developers"></div>
-  <footer>Extra insight only. Not a hiring decision. A report without a warning is not a validated result.</footer>
+  <footer><strong>Not a hiring decision.</strong> Extra insight only. A report without a warning is not a validated result.</footer>
 </main>
 
 <script type="application/json" id="embedded-results"></script>
 <script>
   const CLASS_NAMES = { experienced: "Experienced", novice: "Novice", undecided: "Undecided" };
+  // "undecided" is a tie between the two similarities (src/sta/compare.py)
+  const CLASS_MEANINGS = {
+    experienced: "Closer to the experienced path",
+    novice: "Closer to the novice path",
+    undecided: "Equally similar to both paths",
+  };
   const sessionNumber = Number(new URLSearchParams(location.search).get("session") || 1);
 
   /** Creates an element with a class and text; both may be empty. */
@@ -79,64 +94,98 @@
     return element;
   }
 
-  function makeFact(name, value) {
-    const fact = makeElement("div");
-    fact.append(makeElement("dt", "", name), makeElement("dd", "", value));
-    return fact;
+  /** A table row from pairs of a name and a value. */
+  function makeRow(...pairs) {
+    const row = makeElement("tr");
+    for (const [name, value] of pairs) row.append(makeElement("th", "", name), makeElement("td", "", value));
+    return row;
   }
 
+  /** Creates an SVG element with its attributes. */
+  function makeSvgElement(tag, attributes) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+  }
+
+  /** One similarity as a ring. Two rings, not one pie: the two similarities do not add up to 100%. */
   function makeSimilarity(group, percent) {
-    const row = makeElement("div", "similarity");
-    const bar = makeElement("div", "bar");
-    const fill = makeElement("i", group);
-    fill.style.width = percent + "%";
-    bar.append(fill);
-    row.append(makeElement("span", "", `Similarity to ${group} path`), bar, makeElement("b", "", percent.toFixed(1) + "%"));
-    return row;
+    const circle = { cx: 60, cy: 60, r: 51 };
+    const ring = makeSvgElement("svg", { class: "ring", viewBox: "0 0 120 120", "aria-hidden": "true" });
+    ring.append(makeSvgElement("circle", circle));
+    if (percent > 0) {
+      // pathLength 100 makes the dash length a percentage; the rotation starts the ring at 12 o'clock
+      ring.append(makeSvgElement("circle", {
+        ...circle, class: "share " + group, pathLength: 100, "stroke-dasharray": `${percent} 100`,
+        transform: "rotate(-90 60 60)",
+      }));
+    }
+    const value = makeSvgElement("text", { x: 60, y: 60 });
+    value.textContent = percent.toFixed(1) + "%";
+    ring.append(value);
+    const block = makeElement("div", "similarity");
+    block.setAttribute("aria-label", `Similarity to ${group} path: ${value.textContent}`);
+    block.append(ring, makeElement("p", "", `Similarity to ${group} path`));
+    return block;
   }
 
   /** Share of the reading in which the camera saw a face. Only a number: no limit has been validated. */
   function makeFaceShare({ reading_frames: frames, reading_frames_with_face: withFace }) {
-    const row = makeElement("div", "error");
     const percent = (100 * withFace / frames).toFixed(1) + "%";
-    row.append(
-      makeElement("span", "", "Reading frames with a face (no validated limit)"),
-      makeElement("b", "", `${percent} (${withFace} of ${frames})`));
-    return row;
+    return makeRow(["Reading frames with a face (no validated limit)", `${percent} (${withFace} of ${frames})`]);
   }
 
   /** Why a result is unreliable. A real session lists its reasons; the synthetic data has only the error. */
-  function unreliableReason(developer, error, limit) {
-    if (developer.reasons) return developer.reasons.join(" ");
-    return `Calibration error ${error} is above the ${limit} limit.`;
+  function unreliableReasons(developer, error, limit) {
+    return developer.reasons || [`Calibration error ${error} is above the ${limit} limit.`];
   }
 
-  /** One Developer: class, warning when the result is unreliable, similarities, calibration error. */
+  /** The predicted class in large type and, below it, the two similarities it comes from. */
+  function makeResult({ predicted_class: predicted, similarity_pct: similarity }) {
+    const result = makeElement("div");
+    const verdict = makeElement("p", "result", "Predicted class: ");
+    verdict.append(makeElement("span", "class " + (predicted || "none"), CLASS_NAMES[predicted] || "No result"));
+    result.append(verdict);
+    if (!similarity) {
+      result.append(makeElement("p", "", "There is no class and no comparison for this reading."));
+      return result;
+    }
+    const rings = makeElement("div", "similarities");
+    for (const group of ["experienced", "novice"]) {
+      rings.append(makeSimilarity(group, similarity[group]));
+    }
+    result.append(makeElement("p", "", CLASS_MEANINGS[predicted]), rings);
+    return result;
+  }
+
+  /** The red frame above an unreliable result. */
+  function makeWarning(reasons) {
+    const warning = makeElement("div", "warning");
+    const list = makeElement("ul");
+    for (const reason of reasons) list.append(makeElement("li", "", reason));
+    warning.append(makeElement("strong", "", "Unreliable result"), list);
+    return warning;
+  }
+
+  /** The section of one Developer: warning, class with similarities, measured values. */
   function makeDeveloper(developer, limitDeg) {
-    const block = makeElement("section", "developer");
-    const head = makeElement("div", "developer-head");
-    const predicted = developer.predicted_class;
-    head.append(makeElement("h2", "", developer.name), makeElement("span", "class " + predicted, CLASS_NAMES[predicted] || "No result"));
-    block.append(head);
+    const section = makeElement("section", developer.reliable ? "developer" : "developer unreliable");
+    section.append(makeElement("h2", "", developer.name));
 
     const measured = developer.calibration_error_deg !== null;
-    const error = measured ? developer.calibration_error_deg.toFixed(1) + "°" : "not measured";
+    // two decimals: 2.04° must not look equal to the 2.0° limit
+    const error = measured ? developer.calibration_error_deg.toFixed(2) + "°" : "not measured";
     const limit = limitDeg.toFixed(1) + "°";
-    if (!developer.reliable) {
-      block.append(makeElement("p", "warning", `Unreliable result. ${unreliableReason(developer, error, limit)}`));
-    }
-    if (developer.similarity_pct) {
-      block.append(makeSimilarity("experienced", developer.similarity_pct.experienced));
-      block.append(makeSimilarity("novice", developer.similarity_pct.novice));
-    } else {
-      block.append(makeElement("p", "", "There is no class and no comparison for this reading."));
-    }
+    if (!developer.reliable) section.append(makeWarning(unreliableReasons(developer, error, limit)));
+    section.append(makeResult(developer));
 
-    const errorRow = makeElement("div", "error");
-    errorRow.append(makeElement("span", "", `Calibration error (limit ${limit})`), makeElement("b", "", error));
-    block.append(errorRow);
-    if (developer.reading_frames) block.append(makeFaceShare(developer));
-    return block;
+    const checks = makeElement("table", "checks");
+    checks.append(
+      makeRow([`Calibration error (limit ${limit})`, error]),
+      makeRow(["Reliability", developer.reliable ? "No reliability warning" : "Unreliable result"]));
+    if (developer.reading_frames) checks.append(makeFaceShare(developer));
+    section.append(checks);
+    return section;
   }
 
   function showReport(results) {
@@ -144,10 +193,8 @@
     if (!session) throw new Error("no session " + sessionNumber);
     document.getElementById("demo").hidden = !results.synthetic;
     document.getElementById("facts").append(
-      makeFact("Session", session.name),
-      makeFact("Date", session.started_at),
-      makeFact("Duration", session.duration_min + " min"),
-      makeFact("Language", session.language));
+      makeRow(["Session", session.name], ["Date", session.started_at]),
+      makeRow(["Duration", session.duration_min + " min"], ["Language", session.language]));
     for (const developer of session.developers) {
       document.getElementById("developers").append(makeDeveloper(developer, results.calibration_limit_deg));
     }

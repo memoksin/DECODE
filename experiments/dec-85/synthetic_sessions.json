@@ -5,12 +5,10 @@
     {
       "name": "Demo session 1",
       "started_at": "2026-12-17 14:05",
-      "duration_min": 42,
+      "duration_min": 8,
       "language": "Java",
       "developers": [
-        { "name": "Developer 1", "sequence": "AEHI", "calibration_error_deg": 1.2 },
-        { "name": "Developer 2", "sequence": "ABCDEFHI", "calibration_error_deg": 1.6 },
-        { "name": "Developer 3", "sequence": "ADEHEI", "calibration_error_deg": 2.7 }
+        { "name": "Developer 1", "sequence": "AEHI", "calibration_error_deg": 1.2 }
       ]
     },
     {

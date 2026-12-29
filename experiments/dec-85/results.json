@@ -5,7 +5,7 @@
     {
       "name": "Demo session 1",
       "started_at": "2026-12-17 14:05",
-      "duration_min": 42,
+      "duration_min": 8,
       "language": "Java",
       "developers": [
         {
@@ -17,26 +17,6 @@
           },
           "calibration_error_deg": 1.2,
           "reliable": true
-        },
-        {
-          "name": "Developer 2",
-          "predicted_class": "novice",
-          "similarity_pct": {
-            "experienced": 37.5,
-            "novice": 54.5
-          },
-          "calibration_error_deg": 1.6,
-          "reliable": true
-        },
-        {
-          "name": "Developer 3",
-          "predicted_class": "experienced",
-          "similarity_pct": {
-            "experienced": 66.7,
-            "novice": 54.5
-          },
-          "calibration_error_deg": 2.7,
-          "reliable": false
         }
       ]
     },
